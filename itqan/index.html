@@ -2328,7 +2328,7 @@ function vPubLs(){
   return h;
 }
 function cycTo(c){var td=todayStr();return td<cycStart(c)?"تبدأ "+fmt(cycStart(c)):"حتى "+fmt(td<cycEnd(c)?td:cycEnd(c))}
-function selCyc(){var c=cycOf(todayStr());return (PUBLIC||pcyc===null)?c:pcyc}
+function selCyc(){var c=cycOf(todayStr());return ((PUBLIC&&!window.__tjD)||pcyc===null)?c:pcyc}
 function cycChips(){if(PUBLIC)return "";var c=cycOf(todayStr()),cur=selCyc(),h='<select id="cycsel" style="margin:0 0 12px">';
   for(var i=c;i>=0;i--)h+='<option value="'+i+'"'+(i===cur?" selected":"")+'>الدورة '+(i+1)+' ('+fmt(cycStart(i))+' إلى '+fmt(cycEnd(i))+')</option>';
   return h+'</select>'}
