@@ -255,7 +255,7 @@ const r2=x=>Math.round(x*100)/100;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const BRN={shop:"فرع المبيعات",del:"فرع التوصيل"};
 let ME=null,CAT=[],BY=new Map(),cart=[],lastCode=null,mode="",sel=-1,hits=[],LASTINV=null;
-async function api(p,o){const _c=(typeof AbortController!=="undefined")?new AbortController():null;const _t=_c?setTimeout(function(){try{_c.abort()}catch(e){}},9000):null;let r;try{r=await fetch(p,Object.assign({credentials:"same-origin",cache:"no-store"},o||{},_c?{signal:_c.signal}:{}))}finally{if(_t)clearTimeout(_t)}if(r.status===401){location.replace("/pos/");throw new Error("login")}return r.json()}
+async function api(p,o){const _c=(typeof AbortController!=="undefined")?new AbortController():null;const _t=_c?setTimeout(function(){try{_c.abort()}catch(e){}},1000):null;let r;try{r=await fetch(p,Object.assign({credentials:"same-origin",cache:"no-store"},o||{},_c?{signal:_c.signal}:{}))}finally{if(_t)clearTimeout(_t)}if(r.status===401){location.replace("/pos/");throw new Error("login")}return r.json()}
 function clock(){const d=new Date();$("tm").textContent=d.toTimeString().slice(0,5);$("dt").textContent=d.getDate()+"/"+(d.getMonth()+1)+"/"+d.getFullYear()}
 setInterval(clock,10000);clock();
 function toast(t,ms){const e=$("toast");e.textContent=t;e.style.display="block";clearTimeout(toast.h);toast.h=setTimeout(()=>e.style.display="none",ms||1800)}
@@ -568,7 +568,7 @@ async function save(){
  const snap=cart.slice();saving=true;$("saveBtn").disabled=true;
  try{const j=await api("/api/pos/sale",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(s)});
   if(j.ok){LIadd({cid:s.cid,no:j.no,day:new Date(s.at+3*3600e3).toISOString().slice(0,10),t:new Date(s.at).toTimeString().slice(0,8),lines:snap.map(l=>({c:l.c,n:l.n,p:l.p,q:l.q,back:0})),total:t,mode});done(snap,t,cash,j.no,j.zqr);netState(true);rvTop()}else{$("err").textContent=j.err==="item"?("صنف غير معروف: "+j.code):"لم تُحفظ: "+j.err}}
- catch(e){let j2=null;for(let i=0;i<2&&!j2;i++){await new Promise(r=>setTimeout(r,1200));try{const x=await api("/api/pos/sale",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(s)});if(x&&x.ok)j2=x}catch(e2){}}
+ catch(e){let j2=null;for(let i=0;i<0&&!j2;i++){await new Promise(r=>setTimeout(r,1200));try{const x=await api("/api/pos/sale",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(s)});if(x&&x.ok)j2=x}catch(e2){}}
   if(j2){LIadd({cid:s.cid,no:j2.no,day:new Date(s.at+3*3600e3).toISOString().slice(0,10),t:new Date(s.at).toTimeString().slice(0,8),lines:snap.map(l=>({c:l.c,n:l.n,p:l.p,q:l.q,back:0})),total:t,mode});done(snap,t,cash,j2.no,j2.zqr);netState(true)}else{const rn=rvTake("s");if(rn){s.no=rn;s.dev=DEV}setQ(Q().concat([s]));LIadd({cid:s.cid,no:rn,day:new Date(s.at+3*3600e3).toISOString().slice(0,10),t:new Date(s.at).toTimeString().slice(0,8),lines:snap.map(l=>({c:l.c,n:l.n,p:l.p,q:l.q,back:0})),total:t,mode,off:1});netState(false);done(snap,t,cash,rn)}}
  saving=false;$("saveBtn").disabled=false;
  if(usedXf){XF=XF.filter(x=>x.id!==usedXf);XSEL="";xfDraw();xfLoad()}
