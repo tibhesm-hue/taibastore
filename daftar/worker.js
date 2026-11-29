@@ -802,7 +802,9 @@ async function posApi(env, req, me, p, q) {
     const rno = o.no ? await posResvTake(env, me, br, "s", o.no, o.dev) : 0;
     const nr = rno ? { v: rno } : await env.DB.prepare("INSERT INTO meta (k,v) VALUES (?, '1') ON CONFLICT(k) DO UPDATE SET v=CAST(v AS INTEGER)+1 RETURNING v").bind("posno_" + br).first();
     const no = +nr.v, vat = B.vat ? posR2(total * 15 / 115) : 0;
-    const doc = { no, br, by: me.email, u: me.name || me.email, day, t: posTime(at0), at: at0, lines, total, vat, cash, card, mode }; if (tr) doc.tr = tr; if (mode === "aj") { doc.aj = total; doc.cust = ajc; }
+    /* owner 29 Nov: the cashier picks his name when the shift opens — the invoice carries that name */
+    const shc = await posShiftCur(env, me.email);
+    const doc = { no, br, by: me.email, u: (shc && shc.u) || me.name || me.email, day, t: posTime(at0), at: at0, lines, total, vat, cash, card, mode }; if (tr) doc.tr = tr; if (mode === "aj") { doc.aj = total; doc.cust = ajc; }
     if (dlv) doc.dlv = dlv;
     /* owner 28 Nov: sales-branch cash — what the customer handed over (by note) and the change */
     if ((mode === "cash" || mode === "mix") && br === "shop") { if (o.rcx) { doc.rcv = cash; doc.chg = 0; doc.rcx = 1; } else if (o.rc && typeof o.rc === "object") { const RD = [500, 200, 100, 50, 20, 10, 5, 2, 1, 0.5, 0.25, 0.05], rc = {}; let sm = 0; for (const d of RD) { const n = Math.floor(+o.rc[d] || 0); if (n > 0 && n < 1000) { rc[d] = n; sm += d * n; } } sm = posR2(sm); if (sm > 0) { doc.rc = rc; doc.rcv = sm; doc.chg = posR2(Math.max(0, sm - cash)); } } }
@@ -818,7 +820,7 @@ async function posApi(env, req, me, p, q) {
     if (dcAny) { doc.dc = dcId; doc.cn = String(dcAny.name || "").slice(0, 80); doc.cph = dcAny.phone; }
     if (dlv && !lrow && o.dlv && o.dlv.esc && !me.owner) doc.esc = String(o.dlv.esc).slice(0, 40);
     if (mode === "tr" && !doc.xf && o.xesc && !me.owner) doc.xesc = String(o.xesc).slice(0, 40);
-    { const shc = await posShiftCur(env, me.email); if (shc) doc.sh = shc.id; }
+    if (shc) doc.sh = shc.id;
     /* owner 27 Nov («الطلبيات اللي خلصها ما تطلع»): an opened order is closed only by an invoice that resembles it; a delivery invoice typed by hand closes the matching order of the last 6 hours by itself */
     let ordId = "", ordBack = "";
     if (o.ord) { try { const ow = await env.DB.prepare("SELECT data FROM docs WHERE col='posord' AND id=?").bind(String(o.ord)).first(); if (ow) { const sm = posOrdSim(JSON.parse(ow.data), lines); if (sm.r >= 0.5) ordId = String(o.ord); else { ordBack = String(o.ord); doc.ordMis = ordBack; } } } catch (e) { } }
@@ -1060,7 +1062,7 @@ async function posRetApi(env, req, me, p, q, br, B) {
     const nr = rrn ? { v: rrn } : await env.DB.prepare("INSERT INTO meta (k,v) VALUES (?, '1') ON CONFLICT(k) DO UPDATE SET v=CAST(v AS INTEGER)+1 RETURNING v").bind("posret_" + br).first();
     const total = -amt, vat = B.vat ? -posR2(amt * 15 / 115) : 0;
     const doc = { kind: "ret", ref: s.inv.cid, refNo: s.inv.no, no: +nr.v, br, by: me.email, u: me.name || me.email, day, t: posTime(at0), at: at0, lines, total, vat, cash: how === "cash" ? total : 0, card: how === "card" ? total : 0, mode: how }; if (how === "aj") { doc.aj = total; doc.cust = s.inv.cust || ""; }
-    { const shc = await posShiftCur(env, me.email); if (shc) doc.sh = shc.id; }
+    { const shc = await posShiftCur(env, me.email); if (shc) { doc.sh = shc.id; if (shc.u) doc.u = shc.u; } }
     await writeDoc(env, col, cid, doc);
     let zqr = ""; try { const zr = await posZ(env, col, cid, doc); if (zr) zqr = zr.qr; } catch (e) { }
     return json({ ok: true, no: doc.no, total, zqr });
@@ -1266,7 +1268,7 @@ async function posShiftApi(env, req, me, p, q, br, B) {
     const o = await req.json().catch(() => ({})), fl = posR2(+o.float); if (!(fl >= 0 && fl < 1e6)) return json({ ok: false, err: "float" });
     const now = Date.now(), id = "sh" + now.toString(36) + rnd().slice(0, 6);
     let who = String(o.who || "").trim(); if (who) { let L = []; try { const cr = await env.DB.prepare("SELECT data FROM docs WHERE col='settings' AND id='main'").first(); L = (cr && JSON.parse(cr.data).cashiers) || []; } catch (e) { } if (!L.map(x => String(x).trim()).includes(who)) who = ""; }
-    const d = { by: me.email, u: who ? who + " " + (br === "del" ? "توصيل" : "مبيعات") : (me.name || me.email), br, st: "open", openAt: now, day: posDay(now), float: fl, dev: String(o.dev || "").slice(0, 24) || null };
+    const d = { by: me.email, u: who ? (br === "del" ? who : who + " مبيعات") : (me.name || me.email), br, st: "open", openAt: now, day: posDay(now), float: fl, dev: String(o.dev || "").slice(0, 24) || null };
     await writeDoc(env, "posshift", id, d); d.id = id; return json({ ok: true, shift: d });
   }
   if (p === "/api/pos/shift/close" && req.method === "POST") {
@@ -1698,8 +1700,8 @@ export default {
       /* owner 29 Nov: the sender's phone waits for the recipient (accept / reject / 5 minutes) */
       if (p === "/api/shift/hstate") {
         const id = String(q.get("id") || ""), row = await env.DB.prepare("SELECT data FROM docs WHERE col='posshift' AND id=?").bind(id).first(); if (!row) return json({ ok: false });
-        const d = JSON.parse(row.data); d.id = id; const k = shKey(d), r = (await env.DB.prepare("SELECT id,data FROM docs WHERE col='posshift' AND json_extract(data,'$.br')=? AND json_extract(data,'$.by')<>? ORDER BY at DESC LIMIT 8").bind(d.br, d.by).all()).results || [];
-        let st = "wait", who = null, left = null;
+        const d = JSON.parse(row.data); d.id = id; const k = shKey(d), r = (await env.DB.prepare("SELECT id,data FROM docs WHERE col='posshift' AND json_extract(data,'$.br')=? AND id<>? ORDER BY at DESC LIMIT 8").bind(d.br, id).all()).results || [];
+        let st = "wait", who = null;
         for (const x of r) { const n = JSON.parse(x.data); n.id = x.id; const p0 = await shPred(env, n); if (!p0 || p0.id !== id) continue; who = String(n.u || "").replace(/\s+(مبيعات|توصيل)$/, ""); if (n.fAck && n.fAck.recAt === k) st = "ok"; else if (n.fRej && n.fRej.recAt === k) st = "rej"; break; }
         return json({ ok: true, st, who, to: d.to || null, at: k });
       }
