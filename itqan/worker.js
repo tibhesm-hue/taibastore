@@ -109,6 +109,9 @@ await T("itq",async()=>{const r=xe?await one("SELECT at,v,d FROM itq WHERE e=?",
 await T("ver",async()=>xe?await one("SELECT at,how FROM itver WHERE e=?",xe):null);
 await T("meta",async()=>xe?(await all("SELECT k FROM itmeta WHERE k LIKE ?","%"+xe+"%")).map(r=>r.k.replace(xe,"<x>")):[]);
 await T("itg",async()=>{const o2=[];for(const G of await all("SELECT g,n,par,nl,t,at FROM itg WHERE nl LIKE ?",q)){let L=[];try{L=JSON.parse(G.nl||"[]")}catch(z){}const P=G.par?await one("SELECT n FROM ito WHERE o=?",G.par):null;o2.push({g:G.g,n:G.n,pn:P&&P.n,t:G.t?1:0,at:G.at,nl:L.filter(y=>String(y.n||"").includes(String(o.q||""))).map(y=>({i:y.i,n:y.n,e:mk(y.e),x:y.e&&String(y.e).toLowerCase()===xe?1:0})),mem:(await all("SELECT sid,nm FROM itm WHERE g=?",G.g))})}return o2});
+await T("ito",async()=>(await all("SELECT o,n,k,par,own,onm,pe,at FROM ito WHERE n LIKE ? OR onm LIKE ?",q,q)).map(r=>({o:r.o,n:r.n,k:r.k,par:r.par,own:mk(r.own),onm:r.onm,pe:mk(r.pe),at:r.at,ownKey:0})));
+await T("itgt",async()=>(await all("SELECT g,n,par,t,tn,pe,at FROM itg WHERE tn LIKE ? OR n LIKE ?",q,q)).map(r=>({g:r.g,n:r.n,par:r.par,t:mk(r.t),tn:r.tn,pe:mk(r.pe),at:r.at})));
+await T("inv",async()=>(await all("SELECT k,v FROM itmeta WHERE k LIKE 'oinv|%' OR k LIKE 'inv|%' ORDER BY k DESC LIMIT 30")).map(r=>({k:r.k.slice(0,12),v:String(r.v).replace(/[\w.+-]{3}[\w.+-]*@/g,m=>m.slice(0,3)+"***@").slice(0,200)})));
 await T("log",async()=>(await all("SELECT at,who,txt FROM itlog WHERE txt LIKE ? OR who LIKE ? ORDER BY id DESC LIMIT 25",q,q)).map(r=>({at:r.at,who:r.who,txt:String(r.txt).slice(0,160)})));
 await T("tj",async()=>(await all("SELECT id,d FROM tjd WHERE c='students' AND d LIKE ?",q)).map(r=>{const d=pj(r.d);return {id:r.id,name:d.name,wd:d.wd||0}}));
 return json({ok:true,now:Date.now(),R})}
