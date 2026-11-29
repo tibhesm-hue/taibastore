@@ -215,6 +215,7 @@ async function ppSync(env) {
 async function ppPage(env) {
   const r = await getAsset(env, "pp:index.html"); if (!r) return null;
   let html = (await r.text()).split("/_blob/").join("/p/b/");
+  /* 29 Nov: order text goes after # (not sent to GitHub) — big orders gave «URI Too Long» */ html = html.split("loc.html?v=26&s='+sub+'&m='").join("loc.html?v=30&s='+sub+'#m='").split("loc.html?v=27&pk=1&m='").join("loc.html?v=31&pk=1#m='").split("loc.html?v=27&pk=2&m='").join("loc.html?v=31&pk=2#m='");
   const tag = '<meta name="robots" content="noindex"><script>window.claude={use:function(){return Promise.resolve(null)}};</script>' + PP_ORDER_HOOK + PP_LOC_HOOK + PP_PV_HOOK;
   html = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, m => m + tag) : tag + html;
   return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
