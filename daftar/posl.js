@@ -307,6 +307,11 @@
 
   /* cashier tab: «📋 الجرد» — scan with the phone camera (or type), write the count, save */
   var JC = { on: false, c: null, set: false, mine: [], cam: null, zx: null, t: null, busy: false };
+  /* 29 Nov: the new phone's page dies inside the stocktake; each step leaves a mark on the phone so the step it died at is known after the reload (diagnosis only) */
+  var JM = [];
+  function jm(x) { try { JM.push([x, Date.now()]); if (JM.length > 14) JM.shift(); localStorage.setItem("jcm", JSON.stringify(JM)); } catch (e) { } }
+  (function () { var p = null; try { p = localStorage.getItem("jcm"); localStorage.removeItem("jcm"); } catch (e) { } if (!p) return; var n = 0, tm = setInterval(function () { n++; try { if (typeof S !== "undefined" && S.db && typeof diag === "function") { clearInterval(tm); var a = JSON.parse(p), t1 = a.length ? a[a.length - 1][1] : 0; diag({ stage: "jcm", gap: Date.now() - t1, m: a.map(function (x) { return x[0] + "@" + (x[1] - t1); }).join(" ") }); } } catch (e) { clearInterval(tm); } if (n > 40) clearInterval(tm); }, 1000); })();
+  addEventListener("pagehide", function () { jm("pagehide"); });
   function jcWho() { var w = ""; try { w = (typeof curCashier === "function" && curCashier()) || ""; } catch (e) { } return w || (document.body.classList.contains("sxOwn") ? "المالك" : ""); }
   function jcQ(p) { return p + (p.indexOf("?") < 0 ? "?" : "&") + "who=" + encodeURIComponent(jcWho()); }
   function jcGet(p) { return fetch(jcQ(p), { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.json(); }); }
@@ -320,7 +325,7 @@
   }
   function jcBox() { var v = jcView(); if (!v) return null; var b = document.getElementById("jcBox"); if (!b) { b = document.createElement("div"); b.id = "jcBox"; b.hidden = true; v.insertBefore(b, v.firstChild); } else if (b.parentNode !== v) v.insertBefore(b, v.firstChild); return b; }
   function jcOpen() {
-    var b = jcBox(); if (!b) return; JC.on = true; document.body.classList.add("jcFull"); b.hidden = false; try { window.scrollTo({ top: 0 }); } catch (e) { } if (document.body.classList.contains("sxOwn")) { JDX.show = true; var jc = jdxBox(); if (jc) jc.hidden = false; jdxLoad(true); }
+    var b = jcBox(); if (!b) return; jm("open"); JC.on = true; document.body.classList.add("jcFull"); b.hidden = false; try { window.scrollTo({ top: 0 }); } catch (e) { } if (document.body.classList.contains("sxOwn")) { JDX.show = true; var jc = jdxBox(); if (jc) jc.hidden = false; jdxLoad(true); }
     var BS = 'display:block;width:100%;padding:14px 12px;margin:8px 0;border-radius:14px;font-size:1.1em;font-weight:800;text-align:center';
     b.innerHTML = '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">📋 الجرد</h2><button type="button" class="btn sm ghost" data-jcback>رجوع</button></div>'
       + '<div class="small muted" id="jcProg" style="margin:6px 0 8px"></div>'
@@ -336,8 +341,9 @@
       + '<h3 style="margin:14px 0 4px;font-size:15px">آخر ما جردت <span class="small muted">(اضغط الصنف لتصحيح عدده)</span></h3><div id="jcMine"></div></div>';
     jcLoad();
   }
-  function jcClose() { jcCamStop(); JC.on = false; JC.c = null; document.body.classList.remove("jcFull"); var b = document.getElementById("jcBox"); if (b) b.hidden = true; JDX.show = false; var jc = document.getElementById("jdxCard"); if (jc) jc.hidden = true; }
+  function jcClose() { jm("close"); jcCamStop(); JC.on = false; JC.c = null; document.body.classList.remove("jcFull"); var b = document.getElementById("jcBox"); if (b) b.hidden = true; JDX.show = false; var jc = document.getElementById("jdxCard"); if (jc) jc.hidden = true; }
   function jcShow(code, name, isNew, set, q) {
+    jm("show");
     JC.c = { c: code, n: name || "", nw: !!isNew }; JC.set = !!set; JC.cid = null; jcCamStop();
     var g = function (id) { return document.getElementById(id); };
     g("jcList").innerHTML = ""; g("jcCur").hidden = false; g("jcName").textContent = name || ""; g("jcName").hidden = !!isNew; g("jcNameIn").hidden = !isNew; g("jcNameIn").value = isNew ? "" : (name || ""); g("jcCode").textContent = code;
@@ -347,6 +353,7 @@
     g("jcCur").scrollIntoView({ block: "center", behavior: "smooth" });
   }
   function jcFind(t) {
+    jm("find");
     t = String(t || "").trim().replace(/[٠-٩]/g, function (d) { return d.charCodeAt(0) - 1632; }).replace(/[۰-۹]/g, function (d) { return d.charCodeAt(0) - 1776; }); if (!t) return; var L = document.getElementById("jcList");
     /* owner 24 Nov: a full barcode that is not in the catalogue is a new item; part of a barcode lists the matches (never a wrong «new item») */
     if (/^\d{4,}$/.test(t)) { jcGet("/api/jard/find?code=" + encodeURIComponent(t)).then(function (j) { if (!j.ok) return; if (j.hit) { jcShow(j.hit[0], j.hit[1], false); return; }
@@ -357,7 +364,7 @@
     jcGet("/api/jard/find?q=" + encodeURIComponent(t)).then(function (j) { var A = (j && j.list) || []; JC.hits = A;
       L.innerHTML = A.length ? A.map(function (x, i) { return '<div data-jch="' + i + '" style="padding:10px 4px;border-bottom:1px solid var(--line,#e5e7eb);cursor:pointer">' + esc(x[1]) + ' <span class="small muted" dir="ltr">' + esc(x[0]) + '</span></div>'; }).join("") : '<p class="small muted">ما لقيت صنف بهالاسم</p>'; }).catch(function () { });
   }
-  function jcCamStop() { try { if (JC.zx) JC.zx.reset(); } catch (e) { } JC.zx = null; if (JC.cam) { JC.cam.getTracks().forEach(function (t) { t.stop(); }); JC.cam = null; } var w = document.getElementById("jcCamW"); if (w) w.hidden = true; }
+  function jcCamStop() { try { if (JC.zx) JC.zx.reset(); } catch (e) { } JC.zx = null; if (JC.cam) { jm("camStop"); JC.cam.getTracks().forEach(function (t) { t.stop(); }); JC.cam = null; } var w = document.getElementById("jcCamW"); if (w) w.hidden = true; }
   function loadZX() {
     if (window.ZXing) return Promise.resolve();
     if (window.__zxp) return window.__zxp;
@@ -372,13 +379,14 @@
   /* owner 24 Nov: «يقرأ دايركت» — live camera, no photo/confirm step. Each frame: phone reader, then ZXing on a sharp centre crop; every 3 s a frame goes to the server which reads the printed digits */
   function jcCam() {
     if (JC.cam) { jcCamStop(); jcSt(""); return; }
-    var w = document.getElementById("jcCamW"), v = document.getElementById("jcVid"); w.hidden = false; jcSt("⏳ يفتح الكاميرا…");
+    var w = document.getElementById("jcCamW"), v = document.getElementById("jcVid"); w.hidden = false; jcSt("⏳ يفتح الكاميرا…"); jm("camAsk"); var nd = 0;
     var done = false, busyS = false, lastS = 0, t0 = Date.now(), bd = null, rd = null;
-    var hit = function (code) { code = String(code || "").replace(/\s/g, ""); if (!code || done) return; done = true; jcCamStop(); jcSt(""); document.getElementById("jcIn").value = code; jcFind(code); };
+    var hit = function (code) { code = String(code || "").replace(/\s/g, ""); if (!code || done) return; done = true; jm("hit"); jcCamStop(); jcSt(""); document.getElementById("jcIn").value = code; jcFind(code); };
     /* owner 29 Nov: «الباركود يكفي انه يقرا الرقم» — the live scan only reads the barcode number: the phone's own barcode reader on the video (no frame copies, no image sent to the server). The old loop (full-HD frames, ZXing ×2 and an upload every 3 s, 5 times a second) froze the new 4 GB phone. ZXing stays only for a phone without a barcode reader, on a small crop. */
     navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }).then(function (st0) {
-      JC.cam = st0; v.srcObject = st0; v.play();
+      JC.cam = st0; jm("camOk"); v.srcObject = st0; v.play();
       try { var tr = st0.getVideoTracks()[0], cp = tr.getCapabilities ? tr.getCapabilities() : {}; if (cp.focusMode && cp.focusMode.indexOf("continuous") >= 0) tr.applyConstraints({ advanced: [{ focusMode: "continuous" }] }); } catch (e) { }
+      try { var ts = st0.getVideoTracks()[0].getSettings(); jm("res" + ts.width + "x" + ts.height); } catch (e) { }
       if ("BarcodeDetector" in window) { try { bd = new BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "itf"] }); } catch (e) { try { bd = new BarcodeDetector(); } catch (e2) { } } }
       if (!bd) loadZX().then(function () { rd = new ZXing.MultiFormatReader(); }).catch(function () { });
       jcSt("📷 وجّه الكاميرا على الباركود — يقرأ لوحده");
@@ -387,8 +395,9 @@
         if (done || !JC.cam) return;
         if (Date.now() - t0 > 45000) { jcCamStop(); jcSt("ما انقرأ — اضغط الكاميرا مرة ثانية أو اكتب الرقم اللي تحت الباركود"); return; }
         var W = v.videoWidth, H = v.videoHeight; if (!W) { setTimeout(loop, 200); return; }
-        if (bd) { bd.detect(v).then(function (r) { if (r && r[0] && r[0].rawValue) hit(r[0].rawValue); }).catch(function () { }).then(function () { setTimeout(loop, 250); }); return; }
+        if (bd) { nd++; if (nd === 1 || nd % 8 === 0) jm("det" + nd); bd.detect(v).then(function (r) { if (r && r[0] && r[0].rawValue) hit(r[0].rawValue); }).catch(function () { }).then(function () { setTimeout(loop, 250); }); return; }
         if (rd) {
+          nd++; if (nd === 1 || nd % 8 === 0) jm("zx" + nd);
           try {
             var cw = Math.round(W * 0.8), ch = Math.round(H * 0.4), k = Math.min(1, 640 / cw), ow = Math.round(cw * k), oh = Math.round(ch * k);
             if (!cv) { cv = document.createElement("canvas"); cx = cv.getContext("2d", { willReadFrequently: true }); }
@@ -440,9 +449,9 @@
     if (v === "" || isNaN(+v) || +v < 0 || (+v === 0 && !JC.set)) { g("jcN").focus(); return; }
     if (!JC.cid) JC.cid = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
     var nm = !g("jcNameIn").hidden ? g("jcNameIn").value.trim() : ""; if (JC.c.nw && !nm) { g("jcNameIn").focus(); return; }
-    JC.busy = true; var sb = document.querySelector("[data-jcsave]"); sb.disabled = true; sb.textContent = "⏳ يحفظ…";
+    jm("save"); JC.busy = true; var sb = document.querySelector("[data-jcsave]"); sb.disabled = true; sb.textContent = "⏳ يحفظ…";
     fetch(jcQ("/api/jard/count"), { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: JC.c.c, q: +v, set: JC.set, cid: JC.cid, name: nm && nm !== JC.c.n ? nm : (JC.set ? JC.c.n : "") }) }).then(function (r) { return r.json(); }).then(function (j) {
-      if (j.ok) { JC.cid = null; jcBeep(true); g("jcCur").hidden = true; g("jcWarn").hidden = true; g("jcIn").value = ""; JC.c = null; g("jcProg").innerHTML = '<b style="color:#15803d">✓ ' + esc(j.row.rn || j.row.name) + ' · المجموع ' + j.row.q + '</b>'; jcLoad(true); }
+      if (j.ok) { jm("saved"); JC.cid = null; jcBeep(true); jm("beeped"); g("jcCur").hidden = true; g("jcWarn").hidden = true; g("jcIn").value = ""; JC.c = null; g("jcProg").innerHTML = '<b style="color:#15803d">✓ ' + esc(j.row.rn || j.row.name) + ' · المجموع ' + j.row.q + '</b>'; jcLoad(true); }
       else alert(j.err === "name" ? "اكتب اسم الصنف" : "ما انحفظ، جرّب مرة ثانية");
     }).catch(function () { alert("تعذّر الاتصال، جرّب مرة ثانية"); }).then(function () { JC.busy = false; sb.disabled = false; sb.textContent = "احفظ"; });
   }
@@ -450,7 +459,7 @@
     jcGet("/api/jard").then(function (j) { if (!j.ok) return; var n = j.n || 0, T = j.total || 0, pc = T ? Math.min(100, Math.round(n / T * 100)) : 0, P = document.getElementById("jcProg");
       var line = j.cur ? "انجرد " + n.toLocaleString("en-US") + " من " + T.toLocaleString("en-US") + " صنف (" + pc + "%)" + (j.nw ? " · غير مسجلة " + j.nw : "") : "الجرد يبدأ مع أول صنف تجرده";
       if (P) P.innerHTML = (keepMsg ? P.innerHTML + "<br>" : "") + line;
-      JC.mine = j.mine || []; var tm = function (a) { var d = new Date(a), h = d.getHours(); return (h % 12 || 12) + ":" + String(d.getMinutes()).padStart(2, "0") + (h < 12 ? " ص" : " م"); };
+      jm("list" + ((j.mine || []).length)); JC.mine = j.mine || []; var tm = function (a) { var d = new Date(a), h = d.getHours(); return (h % 12 || 12) + ":" + String(d.getMinutes()).padStart(2, "0") + (h < 12 ? " ص" : " م"); };
       var M = document.getElementById("jcMine"); if (M) M.innerHTML = JC.mine.length ? JC.mine.map(function (x, i) { return '<div data-jcm="' + i + '" style="display:flex;justify-content:space-between;gap:8px;padding:9px 2px;border-bottom:1px solid var(--line,#e5e7eb);cursor:pointer"><span>' + esc(x.rn || x.name) + (x.nw ? ' <span class="small" style="color:#c2410c">جديد</span>' : '') + (x.rn ? ' <span class="small" style="color:#1d4ed8">اسم معدّل</span>' : '') + '</span><span><b>' + x.q + '</b> <span class="small muted">' + tm(x.at) + '</span></span></div>'; }).join("") : '<p class="small muted">لسا ما جردت شي</p>';
     }).catch(function () { });
   }
