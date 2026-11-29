@@ -726,7 +726,7 @@ async function posApi(env, req, me, p, q) {
   { const ro = await posOrdersApi(env, req, me, p, br); if (ro) return ro; }
   { const rj = await posJardApi(env, req, me, p, q); if (rj) return rj; }
   if (p === "/api/pos/plstats") { if (!me.owner) return json({ ok: false }, 403); return await ppStats(env, q); }
-  if (p === "/api/pos/me") { let shop = {}; try { const r = await env.DB.prepare("SELECT v FROM meta WHERE k='posshop'").first(); if (r) shop = JSON.parse(r.v); } catch (e) { } let drivers = [{ n: 1, name: "عبدالملك البنقالي" }, { n: 2, name: "محمد الهندي" }, { n: 3, name: "مالك" }]; try { const dr = await env.DB.prepare("SELECT data FROM docs WHERE col='settings' AND id='dlvdrv'").first(); const L = dr && JSON.parse(dr.data).list; if (Array.isArray(L) && L.length) drivers = L.filter(x => x.n <= 9); } catch (e) { } return json({ shop, drivers, ok: true, email: me.email, name: me.name || me.email, owner: me.owner, br, brName: B.name, vat: B.vat, day: posDay() }); }
+  if (p === "/api/pos/me") { let shop = {}; try { const r = await env.DB.prepare("SELECT v FROM meta WHERE k='posshop'").first(); if (r) shop = JSON.parse(r.v); } catch (e) { } let drivers = [{ n: 1, name: "عبدالملك البنقالي" }, { n: 2, name: "محمد الهندي" }, { n: 3, name: "مالك" }]; try { const dr = await env.DB.prepare("SELECT data FROM docs WHERE col='settings' AND id='dlvdrv'").first(); const L = dr && JSON.parse(dr.data).list; if (Array.isArray(L) && L.length) drivers = L.filter(x => x.n <= 9); } catch (e) { } let cashiers = []; try { const cr = await env.DB.prepare("SELECT data FROM docs WHERE col='settings' AND id='main'").first(); const L = cr && JSON.parse(cr.data).cashiers; if (Array.isArray(L)) cashiers = L.map(x => String(x || "").trim()).filter(x => x && x !== "مالك").slice(0, 12); } catch (e) { } return json({ shop, drivers, cashiers, ok: true, email: me.email, name: me.name || me.email, owner: me.owner, br, brName: B.name, vat: B.vat, day: posDay() }); }
   if (p === "/api/pos/catv") { const c = await posCat(env); return json({ ok: true, at: c.at }); }
   if (p === "/api/pos/cat") {
     const c = await posCat(env), rows = [];
@@ -1226,7 +1226,8 @@ async function posShiftApi(env, req, me, p, q, br, B) {
     const cur = await posShiftCur(env, me.email); if (cur) return json({ ok: true, shift: cur });
     const o = await req.json().catch(() => ({})), fl = posR2(+o.float); if (!(fl >= 0 && fl < 1e6)) return json({ ok: false, err: "float" });
     const now = Date.now(), id = "sh" + now.toString(36) + rnd().slice(0, 6);
-    const d = { by: me.email, u: me.name || me.email, br, st: "open", openAt: now, day: posDay(now), float: fl, dev: String(o.dev || "").slice(0, 24) || null };
+    let who = String(o.who || "").trim(); if (who) { let L = []; try { const cr = await env.DB.prepare("SELECT data FROM docs WHERE col='settings' AND id='main'").first(); L = (cr && JSON.parse(cr.data).cashiers) || []; } catch (e) { } if (!L.map(x => String(x).trim()).includes(who)) who = ""; }
+    const d = { by: me.email, u: who ? who + " " + (br === "del" ? "توصيل" : "مبيعات") : (me.name || me.email), br, st: "open", openAt: now, day: posDay(now), float: fl, dev: String(o.dev || "").slice(0, 24) || null };
     await writeDoc(env, "posshift", id, d); d.id = id; return json({ ok: true, shift: d });
   }
   if (p === "/api/pos/shift/close" && req.method === "POST") {
@@ -1634,6 +1635,14 @@ export default {
         for (const x of r) { const d = JSON.parse(x.data); d.id = x.id; const pr = await shPred(env, d); out.push({ id: d.id, u: d.u, br: d.br, dev: d.dev || null, openAt: d.openAt, closeAt: d.closeAt, day: d.day, exp: d.exp || null, fShort: d.fShort || null, left: d.left != null ? d.left : null, leftAll: !!d.leftAll, hv: d.hv ? 1 : 0, pred: pr ? { id: pr.id, u: pr.u, closeAt: pr.closeAt, cash: await shRecOf(env, pr) } : null }); }
         return json({ ok: true, list: out });
       }
+      /* owner 29 Nov: the sender's phone waits for the recipient (accept / reject / 5 minutes) */
+      if (p === "/api/shift/hstate") {
+        const id = String(q.get("id") || ""), row = await env.DB.prepare("SELECT data FROM docs WHERE col='posshift' AND id=?").bind(id).first(); if (!row) return json({ ok: false });
+        const d = JSON.parse(row.data); d.id = id; const k = shKey(d), r = (await env.DB.prepare("SELECT id,data FROM docs WHERE col='posshift' AND json_extract(data,'$.br')=? AND json_extract(data,'$.openAt')>=? AND json_extract(data,'$.by')<>? ORDER BY json_extract(data,'$.openAt') DESC LIMIT 6").bind(d.br, (+d.closeAt || 0) - 120000, d.by).all()).results || [];
+        let st = "wait", who = null, left = null;
+        for (const x of r) { const n = JSON.parse(x.data); n.id = x.id; const p0 = await shPred(env, n); if (!p0 || p0.id !== id) continue; who = String(n.u || "").replace(/\s+(مبيعات|توصيل)$/, ""); if (n.fAck && n.fAck.recAt === k) st = "ok"; else if (n.fRej && n.fRej.recAt === k) st = "rej"; break; }
+        return json({ ok: true, st, who, to: d.to || null, at: k });
+      }
       if (p === "/api/shift/rejects") {
         const r = (await env.DB.prepare("SELECT id,data FROM docs WHERE col='posshift' AND json_extract(data,'$.st')='open' AND json_extract(data,'$.fRej') IS NOT NULL").all()).results || [];
         const out = [];
@@ -1685,7 +1694,7 @@ export default {
         const row = await env.DB.prepare("SELECT data FROM docs WHERE col='posshift' AND id=?").bind(id).first(); if (!row) return json({ ok: false, err: "noshift" });
         const d = JSON.parse(row.data); if (d.st !== "closed") return json({ ok: false, err: "open" }); if (d.rec && !me.owner) return json({ ok: false, err: "done" });
         if (d.hv && d.left == null) { const lv = Math.round((+o.left) * 100) / 100; if (!(lv >= 0 && lv < 1e7)) return json({ ok: false, err: "left" }); d.left = lv; d.leftAt = Date.now(); d.leftAll = false; }
-        d.rec = { cash, at: Date.now(), by: me.name || "", closingId: String(o.closingId || "").slice(0, 40) || null }; await writeDoc(env, "posshift", id, d); return json({ ok: true });
+        d.rec = { cash, at: Date.now(), by: me.name || "", closingId: String(o.closingId || "").slice(0, 40) || null }; { const to = String(o.to || "").trim().slice(0, 40); if (to) d.to = to; } await writeDoc(env, "posshift", id, d); return json({ ok: true });
       }
       if (p.startsWith("/api/pos/")) return await posApi(env, req, me, p, q);
 
