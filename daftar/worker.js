@@ -1136,7 +1136,11 @@ async function posLogin(env, req) {
 /* owner 28 Nov («ما عندنا إلا جهاز واحد»): one drawer per branch whatever device id the POS window has — the drawer comes from the last shift of the branch that closed before this one closes; an empty shift (no sales, nothing left) never hands a drawer */
 async function shPred(env, cur) {
   const r = (await env.DB.prepare("SELECT id,data FROM docs WHERE col='posshift' AND json_extract(data,'$.br')=? AND json_extract(data,'$.st')='closed' AND json_extract(data,'$.closeAt')<? ORDER BY json_extract(data,'$.closeAt') DESC LIMIT 20").bind(cur.br, +cur.closeAt || Date.now()).all()).results || [];
-  for (const x of r) { if (x.id === cur.id) continue; const d = JSON.parse(x.data); d.id = x.id; if (d.left == null && !(d.rec && d.rec.cash) && d.exp && !(+d.exp.n) && !(+d.exp.rn)) continue; return d; }
+  /* owner 29 Nov: some cashiers keep a drawer of their own in the shop (meta privdrawer = {name: last closing of that drawer}); their float comes only from their own drawer, and the shared drawer never passes through them */
+  let PV = {}; if (cur.br === "shop") { try { const mv = await env.DB.prepare("SELECT v FROM meta WHERE k='privdrawer'").first(); PV = mv ? JSON.parse(mv.v) || {} : {}; } catch (e) { PV = {}; } }
+  const bn = s => String(s || "").replace(/\s+(مبيعات|توصيل)$/, "").trim(), me0 = bn(cur.u), mine = cur.br === "shop" && Object.prototype.hasOwnProperty.call(PV, me0);
+  for (const x of r) { if (x.id === cur.id) continue; const d = JSON.parse(x.data); d.id = x.id; if (cur.br === "shop") { const b = bn(d.u), own = Object.prototype.hasOwnProperty.call(PV, b); if (mine ? b !== me0 : own) continue; } if (d.left == null && !(d.rec && d.rec.cash) && d.exp && !(+d.exp.n) && !(+d.exp.rn)) continue; return d; }
+  if (mine && PV[me0]) { try { const cr = await env.DB.prepare("SELECT data FROM docs WHERE id=? AND col LIKE 'months/%/closings'").bind(String(PV[me0])).first(); if (cr) { const c = JSON.parse(cr.data); return { id: "cl:" + PV[me0], u: cur.u, br: "shop", st: "closed", left: +c.leave || 0, leftAt: +c.at || 1, closeAt: +c.at || 1 }; } } catch (e) { } }
   return null;
 }
 /* the cash a closed shift left in the drawer: its handover count, or (shifts before 26 Nov) the «leave» of its ledger closing */
