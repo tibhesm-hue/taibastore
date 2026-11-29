@@ -155,6 +155,8 @@ async function dbOp(env, u, o) {
   if (op === "update") {
     const r = await env.DB.prepare("SELECT data FROM docs WHERE col=? AND id=?").bind(d.col, d.id).first();
     if (!r || !isObj(o.data)) throw new Error("invalid_argument");
+    /* owner 29 Nov (he settles with the staff on these numbers): once a closing is saved, the figures the cashier himself reported — and what it deducted — are changed by the owner only */
+    if (!u.owner && /^months\/\d{4}-\d{2}\/closings$/.test(d.col)) { let ex = {}; try { ex = JSON.parse(r.data) || {}; } catch (e) { } for (const k of ["counted", "leave", "float", "cardTerm", "took", "invoices", "added", "cashSales", "card"]) { if (k in o.data && o.data[k] != null && Math.abs((+o.data[k] || 0) - (+ex[k] || 0)) > 0.005) throw new Error("permission_denied"); } }
     return { at: await writeDoc(env, d.col, d.id, merge(JSON.parse(r.data), o.data)) };
   }
   if (op === "delete") {
@@ -1716,6 +1718,15 @@ export default {
       }
       if (p.startsWith("/api/zatca/")) return await ZATCA.zatcaApi(env, req, me, p);
       /* owner 26 Nov: the cashier balances his handed-over POS shift from the ledger on his phone — he sees the shifts waiting, and saves his drawer count */
+      /* owner 29 Nov: drawer invoices and added cash are entered only by a cashier whose POS register is open (sales: «<name> مبيعات» on shop, delivery: «<name>» on del) */
+      if (p === "/api/shift/open") {
+        const who = String(q.get("who") || "").trim(), sh = String(q.get("sh") || "").trim(), br = sh === "توصيل" ? "del" : "shop";
+        if (!who) return json({ ok: true, open: false });
+        const r = (await env.DB.prepare("SELECT data FROM docs WHERE col='posshift' AND json_extract(data,'$.st')='open' AND json_extract(data,'$.br')=? AND json_extract(data,'$.openAt')>? ORDER BY at DESC LIMIT 20").bind(br, Date.now() - 3 * 864e5).all()).results || [];
+        const base = s => String(s || "").replace(/\s+مبيعات$/, "").trim();
+        const open = r.some(x => { try { return base(JSON.parse(x.data).u) === who; } catch (e) { return false; } });
+        return json({ ok: true, open });
+      }
       if (p === "/api/shift/pending") {
         const r = (await env.DB.prepare("SELECT id,data FROM docs WHERE col='posshift' AND json_extract(data,'$.st')='closed' AND json_extract(data,'$.rec') IS NULL AND json_extract(data,'$.closeAt')>? ORDER BY at DESC LIMIT 40").bind(Date.now() - 14 * 864e5).all()).results || [];
         const out = [];
