@@ -1638,7 +1638,7 @@ export default {
       /* owner 29 Nov: the sender's phone waits for the recipient (accept / reject / 5 minutes) */
       if (p === "/api/shift/hstate") {
         const id = String(q.get("id") || ""), row = await env.DB.prepare("SELECT data FROM docs WHERE col='posshift' AND id=?").bind(id).first(); if (!row) return json({ ok: false });
-        const d = JSON.parse(row.data); d.id = id; const k = shKey(d), r = (await env.DB.prepare("SELECT id,data FROM docs WHERE col='posshift' AND json_extract(data,'$.br')=? AND json_extract(data,'$.openAt')>=? AND json_extract(data,'$.by')<>? ORDER BY json_extract(data,'$.openAt') DESC LIMIT 6").bind(d.br, (+d.closeAt || 0) - 120000, d.by).all()).results || [];
+        const d = JSON.parse(row.data); d.id = id; const k = shKey(d), r = (await env.DB.prepare("SELECT id,data FROM docs WHERE col='posshift' AND json_extract(data,'$.br')=? AND json_extract(data,'$.by')<>? ORDER BY at DESC LIMIT 8").bind(d.br, d.by).all()).results || [];
         let st = "wait", who = null, left = null;
         for (const x of r) { const n = JSON.parse(x.data); n.id = x.id; const p0 = await shPred(env, n); if (!p0 || p0.id !== id) continue; who = String(n.u || "").replace(/\s+(مبيعات|توصيل)$/, ""); if (n.fAck && n.fAck.recAt === k) st = "ok"; else if (n.fRej && n.fRej.recAt === k) st = "rej"; break; }
         return json({ ok: true, st, who, to: d.to || null, at: k });
@@ -1692,9 +1692,9 @@ export default {
         const o = await req.json().catch(() => ({})), id = String(o.id || ""), cash = Math.round((+o.cash) * 100) / 100;
         if (!id || !(cash >= 0 && cash < 1e7)) return json({ ok: false, err: "num" });
         const row = await env.DB.prepare("SELECT data FROM docs WHERE col='posshift' AND id=?").bind(id).first(); if (!row) return json({ ok: false, err: "noshift" });
-        const d = JSON.parse(row.data); if (d.st !== "closed") return json({ ok: false, err: "open" }); if (d.rec && !me.owner) return json({ ok: false, err: "done" });
-        if (d.hv && d.left == null) { const lv = Math.round((+o.left) * 100) / 100; if (!(lv >= 0 && lv < 1e7)) return json({ ok: false, err: "left" }); d.left = lv; d.leftAt = Date.now(); d.leftAll = false; }
-        d.rec = { cash, at: Date.now(), by: me.name || "", closingId: String(o.closingId || "").slice(0, 40) || null }; { const to = String(o.to || "").trim().slice(0, 40); if (to) d.to = to; } await writeDoc(env, "posshift", id, d); return json({ ok: true });
+        const d = JSON.parse(row.data); if (d.st !== "closed") return json({ ok: false, err: "open" }); const hl = !!(d.rec && d.rec.heal); if (d.rec && !me.owner && !hl) return json({ ok: false, err: "done" });
+        if (d.hv && d.left == null) { const lv = Math.round((+o.left) * 100) / 100; if (!(lv >= 0 && lv < 1e7)) return json({ ok: false, err: "left" }); d.left = lv; d.leftAt = hl ? +d.rec.at || Date.now() : Date.now(); d.leftAll = false; }
+        d.rec = { cash, at: hl ? +d.rec.at || Date.now() : Date.now(), by: me.name || "", closingId: String(o.closingId || "").slice(0, 40) || null }; { const to = String(o.to || "").trim().slice(0, 40); if (to) d.to = to; } await writeDoc(env, "posshift", id, d); return json({ ok: true });
       }
       if (p.startsWith("/api/pos/")) return await posApi(env, req, me, p, q);
 
