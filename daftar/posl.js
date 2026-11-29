@@ -375,32 +375,29 @@
     var w = document.getElementById("jcCamW"), v = document.getElementById("jcVid"); w.hidden = false; jcSt("⏳ يفتح الكاميرا…");
     var done = false, busyS = false, lastS = 0, t0 = Date.now(), bd = null, rd = null;
     var hit = function (code) { code = String(code || "").replace(/\s/g, ""); if (!code || done) return; done = true; jcCamStop(); jcSt(""); document.getElementById("jcIn").value = code; jcFind(code); };
-    navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false }).then(function (st0) {
+    /* owner 29 Nov: «الباركود يكفي انه يقرا الرقم» — the live scan only reads the barcode number: the phone's own barcode reader on the video (no frame copies, no image sent to the server). The old loop (full-HD frames, ZXing ×2 and an upload every 3 s, 5 times a second) froze the new 4 GB phone. ZXing stays only for a phone without a barcode reader, on a small crop. */
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }).then(function (st0) {
       JC.cam = st0; v.srcObject = st0; v.play();
       try { var tr = st0.getVideoTracks()[0], cp = tr.getCapabilities ? tr.getCapabilities() : {}; if (cp.focusMode && cp.focusMode.indexOf("continuous") >= 0) tr.applyConstraints({ advanced: [{ focusMode: "continuous" }] }); } catch (e) { }
       if ("BarcodeDetector" in window) { try { bd = new BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "itf"] }); } catch (e) { try { bd = new BarcodeDetector(); } catch (e2) { } } }
-      loadZX().then(function () { var h = new Map(); h.set(ZXing.DecodeHintType.TRY_HARDER, true); rd = new ZXing.MultiFormatReader(); rd.setHints(h); }).catch(function () { });
+      if (!bd) loadZX().then(function () { rd = new ZXing.MultiFormatReader(); }).catch(function () { });
       jcSt("📷 وجّه الكاميرا على الباركود — يقرأ لوحده");
-      var cv = document.createElement("canvas"), cx = cv.getContext("2d", { willReadFrequently: true });
+      var cv = null, cx = null;
       var loop = function () {
         if (done || !JC.cam) return;
         if (Date.now() - t0 > 45000) { jcCamStop(); jcSt("ما انقرأ — اضغط الكاميرا مرة ثانية أو اكتب الرقم اللي تحت الباركود"); return; }
-        var W = v.videoWidth, H = v.videoHeight; if (!W) { setTimeout(loop, 150); return; }
-        var p1 = bd ? bd.detect(v).then(function (r) { if (r && r[0] && r[0].rawValue) hit(r[0].rawValue); }).catch(function () { }) : Promise.resolve();
-        p1.then(function () {
-          if (done) return;
-          var cw = Math.round(W * 0.9), ch = Math.round(H * 0.6), sx = Math.round((W - cw) / 2), sy = Math.round((H - ch) / 2);
-          cv.width = cw; cv.height = ch; cx.drawImage(v, sx, sy, cw, ch, 0, 0, cw, ch);
-          if (rd) {
-            try { var d = cx.getImageData(0, 0, cw, ch).data, L = new Uint8ClampedArray(cw * ch); for (var i = 0, j = 0; i < L.length; i++, j += 4) L[i] = (d[j] * 299 + d[j + 1] * 587 + d[j + 2] * 114) / 1000;
-              var src = new ZXing.RGBLuminanceSource(L, cw, ch); try { hit(rd.decode(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(src))).getText()); } catch (e) { try { hit(rd.decode(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(src.rotateCounterClockwise()))).getText()); } catch (e2) { } } } catch (e) { }
-          }
-          if (!done && !busyS && Date.now() - t0 > 2500 && Date.now() - lastS > 3000) {
-            busyS = true; lastS = Date.now(); var k = Math.min(1, 1400 / Math.max(cw, ch)), c2 = document.createElement("canvas"); c2.width = Math.round(cw * k); c2.height = Math.round(ch * k); c2.getContext("2d").drawImage(cv, 0, 0, c2.width, c2.height);
-            fetch(jcQ("/api/jard/read"), { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ b64: c2.toDataURL("image/jpeg", 0.85).split(",")[1] }) }).then(function (r) { return r.json(); }).then(function (j) { if (j && j.ok && j.code && j.code.length >= 6) hit(j.code); }).catch(function () { }).then(function () { busyS = false; });
-          }
-          setTimeout(loop, 200);
-        });
+        var W = v.videoWidth, H = v.videoHeight; if (!W) { setTimeout(loop, 200); return; }
+        if (bd) { bd.detect(v).then(function (r) { if (r && r[0] && r[0].rawValue) hit(r[0].rawValue); }).catch(function () { }).then(function () { setTimeout(loop, 250); }); return; }
+        if (rd) {
+          try {
+            var cw = Math.round(W * 0.8), ch = Math.round(H * 0.4), k = Math.min(1, 640 / cw), ow = Math.round(cw * k), oh = Math.round(ch * k);
+            if (!cv) { cv = document.createElement("canvas"); cx = cv.getContext("2d", { willReadFrequently: true }); }
+            cv.width = ow; cv.height = oh; cx.drawImage(v, Math.round((W - cw) / 2), Math.round((H - ch) / 2), cw, ch, 0, 0, ow, oh);
+            var d = cx.getImageData(0, 0, ow, oh).data, L = new Uint8ClampedArray(ow * oh); for (var i = 0, j = 0; i < L.length; i++, j += 4) L[i] = (d[j] * 299 + d[j + 1] * 587 + d[j + 2] * 114) / 1000;
+            try { hit(rd.decode(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.RGBLuminanceSource(L, ow, oh)))).getText()); } catch (e) { }
+          } catch (e) { }
+        }
+        setTimeout(loop, 400);
       };
       loop();
     }).catch(function () { jcCamStop(); jcSt("ما سمحت للكاميرا — اسمح لها من إعدادات المتصفح، أو اكتب الرقم"); });
