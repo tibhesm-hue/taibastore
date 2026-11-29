@@ -103,7 +103,7 @@ async function save(){var L=mine(),x=L.find(function(y){return y.id===SR.open});
     rec.id=ref.id;SR.res={c:rec,id:ref.id,month:v.date.slice(0,7),from:nm(x.pred&&x.pred.u),aj:v.aj,note:'',sent:false};SR.open=null;psClear();SR.ack=false;SRDC={};if(v.hv&&SR.to){SR.wait={id:x.id,to:SR.to,t0:Date.now()};__wt=0}SR.to='';
     if(Math.abs(rec.diff)>3){try{await S.db.doc('months/'+SR.res.month+'/closings/'+ref.id).update({needReason:{at:Date.now(),diff:rec.diff}})}catch(e){}}
     SR.list=(SR.list||[]).filter(function(y){return y.id!==x.id});
-  }catch(e){SR.err='ما انحفظت: '+(e&&e.message||e);if(b)b.disabled=false}
+  }catch(e){var em=String(e&&e.message||e);if(/dup_closing/.test(em)){/* the closing was already saved (the first answer was lost on the way): it waits in «لم تُرسل» */SR.open=null;psClear();SR.ack=false;SRDC={};SR.to='';SR.at=0;toast('موازنتك محفوظة من قبل');load(true)}else{SR.err='ما انحفظت: '+em;if(b)b.disabled=false}}
   el0()}
 function slipImg(c){return new Promise(function(res){var L=closeText(c).replace(/\*/g,'').split('\n'),W=900,H=150+L.length*62+30,cv=document.createElement('canvas');cv.width=W;cv.height=H;var x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);x.fillStyle='#14532d';x.fillRect(0,0,W,110);x.direction='rtl';x.textAlign='right';x.fillStyle='#fff';x.font='700 44px sans-serif';x.fillText('موازنة وردية — أسواق طيبة',W-40,72);
   L.forEach(function(l,i){var j=l.indexOf(': '),y=170+i*62;x.fillStyle='#e2dfd6';x.fillRect(30,y+18,W-60,2);x.font='600 34px sans-serif';x.fillStyle='#555';x.fillText(j>0?l.slice(0,j):l,W-40,y);x.textAlign='left';x.font='700 36px sans-serif';x.fillStyle='#111';if(j>0)x.fillText(l.slice(j+2),40,y);x.textAlign='right'});
