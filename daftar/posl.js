@@ -310,7 +310,7 @@
   /* 29 Nov: the new phone's page dies inside the stocktake; each step leaves a mark on the phone so the step it died at is known after the reload (diagnosis only) */
   var JM = [];
   function jm(x) { try { JM.push([x, Date.now()]); if (JM.length > 14) JM.shift(); localStorage.setItem("jcm", JSON.stringify(JM)); } catch (e) { } }
-  (function () { var p = null; try { p = localStorage.getItem("jcm"); localStorage.removeItem("jcm"); } catch (e) { } if (!p) return; var n = 0, tm = setInterval(function () { n++; try { if (typeof S !== "undefined" && S.db && typeof diag === "function") { clearInterval(tm); var a = JSON.parse(p), t1 = a.length ? a[a.length - 1][1] : 0; diag({ stage: "jcm", gap: Date.now() - t1, m: a.map(function (x) { return x[0] + "@" + (x[1] - t1); }).join(" ") }); } } catch (e) { clearInterval(tm); } if (n > 40) clearInterval(tm); }, 1000); })();
+  (function () { var p = null; try { p = localStorage.getItem("jcm"); localStorage.removeItem("jcm"); } catch (e) { } if (!p) return; var n = 0, tm = setInterval(function () { n++; try { if (typeof S !== "undefined" && S.db && typeof diag === "function") { clearInterval(tm); var a = JSON.parse(p), t1 = a.length ? a[a.length - 1][1] : 0; try { if (a.length && /^det/.test(a[a.length - 1][0])) localStorage.setItem("jcNoBd", "1"); } catch (e) { } diag({ stage: "jcm", gap: Date.now() - t1, m: a.map(function (x) { return x[0] + "@" + (x[1] - t1); }).join(" ") }); } } catch (e) { clearInterval(tm); } if (n > 40) clearInterval(tm); }, 1000); })();
   addEventListener("pagehide", function () { jm("pagehide"); });
   /* which script holds the page: every frame blocked for more than 1.5 s is reported with the scripts that ran in it (diagnosis only) */
   try { var LF = 0; new PerformanceObserver(function (l) { l.getEntries().forEach(function (f) { try { if (f.duration < 1500 || LF > 25) return; LF++; var sc = (f.scripts || []).slice().sort(function (a, b) { return b.duration - a.duration; }).slice(0, 4).map(function (x) { return Math.round(x.duration) + "ms " + (x.invokerType || "") + " " + String(x.invoker || "").slice(-50) + " fn=" + (x.sourceFunctionName || "") + " @" + String(x.sourceURL || "").split("/").pop().slice(0, 30) + ":" + (x.sourceCharPosition || 0) + " lay=" + Math.round(x.forcedStyleAndLayoutDuration || 0); }); var o = { stage: "loaf", ms: Math.round(f.duration), blk: Math.round(f.blockingDuration || 0), ren: Math.round(f.renderStart ? f.startTime + f.duration - f.renderStart : 0), sty: Math.round(f.styleAndLayoutStart ? f.startTime + f.duration - f.styleAndLayoutStart : 0), jc: JC.on ? 1 : 0, cam: JC.cam ? 1 : 0, sc: sc.join(" || ") }; jm("loaf" + o.ms + (sc[0] ? "[" + sc[0].slice(0, 90) + "]" : "")); if (typeof diag === "function" && typeof S !== "undefined" && S.db) diag(o); } catch (e) { } }); }).observe({ type: "long-animation-frame", buffered: true }); } catch (e) { }
@@ -389,7 +389,10 @@
       JC.cam = st0; jm("camOk"); v.srcObject = st0; v.play();
       try { var tr = st0.getVideoTracks()[0], cp = tr.getCapabilities ? tr.getCapabilities() : {}; if (cp.focusMode && cp.focusMode.indexOf("continuous") >= 0) tr.applyConstraints({ advanced: [{ focusMode: "continuous" }] }); } catch (e) { }
       try { var ts = st0.getVideoTracks()[0].getSettings(); jm("res" + ts.width + "x" + ts.height); } catch (e) { }
-      if ("BarcodeDetector" in window) { try { bd = new BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "itf"] }); } catch (e) { try { bd = new BarcodeDetector(); } catch (e2) { } } }
+      /* 29 Nov: on the new phone (محمد اليمني) the page died inside the phone's own barcode reader (marks: camOk → det1 → dead, 13:56). A phone where that happened reads with ZXing instead */
+      var noBd = false; try { noBd = localStorage.getItem("jcNoBd") === "1" || localStorage.getItem("bbxid") === "hafmp7"; } catch (e) { }
+      jm(noBd ? "useZX" : "useBD");
+      if (!noBd && "BarcodeDetector" in window) { try { bd = new BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "itf"] }); } catch (e) { try { bd = new BarcodeDetector(); } catch (e2) { } } }
       if (!bd) loadZX().then(function () { rd = new ZXing.MultiFormatReader(); }).catch(function () { });
       jcSt("📷 وجّه الكاميرا على الباركود — يقرأ لوحده");
       var cv = null, cx = null;
@@ -403,12 +406,13 @@
           try {
             var cw = Math.round(W * 0.8), ch = Math.round(H * 0.4), k = Math.min(1, 640 / cw), ow = Math.round(cw * k), oh = Math.round(ch * k);
             if (!cv) { cv = document.createElement("canvas"); cx = cv.getContext("2d", { willReadFrequently: true }); }
-            cv.width = ow; cv.height = oh; cx.drawImage(v, Math.round((W - cw) / 2), Math.round((H - ch) / 2), cw, ch, 0, 0, ow, oh);
-            var d = cx.getImageData(0, 0, ow, oh).data, L = new Uint8ClampedArray(ow * oh); for (var i = 0, j = 0; i < L.length; i++, j += 4) L[i] = (d[j] * 299 + d[j + 1] * 587 + d[j + 2] * 114) / 1000;
+            if (nd === 1) jm("zxDraw"); cv.width = ow; cv.height = oh; cx.drawImage(v, Math.round((W - cw) / 2), Math.round((H - ch) / 2), cw, ch, 0, 0, ow, oh);
+            if (nd === 1) jm("zxGet"); var d = cx.getImageData(0, 0, ow, oh).data; if (nd === 1) jm("zxGot"); var L = new Uint8ClampedArray(ow * oh); for (var i = 0, j = 0; i < L.length; i++, j += 4) L[i] = (d[j] * 299 + d[j + 1] * 587 + d[j + 2] * 114) / 1000;
             try { hit(rd.decode(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.RGBLuminanceSource(L, ow, oh)))).getText()); } catch (e) { }
+            if (nd === 1) jm("zxDone");
           } catch (e) { }
         }
-        setTimeout(loop, 400);
+        setTimeout(loop, 250);
       };
       loop();
     }).catch(function () { jcCamStop(); jcSt("ما سمحت للكاميرا — اسمح لها من إعدادات المتصفح، أو اكتب الرقم"); });
