@@ -338,19 +338,20 @@
       + '<div id="jcCur" hidden style="margin-top:10px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;padding:10px">'
       + '<b id="jcName" style="font-size:1.2em;display:block"></b><input type="text" id="jcNameIn" placeholder="اكتب اسم الصنف" hidden style="width:100%"><div class="small muted" id="jcCode" dir="ltr" style="text-align:right"></div>'
       + '<button type="button" class="btn sm ghost" data-jcren style="margin-top:4px">✏️ تعديل الاسم</button>'
+      + '<div id="jcPW" hidden><div class="small" style="margin-top:8px">سعر البيع</div><input type="text" id="jcP" inputmode="decimal" style="width:100%;font-size:1.3em;font-weight:800;text-align:center"></div>'
       + '<div class="small" id="jcQL" style="margin-top:8px">العدد الموجود على الرف</div><input type="text" id="jcN" inputmode="decimal" style="width:100%;font-size:1.6em;font-weight:800;text-align:center">'
       + '<button type="button" class="btn" data-jcsave style="' + BS + '">احفظ</button></div>'
-      + '<h3 style="margin:14px 0 4px;font-size:15px">آخر ما جردت <span class="small muted">(اضغط الصنف لتصحيح عدده)</span></h3><div id="jcMine"></div></div>';
+      + '<div id="jcNop"></div><h3 style="margin:14px 0 4px;font-size:15px">آخر ما جردت <span class="small muted">(اضغط الصنف لتصحيح عدده)</span></h3><div id="jcMine"></div></div>';
     jcLoad();
   }
   function jcClose() { jm("close"); jcCamStop(); JC.on = false; JC.c = null; document.body.classList.remove("jcFull"); var b = document.getElementById("jcBox"); if (b) b.hidden = true; JDX.show = false; var jc = document.getElementById("jdxCard"); if (jc) jc.hidden = true; }
-  function jcShow(code, name, isNew, set, q) {
+  function jcShow(code, name, isNew, set, q, needP) {
     jm("show");
-    JC.c = { c: code, n: name || "", nw: !!isNew }; JC.set = !!set; JC.cid = null; jcCamStop();
+    JC.c = { c: code, n: name || "", nw: !!isNew, np: !!(isNew || needP) }; JC.set = !!set; try { document.getElementById("jcPW").hidden = !JC.c.np; document.getElementById("jcP").value = ""; } catch (e) { } JC.cid = null; jcCamStop();
     var g = function (id) { return document.getElementById(id); };
     g("jcList").innerHTML = ""; g("jcCur").hidden = false; g("jcName").textContent = name || ""; g("jcName").hidden = !!isNew; g("jcNameIn").hidden = !isNew; g("jcNameIn").value = isNew ? "" : (name || ""); g("jcCode").textContent = code;
     document.querySelector("[data-jcren]").hidden = !!isNew; g("jcN").value = set && q != null ? q : ""; g("jcQL").textContent = set ? "العدد الصحيح (يستبدل اللي قبله)" : "العدد الموجود على الرف (ينضاف على اللي قبله)";
-    if (isNew) { g("jcWarn").innerHTML = "🔊 باركود <b dir=ltr>" + esc(code) + "</b> غير مسجل — اكتب اسمه وعدده وينضاف"; g("jcWarn").hidden = false; jcBeep(false); g("jcNameIn").focus(); }
+    if (isNew) { g("jcWarn").innerHTML = "🔊 باركود <b dir=ltr>" + esc(code) + "</b> غير مسجل — اكتب اسمه وسعره وعدده وينضاف"; g("jcWarn").hidden = false; jcBeep(false); g("jcNameIn").focus(); }
     else { g("jcWarn").hidden = true; jcBeep(true); setTimeout(function () { g("jcN").focus(); }, 50); }
     g("jcCur").scrollIntoView({ block: "center", behavior: "smooth" });
   }
@@ -455,10 +456,11 @@
     if (v === "" || isNaN(+v) || +v < 0 || (+v === 0 && !JC.set)) { g("jcN").focus(); return; }
     if (!JC.cid) JC.cid = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
     var nm = !g("jcNameIn").hidden ? g("jcNameIn").value.trim() : ""; if (JC.c.nw && !nm) { g("jcNameIn").focus(); return; }
+    var pv = 0; if (JC.c.np) { pv = +String(g("jcP").value || "").trim().replace(/[٠-٩]/g, function (d) { return d.charCodeAt(0) - 1632; }).replace(/[٫,]/g, "."); if (!(pv > 0) && !JC.c.nw) { g("jcP").focus(); return; } if (!(pv > 0)) pv = 0; }
     jm("save"); JC.busy = true; var sb = document.querySelector("[data-jcsave]"); sb.disabled = true; sb.textContent = "⏳ يحفظ…";
-    fetch(jcQ("/api/jard/count"), { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: JC.c.c, q: +v, set: JC.set, cid: JC.cid, name: nm && nm !== JC.c.n ? nm : (JC.set ? JC.c.n : "") }) }).then(function (r) { return r.json(); }).then(function (j) {
+    fetch(jcQ("/api/jard/count"), { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: JC.c.c, q: +v, set: JC.set, cid: JC.cid, p: pv, name: nm && nm !== JC.c.n ? nm : (JC.set ? JC.c.n : "") }) }).then(function (r) { return r.json(); }).then(function (j) {
       if (j.ok) { jm("saved"); JC.cid = null; jcBeep(true); jm("beeped"); g("jcCur").hidden = true; g("jcWarn").hidden = true; g("jcIn").value = ""; JC.c = null; g("jcProg").innerHTML = '<b style="color:#15803d">✓ ' + esc(j.row.rn || j.row.name) + ' · المجموع ' + j.row.q + '</b>'; jcLoad(true); }
-      else alert(j.err === "name" ? "اكتب اسم الصنف" : "ما انحفظ، جرّب مرة ثانية");
+      else if (j.err === "price") { g("jcPW").hidden = false; g("jcP").focus(); alert("اكتب سعر البيع"); } else alert(j.err === "name" ? "اكتب اسم الصنف" : "ما انحفظ، جرّب مرة ثانية");
     }).catch(function () { alert("تعذّر الاتصال، جرّب مرة ثانية"); }).then(function () { JC.busy = false; sb.disabled = false; sb.textContent = "احفظ"; });
   }
   function jcLoad(keepMsg) {
@@ -466,7 +468,8 @@
       var line = j.cur ? "انجرد " + n.toLocaleString("en-US") + " من " + T.toLocaleString("en-US") + " صنف (" + pc + "%)" + (j.nw ? " · غير مسجلة " + j.nw : "") : "الجرد يبدأ مع أول صنف تجرده";
       if (P) P.innerHTML = (keepMsg ? P.innerHTML + "<br>" : "") + line;
       jm("list" + ((j.mine || []).length)); JC.mine = j.mine || []; var tm = function (a) { var d = new Date(a), h = d.getHours(); return (h % 12 || 12) + ":" + String(d.getMinutes()).padStart(2, "0") + (h < 12 ? " ص" : " م"); };
-      var M = document.getElementById("jcMine"); if (M) M.innerHTML = JC.mine.length ? JC.mine.map(function (x, i) { return '<div data-jcm="' + i + '" style="display:flex;justify-content:space-between;gap:8px;padding:9px 2px;border-bottom:1px solid var(--line,#e5e7eb);cursor:pointer"><span>' + esc(x.rn || x.name) + (x.nw ? ' <span class="small" style="color:#c2410c">جديد</span>' : '') + (x.rn ? ' <span class="small" style="color:#1d4ed8">اسم معدّل</span>' : '') + '</span><span><b>' + x.q + '</b> <span class="small muted">' + tm(x.at) + '</span></span></div>'; }).join("") : '<p class="small muted">لسا ما جردت شي</p>';
+      JC.nop = j.nop || []; var NB = document.getElementById("jcNop"); if (NB) NB.innerHTML = JC.nop.length ? '<div style="margin-top:14px"><b style="color:#b91c1c">أصناف جديدة بدون سعر بيع (' + (j.nopN || JC.nop.length) + ') — اضغط الصنف وحط سعره</b>' + JC.nop.map(function (x, i) { return '<div data-jcnp="' + i + '" style="display:flex;justify-content:space-between;gap:8px;padding:9px 6px;margin:4px 0;border:1px solid #fca5a5;border-radius:8px;background:#fee2e2;color:#7f1d1d;cursor:pointer"><span>' + esc(x.rn || x.name) + '</span><b>' + x.q + '</b></div>'; }).join("") + '</div>' : "";
+      var M = document.getElementById("jcMine"); if (M) M.innerHTML = JC.mine.length ? JC.mine.map(function (x, i) { return '<div data-jcm="' + i + '" style="display:flex;justify-content:space-between;gap:8px;padding:9px 2px;border-bottom:1px solid var(--line,#e5e7eb);cursor:pointer' + (x.nw && !(x.p > 0) ? ';background:#fee2e2' : '') + '"><span>' + esc(x.rn || x.name) + (x.nw ? ' <span class="small" style="color:#c2410c">جديد</span>' : '') + (x.rn ? ' <span class="small" style="color:#1d4ed8">اسم معدّل</span>' : '') + '</span><span><b>' + x.q + '</b> <span class="small muted">' + tm(x.at) + '</span></span></div>'; }).join("") : '<p class="small muted">لسا ما جردت شي</p>';
     }).catch(function () { });
   }
   document.addEventListener("click", function (e) {
@@ -479,7 +482,8 @@
     if (t.closest("[data-jcsave]")) { jcSave(); return; }
     if (t.closest("[data-jcren]")) { var a = document.getElementById("jcName"), b = document.getElementById("jcNameIn"); a.hidden = true; b.hidden = false; b.focus(); t.closest("[data-jcren]").hidden = true; return; }
     var h = t.closest("[data-jch]"); if (h) { var x = JC.hits[+h.dataset.jch]; jcShow(x[0], x[1], false); return; }
-    var m = t.closest("[data-jcm]"); if (m) { var y = JC.mine[+m.dataset.jcm]; jcShow(y.code, y.rn || y.name, false, true, y.q); return; }
+    var np = t.closest("[data-jcnp]"); if (np) { var z = JC.nop[+np.dataset.jcnp]; jcShow(z.code, z.rn || z.name, false, true, z.q, true); setTimeout(function () { try { document.getElementById("jcP").focus(); } catch (e) { } }, 120); return; }
+    var m = t.closest("[data-jcm]"); if (m) { var y = JC.mine[+m.dataset.jcm]; jcShow(y.code, y.rn || y.name, false, true, y.q, !!(y.nw && !(y.p > 0))); return; }
   });
   document.addEventListener("keydown", function (e) {
     if (e.key !== "Enter" || !e.target || !e.target.id) return;

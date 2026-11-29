@@ -1200,7 +1200,9 @@ async function posJardApi(env, req, me, p, q) {
     const cur = await jdCur(env); if (!cur) return json({ ok: true, cur: null, total });
     const R = await jdRows(env, cur.id), us = {}; for (const x of R) for (const u in (x.by || {})) us[u] = (us[u] || 0) + 1;
     const mine = R.filter(x => x.u === (me.name || me.email)).sort((a, b) => b.at - a.at).slice(0, 12);
-    return json({ ok: true, cur, total, n: R.filter(x => !x.nw).length, nw: R.filter(x => x.nw).length, us, mine });
+    /* owner 29 Nov: a new (unregistered) item carries its sale price; the ones added before without a price are listed in red until priced */
+    const nopA = R.filter(x => x.nw && !(+x.p > 0)).sort((a, b) => b.at - a.at);
+    return json({ ok: true, cur, total, n: R.filter(x => !x.nw).length, nw: R.filter(x => x.nw).length, us, mine, nop: nopA.slice(0, 60), nopN: nopA.length });
   }
   if (p === "/api/pos/jard/count" && req.method === "POST") {
     const o = await req.json().catch(() => ({})), code = String(o.code || "").trim().slice(0, 40), qv = Math.round((+o.q || 0) * 1000) / 1000;
@@ -1213,7 +1215,7 @@ async function posJardApi(env, req, me, p, q) {
     const row = ex ? JSON.parse(ex.data) : { code, name: w ? String(w[1] || "") : nm, q: 0, by: {} };
     const cid = String(o.cid || "").slice(0, 40); if (cid && Array.isArray(row.cids) && row.cids.includes(cid)) return json({ ok: true, row, jid: cur.id, dup: true });
     if (ex && !o.set && now - (+row.at || 0) > 8 * 3600e3) { row.prev = (row.prev || []).concat({ q: row.q, at: row.at, by: row.by }).slice(-5); row.q = 0; row.by = {}; }
-    if (!w) { row.nw = 1; if (nm) row.name = nm; }
+    if (!w) { row.nw = 1; if (nm) row.name = nm; const pp = Math.round((+o.p || 0) * 100) / 100; if (pp > 0 && pp < 1e5) { row.p = pp; row.pBy = un; row.pAt = now; } if (!(+row.p > 0)) return json({ ok: false, err: "price" }); }
     else if (nm && nm !== String(w[1] || "")) { row.rn = nm; row.old = String(w[1] || ""); }
     const before = +row.q || 0; row.q = o.set ? Math.max(0, qv) : Math.round((before + qv) * 1000) / 1000; if (row.q < 0) row.q = 0;
     row.by = row.by || {}; row.by[un] = Math.round(((+row.by[un] || 0) + (row.q - before)) * 1000) / 1000; row.u = un; row.at = now; if (cid) row.cids = (row.cids || []).concat(cid).slice(-20);
