@@ -80,8 +80,7 @@ function resHTML(){var c=SR.res.c,k=closingCalc(c),d=r2(k.diff),big=Math.abs(d)>
   return h}
 async function save(){var L=mine(),x=L.find(function(y){return y.id===SR.open});if(!x)return;var v=vals(x);SR.err='';
   var lv=v.left;if(v.hv&&v.left==null){var lt=toNum(($('srLeft')||{}).value);if(String(($('srLeft')||{}).value||'').trim()===''||!(lt>=0)){SR.err='عدّ النقد المتروك في الدرج بالفئات، وإذا ما تركت شيء اضغط «ما تركت شيء في الدرج».';el0();return}lv=lt}
-  var took=null,cash;if(lv!=null){took=0;cash=lv}else{var cv=toNum(($('srCash')||{}).value);if(!(cv>=0)||String(($('srCash')||{}).value).trim()===''){SR.err=lv!=null?'اكتب كم أخذت معك خارج الدرج (إذا ما أخذت شيء اكتب 0).':'اكتب النقد اللي في الدرج.';el0();return}if(lv!=null){if(cv>0&&r2(cv)===r2(lv)&&SR.dupOk!==cv){SR.dupOk=cv;SR.err='كتبت نفس المبلغ المتروك في الدرج. المطلوب هنا الفلوس اللي أخذتها معك خارج الدرج فقط. إذا ما أخذت شيء اكتب 0. وإذا فعلاً أخذت نفس المبلغ اضغط حفظ مرة ثانية.';el0();return}took=cv;cash=r2(cv+lv)}else cash=cv}
-  if(!(SR.ps||[]).length){SR.err='صوّر إيصال موازنة المدى.';el0();return}var G=agg();
+  var took=null,cash;if(lv!=null){took=0;cash=lv}else{var cv=toNum(($('srCash')||{}).value);if(!(cv>=0)||String(($('srCash')||{}).value).trim()===''){SR.err='اكتب النقد اللي في الدرج.';el0();return}cash=cv}   if(!(SR.ps||[]).length){SR.err='صوّر إيصال موازنة المدى.';el0();return}var G=agg();
   var sv=toNum(($('srSlip')||{}).value);if(String(($('srSlip')||{}).value||'').trim()===''||!(sv>=0)){SR.err=G.busy?'انتظر لين أقرأ الإيصال.':'اكتب مجموع الشبكة من الإيصال.';el0();return}
   if(G.dup){SR.err='فيه صورة إيصال مكررة — احذفها وصوّر إيصال موازنتك أنت.';el0();return}
   if(!SR.ack){SR.err='اضغط «هذي كل فواتيري» بعد ما تتأكد منها.';el0();return}
