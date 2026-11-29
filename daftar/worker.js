@@ -1199,7 +1199,7 @@ async function posJardApi(env, req, me, p, q) {
   if (p === "/api/pos/jard") {
     const cur = await jdCur(env); if (!cur) return json({ ok: true, cur: null, total });
     const R = await jdRows(env, cur.id), us = {}; for (const x of R) for (const u in (x.by || {})) us[u] = (us[u] || 0) + 1;
-    const mine = R.filter(x => x.u === (me.name || me.email)).sort((a, b) => b.at - a.at).slice(0, 12);
+    /* owner 29 Nov: the cashier sees everything he counted, not the last 12 */ const mine = R.filter(x => x.u === (me.name || me.email)).sort((a, b) => b.at - a.at).slice(0, 1500).map(x => { const y = Object.assign({}, x); delete y.cids; delete y.prev; return y; });
     /* owner 29 Nov: a new (unregistered) item carries its sale price; the ones added before without a price are listed in red until priced */
     const nopA = R.filter(x => x.nw && !(+x.p > 0)).sort((a, b) => b.at - a.at);
     return json({ ok: true, cur, total, n: R.filter(x => !x.nw).length, nw: R.filter(x => x.nw).length, us, mine, nop: nopA.slice(0, 60), nopN: nopA.length });

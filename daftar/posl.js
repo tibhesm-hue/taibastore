@@ -327,7 +327,7 @@
   }
   function jcBox() { var v = jcView(); if (!v) return null; var b = document.getElementById("jcBox"); if (!b) { b = document.createElement("div"); b.id = "jcBox"; b.hidden = true; v.insertBefore(b, v.firstChild); } else if (b.parentNode !== v) v.insertBefore(b, v.firstChild); return b; }
   function jcOpen() {
-    var b = jcBox(); if (!b) return; jm("open"); JC.on = true; document.body.classList.add("jcFull"); b.hidden = false; try { window.scrollTo({ top: 0 }); } catch (e) { } if (document.body.classList.contains("sxOwn")) { JDX.show = true; var jc = jdxBox(); if (jc) jc.hidden = false; jdxLoad(true); }
+    var b = jcBox(); if (!b) return; jm("open"); JC.on = true; try { localStorage.setItem("jcOn", JSON.stringify({ at: Date.now(), who: jcWho() })); } catch (e) { } document.body.classList.add("jcFull"); b.hidden = false; try { window.scrollTo({ top: 0 }); } catch (e) { } if (document.body.classList.contains("sxOwn")) { JDX.show = true; var jc = jdxBox(); if (jc) jc.hidden = false; jdxLoad(true); }
     var BS = 'display:block;width:100%;padding:14px 12px;margin:8px 0;border-radius:14px;font-size:1.1em;font-weight:800;text-align:center';
     b.innerHTML = '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">📋 الجرد</h2><button type="button" class="btn sm ghost" data-jcback>رجوع</button></div>'
       + '<div class="small muted" id="jcProg" style="margin:6px 0 8px"></div>'
@@ -341,10 +341,10 @@
       + '<div id="jcPW" hidden><div class="small" style="margin-top:8px">سعر البيع</div><input type="text" id="jcP" inputmode="decimal" style="width:100%;font-size:1.3em;font-weight:800;text-align:center"></div>'
       + '<div class="small" id="jcQL" style="margin-top:8px">العدد الموجود على الرف</div><input type="text" id="jcN" inputmode="decimal" style="width:100%;font-size:1.6em;font-weight:800;text-align:center">'
       + '<button type="button" class="btn" data-jcsave style="' + BS + '">احفظ</button></div>'
-      + '<div id="jcNop"></div><h3 style="margin:14px 0 4px;font-size:15px">آخر ما جردت <span class="small muted">(اضغط الصنف لتصحيح عدده)</span></h3><div id="jcMine"></div></div>';
+      + '<div id="jcNop"></div><h3 style="margin:14px 0 4px;font-size:15px">اللي جردته <span id="jcMineN"></span> <span class="small muted">(اضغط الصنف لتصحيح عدده)</span></h3><div id="jcMine"></div></div>';
     jcLoad();
   }
-  function jcClose() { jm("close"); jcCamStop(); JC.on = false; JC.c = null; document.body.classList.remove("jcFull"); var b = document.getElementById("jcBox"); if (b) b.hidden = true; JDX.show = false; var jc = document.getElementById("jdxCard"); if (jc) jc.hidden = true; }
+  function jcClose() { jm("close"); try { localStorage.removeItem("jcOn"); } catch (e) { } jcCamStop(); JC.on = false; JC.c = null; document.body.classList.remove("jcFull"); var b = document.getElementById("jcBox"); if (b) b.hidden = true; JDX.show = false; var jc = document.getElementById("jdxCard"); if (jc) jc.hidden = true; }
   function jcShow(code, name, isNew, set, q, needP) {
     jm("show");
     JC.c = { c: code, n: name || "", nw: !!isNew, np: !!(isNew || needP) }; JC.set = !!set; try { document.getElementById("jcPW").hidden = !JC.c.np; document.getElementById("jcP").value = ""; } catch (e) { } JC.cid = null; jcCamStop();
@@ -469,6 +469,7 @@
       if (P) P.innerHTML = (keepMsg ? P.innerHTML + "<br>" : "") + line;
       jm("list" + ((j.mine || []).length)); JC.mine = j.mine || []; var tm = function (a) { var d = new Date(a), h = d.getHours(); return (h % 12 || 12) + ":" + String(d.getMinutes()).padStart(2, "0") + (h < 12 ? " ص" : " م"); };
       JC.nop = j.nop || []; var NB = document.getElementById("jcNop"); if (NB) NB.innerHTML = JC.nop.length ? '<div style="margin-top:14px"><b style="color:#b91c1c">أصناف جديدة بدون سعر بيع (' + (j.nopN || JC.nop.length) + ') — اضغط الصنف وحط سعره</b>' + JC.nop.map(function (x, i) { return '<div data-jcnp="' + i + '" style="display:flex;justify-content:space-between;gap:8px;padding:9px 6px;margin:4px 0;border:1px solid #fca5a5;border-radius:8px;background:#fee2e2;color:#7f1d1d;cursor:pointer"><span>' + esc(x.rn || x.name) + '</span><b>' + x.q + '</b></div>'; }).join("") + '</div>' : "";
+      var MN = document.getElementById("jcMineN"); if (MN) MN.textContent = JC.mine.length ? "(" + JC.mine.length + ")" : "";
       var M = document.getElementById("jcMine"); if (M) M.innerHTML = JC.mine.length ? JC.mine.map(function (x, i) { return '<div data-jcm="' + i + '" style="display:flex;justify-content:space-between;gap:8px;padding:9px 2px;border-bottom:1px solid var(--line,#e5e7eb);cursor:pointer' + (x.nw && !(x.p > 0) ? ';background:#fee2e2' : '') + '"><span>' + esc(x.rn || x.name) + (x.nw ? ' <span class="small" style="color:#c2410c">جديد</span>' : '') + (x.rn ? ' <span class="small" style="color:#1d4ed8">اسم معدّل</span>' : '') + '</span><span><b>' + x.q + '</b> <span class="small muted">' + tm(x.at) + '</span></span></div>'; }).join("") : '<p class="small muted">لسا ما جردت شي</p>';
     }).catch(function () { });
   }
@@ -489,7 +490,18 @@
     if (e.key !== "Enter" || !e.target || !e.target.id) return;
     if (e.target.id === "jcIn") { e.preventDefault(); jcFind(e.target.value); } else if (e.target.id === "jcN") { e.preventDefault(); jcSave(); } else if (e.target.id === "jcNameIn") { e.preventDefault(); document.getElementById("jcN").focus(); }
   });
-  function jcTick() { jcBtnInject(); }
+  /* owner 29 Nov: a reload while in الجرد comes back to الجرد, not to the first page (same cashier only, within 6 hours) */
+  var JR = { done: false, n: 0 };
+  function jcResume() {
+    if (JR.done) return; if (JC.on) { JR.done = true; return; }
+    if (typeof S === "undefined" || !S.db || !document.getElementById("jcNavB")) return;
+    var f = null; try { f = JSON.parse(localStorage.getItem("jcOn") || "null"); } catch (e) { }
+    if (!f || !(Date.now() - (+f.at || 0) < 6 * 3600e3)) { JR.done = true; return; }
+    var w = jcWho(); JR.n++;
+    if (f.who && w !== f.who) { if (w || JR.n > 25) JR.done = true; return; }
+    JR.done = true; jcOpen();
+  }
+  function jcTick() { jcBtnInject(); try { jcResume(); } catch (e) { } }
 
   /* owner 24 Nov: «الجرد» and «نقاط البيع» are squares in the same top bar as المبيعات/الدرج/…, and open their card under it */
   var JXST = document.createElement("style");
