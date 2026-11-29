@@ -1199,9 +1199,10 @@ async function posJardApi(env, req, me, p, q) {
   if (p === "/api/pos/jard") {
     const cur = await jdCur(env); if (!cur) return json({ ok: true, cur: null, total });
     const R = await jdRows(env, cur.id), us = {}; for (const x of R) for (const u in (x.by || {})) us[u] = (us[u] || 0) + 1;
-    /* owner 29 Nov: the cashier sees everything he counted, not the last 12 */ const mine = R.filter(x => x.u === (me.name || me.email)).sort((a, b) => b.at - a.at).slice(0, 1500).map(x => { const y = Object.assign({}, x); delete y.cids; delete y.prev; return y; });
+    /* owner 29 Nov: the cashier sees everything he counted, not the last 12 */ /* owner 29 Nov: «الترتيب على حسب الجرد» — both lists follow the order the items were counted in (first counted first), not the last edit */ const jdT0 = x => { if (+x.at0 > 0) return +x.at0; try { const c = x.cids && x.cids[0]; if (c && c.length > 8) { const t = parseInt(String(c).slice(0, -6), 36); if (t > 1.6e12 && t <= (+x.at || 9e15)) return t; } } catch (e) { } return +x.at || 0; };
+    const mine = R.filter(x => x.u === (me.name || me.email)).sort((a, b) => jdT0(a) - jdT0(b)).slice(0, 1500).map(x => { const y = Object.assign({}, x); delete y.cids; delete y.prev; return y; });
     /* owner 29 Nov: a new (unregistered) item carries its sale price; the ones added before without a price are listed in red until priced */
-    const nopA = R.filter(x => x.nw && !(+x.p > 0)).sort((a, b) => b.at - a.at);
+    const nopA = R.filter(x => x.nw && !(+x.p > 0)).sort((a, b) => jdT0(a) - jdT0(b));
     return json({ ok: true, cur, total, n: R.filter(x => !x.nw).length, nw: R.filter(x => x.nw).length, us, mine, nop: nopA.slice(0, 60), nopN: nopA.length });
   }
   if (p === "/api/pos/jard/count" && req.method === "POST") {
@@ -1212,7 +1213,7 @@ async function posJardApi(env, req, me, p, q) {
     const w = c.by.get(code), nm = String(o.name || "").replace(/\s+/g, " ").trim().slice(0, 120);
     if (!w && !nm) return json({ ok: false, err: "name" });
     const ex = await env.DB.prepare("SELECT data FROM docs WHERE col=? AND id=?").bind("jardc/" + cur.id, code).first();
-    const row = ex ? JSON.parse(ex.data) : { code, name: w ? String(w[1] || "") : nm, q: 0, by: {} };
+    const row = ex ? JSON.parse(ex.data) : { code, name: w ? String(w[1] || "") : nm, q: 0, by: {}, at0: now };
     const cid = String(o.cid || "").slice(0, 40); if (cid && Array.isArray(row.cids) && row.cids.includes(cid)) return json({ ok: true, row, jid: cur.id, dup: true });
     if (ex && !o.set && now - (+row.at || 0) > 8 * 3600e3) { row.prev = (row.prev || []).concat({ q: row.q, at: row.at, by: row.by }).slice(-5); row.q = 0; row.by = {}; }
     if (!w) { row.nw = 1; if (nm) row.name = nm; const pp = Math.round((+o.p || 0) * 100) / 100; if (pp > 0 && pp < 1e5) { row.p = pp; row.pBy = un; row.pAt = now; } if (!(+row.p > 0)) return json({ ok: false, err: "price" }); }
