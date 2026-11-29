@@ -41,8 +41,8 @@ body.mapping #logo,body.mapping h1{display:none}
 <a class="btn" id="nol" href="#" hidden>أرسل الطلب بدون موقع (أرسله من الواتساب)</a>
 <script>
 const SHOP='966539137077',SHOP_LAT=TBFEE.SHOP_LAT,SHOP_LNG=TBFEE.SHOP_LNG;
-const q=new URLSearchParams(location.search);
-const order=(q.get('m')||'').slice(0,3500);
+const q=new URLSearchParams(location.search),qh=new URLSearchParams((location.hash||'').slice(1));/* 29 Nov: الطلب يجي في # (ما يُرسل للخادم) لأن الطلبات الكبيرة كانت تعطي «URI Too Long» */
+const order=(qh.get('m')||q.get('m')||'').slice(0,30000);
 const PK=q.get('pk')==='1'||q.get('pk')==='2',PKD=q.get('pk')==='2';/* pk=2: توصيل وموقع الزبون محفوظ في صفحة الأسعار، فلا نحدد موقعه من جديد ونكتفي بتأكيد وعدّ *//* استلام من المحل: صفحة تأكيد بلا موقع، وتُعدّ على نموذج Tally ثالث */
 const o=(q.get('o')||'').replace(/\D/g,'').slice(0,8);
 const PKRE=/\n*📦 صور الطلب للتجهيز:.*$/m,pkLine=((order.match(PKRE)||[''])[0]).trim();/* picking-photos link goes last, after the location link, with the delivery fee added */
