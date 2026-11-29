@@ -184,6 +184,14 @@ async function jStock(env, m) {
       for (const k of ks) if (ms > from[k]) sold[k] = (sold[k] || 0) + sg * Math.abs(num(i.quantity));
     }
   }
+  /* owner 24 Nov: sales from the ledger's own POS (both branches) take stock out too; returns put it back */
+  try {
+    const pr = (await env.DB.prepare("SELECT data FROM docs WHERE col>=? AND col<?").bind("posinv/" + useDay, "posinv/~").all()).results || [];
+    for (const r of pr) {
+      const v = JSON.parse(r.data), ms = num(v.at), sg = v.kind === "ret" ? -1 : 1; if (!ms || ms > t0) continue;
+      for (const l of (v.lines || [])) { const ks = bcs[zs(l[0])]; if (!ks) continue; for (const k of ks) if (ms > from[k]) sold[k] = (sold[k] || 0) + sg * Math.abs(num(l[3])); }
+    }
+  } catch (e) { }
   const q = {}; let skipped = 0;
   for (const k of keys) {
     if (from[k] == null) continue;
@@ -446,7 +454,7 @@ async function jCost(env) {
   for (const d of rows.sort((a, b) => num(a.at) - num(b.at))) {
     if (d.status !== "done" && d.status !== "pending") continue;
     if (num(d.at) > maxAt) maxAt = num(d.at);
-    const bad = new Set(); for (const e of (d.res || [])) if (e && e.code != null && /^(invalid|stale)/.test(String(e.shop) + "|" + String(e.del))) bad.add(String(e.code));
+    const bad = new Set(); for (const e of (Array.isArray(d.res) ? d.res : [])) if (e && e.code != null && /^(invalid|stale)/.test(String(e.shop) + "|" + String(e.del))) bad.add(String(e.code));
     for (const it of (d.items || [])) {
       const code = String(it.code == null ? "" : it.code).trim();
       if (!code || /^تالف/.test(code) || it.photoOnly || it.offerOnly || bad.has(code)) continue;
@@ -498,7 +506,7 @@ async function jTax(env, m, fl) {
     for (const it of (d.items || [])) {
       if (!it.add) continue;
       const ids = [];
-      for (const e of (d.res || [])) if (e && String(e.code) === String(it.code)) { if (e.sid) ids.push(["shop", String(e.sid)]); if (e.did) ids.push(["del", String(e.did)]); }
+      for (const e of (Array.isArray(d.res) ? d.res : [])) if (e && String(e.code) === String(it.code)) { if (e.sid) ids.push(["shop", String(e.sid)]); if (e.did) ids.push(["del", String(e.did)]); }
       for (const [k, id] of ids) {
         const key = k + ":" + id; if (done.has(key) || left() < 8) continue;
         const tok = k === "shop" ? m.sl_shop : m.sl_del;
@@ -567,13 +575,59 @@ async function jBond(env, m) {
   return out.length ? out.length + " handled" : "none";
 }
 
+/* owner 29 Nov: Smart Life is being switched off (subscription ends in a month) — everything its API gives is copied out, a few pages every run, and it keeps following new invoices until the day it stops.
+   Sales (with their lines) → sl_sales in daftar-sl1 (delivery account), daftar-sl2 (shop ids < 350000), daftar-sl3 (shop ids from 350000); products / clients / accounts → sl_misc in daftar-sl1. State: meta sl_arch. */
+const archSlim = o => { if (Array.isArray(o)) return o.map(archSlim); if (o && typeof o === "object") { const r = {}; for (const k in o) { const v = o[k]; if (v == null || v === "" || v === "0.0000" || v === "0.00" || v === 0 || v === "0") continue; r[k] = archSlim(v); } return r; } return o; };
+/* compact but lossless: a header field equal to the account's usual value (ARCH_DEF) is left out; a line whose derived fields are the usual ones becomes [product_id, code, name, quantity, unit_price] (unit_quantity = quantity, product_unit_id "1", tax 15, tax_rate_id "1", base_unit_price = unit/1.15 to 4 places, net_unit_price = unit/1.15 to 2 places, total = unit × quantity); any other line is kept as an object. The rules are also written to sl_misc 'format'. */
+const ARCH_DEF = { s: { biller: "أسواق طيبة اسم المركزية", biller_id: "4", warehouse_id: "1", customer: "SmartLife - عميل  نقدي", customer_id: "5", phone: "0164220241", payment_status: "مدفوع", sale_status: "عملية مكتملة" }, d: { biller: "SmartLife - كاشير", biller_id: "3", warehouse_id: "1", customer: "SmartLife", customer_id: "1", phone: "333", payment_status: "مدفوع", sale_status: "عملية مكتملة" } };
+const ARCH_IK = ["product_id", "product_code", "product_name", "quantity", "unit_quantity", "product_unit_id", "tax", "tax_rate_id", "base_unit_price", "net_unit_price", "unit_price", "total"];
+function archPack(ac, x) {
+  const o = archSlim(x), D = ARCH_DEF[ac]; for (const k in D) if (o[k] === D[k]) delete o[k];
+  if (Array.isArray(x.items)) o.items = x.items.map(i => { try { const ks = Object.keys(i).filter(k => !(i[k] == null || i[k] === "" || i[k] === 0 || i[k] === "0" || i[k] === "0.0000" || i[k] === "0.00")); const u = parseFloat(i.unit_price), qn = parseFloat(i.quantity);
+    if (ks.every(k => ARCH_IK.includes(k)) && i.product_code != null && isFinite(u) && isFinite(qn) && i.unit_quantity === i.quantity && String(i.product_unit_id) === "1" && +i.tax === 15 && String(i.tax_rate_id) === "1" && i.base_unit_price === (u / 1.15).toFixed(4) && i.net_unit_price === (u / 1.15).toFixed(2) + "00" && Math.abs(+i.total - u * qn) < 0.00005) return [i.product_id, i.product_code, i.product_name, i.quantity, i.unit_price]; } catch (e) { } return archSlim(i); });
+  return o;
+}
+async function jArch(env, m) {
+  if (!env.SLA1 || !env.SLA2 || !env.SLA3) return "no db";
+  const g = await metaGet(env, ["sl_arch"]); const S = g.sl_arch ? JSON.parse(g.sl_arch) : {}; S.s = S.s || 0; S.d = S.d || 0; S.misc = S.misc || {};
+  let pages = 0; const MAXP = 7;
+  for (const ac of ["d", "s"]) {
+    while (pages < MAXP && left() > 2) {
+      const off = S[ac], j = await smGet(ac === "d" ? m.sl_del : m.sl_shop, "/sales/sales_list?sort_by=id&sort_type=asc&limit=300&offset=" + off);
+      if (!Array.isArray(j.data)) throw new Error(ac + " bad list"); S[ac + "T"] = num(j.total_count); pages++;
+      const L = j.data; if (!L.length) break;
+      const by = { SLA1: [], SLA2: [], SLA3: [] };
+      for (const x of L) { const id = Math.floor(num(x.id)); if (!id) continue; by[ac === "d" ? "SLA1" : id < 350000 ? "SLA2" : "SLA3"].push({ i: id, d: String(x.date || ""), j: JSON.stringify(archPack(ac, x)) }); }
+      for (const k of Object.keys(by)) if (by[k].length) await env[k].prepare("INSERT OR REPLACE INTO sl_sales (acct,id,date,j) SELECT ?1, json_extract(value,'$.i'), json_extract(value,'$.d'), json_extract(value,'$.j') FROM json_each(?2)").bind(ac, JSON.stringify(by[k])).run();
+      S[ac] = off + L.length; S.at = Date.now();
+      await metaSet(env, "sl_arch", JSON.stringify(S));
+      if (L.length < 300) break;
+    }
+  }
+  /* the small lists, once the sales are level (and again when meta sl_arch.misc is cleared) */
+  const lvl = S.sT != null && S.s >= S.sT && S.dT != null && S.d >= S.dT;
+  if (lvl) for (const [key, ac, path, lim] of [["prod_s", "s", "/products/get_products_list?", 500], ["prod_d", "d", "/products/get_products_list?", 500], ["cli_s", "s", "/clients/clients_list?", 100], ["cli_d", "d", "/clients/clients_list?", 100], ["acc_s", "s", "/accounting/accounts?", 500], ["acc_d", "d", "/accounting/accounts?", 500]]) {
+    let st = S.misc[key] || { off: 0 };
+    while (!st.done && pages < MAXP && left() > 2) {
+      const j = await smGet(ac === "d" ? m.sl_del : m.sl_shop, path + "limit=" + lim + "&offset=" + st.off); pages++;
+      const L = Array.isArray(j.data) ? j.data : [];
+      if (L.length) await env.SLA1.prepare("INSERT OR REPLACE INTO sl_misc (k,j,at) VALUES (?,?,?)").bind(key + ":" + String(st.off).padStart(7, "0"), JSON.stringify(L), Date.now()).run();
+      st.off += L.length; st.total = num(j.total_count); if (!L.length || L.length < lim || (st.total && st.off >= st.total)) st.done = Date.now();
+      S.misc[key] = st; await metaSet(env, "sl_arch", JSON.stringify(S));
+    }
+  }
+  return { s: S.s + "/" + (S.sT || "?"), d: S.d + "/" + (S.dT || "?"), pages, misc: Object.keys(S.misc).filter(k => S.misc[k].done).length };
+}
+
 async function run(env) {
   B.n = 0;
   const t0 = Date.now(), log = { at: t0 };
   const m = await metaGet(env, ["sl_shop", "sl_del"]);
   if (!m.sl_shop || !m.sl_del) { await metaSet(env, "jobslog", JSON.stringify({ at: t0, err: "tokens missing" })); return; }
   const fl = await metaGet(env, ["post_on", "post_dry", "cat_force"]);
-  for (const [k, f] of [["post", jPost], ["bond", jBond], ["tax", jTax], ["recent", jRecent], ["bal", jBal], ["stock", jStock], ["car", jCar], ["cost", jCost], ["cat", jCat]]) {
+  /* 29 Nov (owner: Smart Life is being switched off — pull everything out first): explore its API on request. meta sl_probe = [["s"|"d","/path"],...] → meta sl_probe_res */
+  try { const pq = await metaGet(env, ["sl_probe"]); if (pq.sl_probe) { const L = JSON.parse(pq.sl_probe).slice(0, 14), res = []; for (const [ac, pa] of L) { B.n++; try { const r = await fetch(SL_API + pa, { headers: hdrs(ac === "d" ? m.sl_del : m.sl_shop) }); const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch (e) { } const d = j && j.data, arr = Array.isArray(d) ? d : (d && Array.isArray(d.data) ? d.data : null); res.push({ ac, pa, st: r.status, ok: j ? j.success : null, keys: j ? Object.keys(j).slice(0, 20) : null, total: j ? (j.total_count != null ? j.total_count : (j.total != null ? j.total : (d && d.total != null ? d.total : null))) : null, n: arr ? arr.length : null, dk: d && !Array.isArray(d) && typeof d === "object" ? Object.keys(d).slice(0, 30) : null, f: arr && arr[0] ? JSON.stringify(arr[0]).slice(0, 700) : null, raw: j ? (j.message || j.error || null) : t.slice(0, 100) }); } catch (e) { res.push({ ac, pa, err: String(e && e.message || e).slice(0, 80) }); } } await metaSet(env, "sl_probe_res", JSON.stringify({ at: Date.now(), res })); await metaDel(env, "sl_probe"); } } catch (e) { }
+  for (const [k, f] of [["post", jPost], ["bond", jBond], ["tax", jTax], ["recent", jRecent], ["bal", jBal], ["stock", jStock], ["car", jCar], ["cost", jCost], ["cat", jCat], ["arch", jArch]]) {
     try { log[k] = await f(env, m, fl); } catch (e) { log[k] = "ERR " + String(e && e.message || e).slice(0, 160); }
   }
   log.ms = Date.now() - t0; log.calls = B.n;
