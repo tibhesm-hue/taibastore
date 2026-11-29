@@ -727,6 +727,8 @@ async function posDcSave(env, nm, ph, lrow, lid, by) {
   await writeDoc(env, "pocust", id, d); try { await posCurSet(env, id, d.name); } catch (e) { } return { id, name: d.name, phone: p };
 }
 /* owner 27 Nov: after sharing a location or a transfer, the worker picks the customer himself (no guessing) */
+/* owner 29 Nov: a shared transfer goes to delivery only; the red «أرسل للمبيعات» button moves it to the sales POS */
+function xfShopBtn(id, p, d) { if (d && d.inv) return ""; if (d && d.br === "shop") return '<div style="margin-top:12px;color:#b3261e;font-weight:700">مُرسل للمبيعات</div>'; return '<form method="post" action="' + p + '" style="margin:14px 0 4px"><input type="hidden" name="xid" value="' + id + '"><input type="hidden" name="toshop" value="1"><button style="width:100%;padding:13px;border:0;border-radius:12px;background:#b3261e;color:#fff;font-size:17px;font-weight:700;font-family:inherit">أرسل للمبيعات</button></form>'; }
 async function posPickHtml(env, kn, kv, btn) {
   const rows = (await env.DB.prepare("SELECT id,data FROM docs WHERE col='pocust' ORDER BY at DESC LIMIT 3000").all()).results || [], L = [];
   for (const x of rows) { const d = JSON.parse(x.data); if (d.del) continue; L.push([x.id, d.name || "", d.phone || "", d.lat != null ? 1 : 0]); }
@@ -867,10 +869,10 @@ async function posApi(env, req, me, p, q) {
   }
   if (p === "/api/pos/xfer") {
     const rows = (await env.DB.prepare("SELECT id,data FROM docs WHERE col='postr' ORDER BY at DESC LIMIT 150").all()).results || [], since = Date.now() - 2 * 864e5, list = [];
-    for (const x of rows) { const d = JSON.parse(x.data); if (!(d.at > since)) continue; if (d.inv && !me.owner) continue; list.push({ id: x.id, amt: d.amt, at: d.at, t: d.t, sender: d.sender, bank: d.bank, ref: d.ref, free: !d.inv, inv: d.inv ? d.inv.no : null, mis: d.mis ? 1 : 0, cn: d.cn || "" }); }
+    for (const x of rows) { const d = JSON.parse(x.data); if (!(d.at > since)) continue; if (d.inv && !me.owner) continue; list.push({ id: x.id, amt: d.amt, at: d.at, t: d.t, sender: d.sender, bank: d.bank, ref: d.ref, free: !d.inv, inv: d.inv ? d.inv.no : null, mis: d.mis ? 1 : 0, cn: d.cn || "", br: d.br || "" }); }
     const lrows = (await env.DB.prepare("SELECT id,data FROM docs WHERE col='poloc' ORDER BY at DESC LIMIT 60").all()).results || [], locs = [];
     for (const x of lrows) { const d = JSON.parse(x.data); if (d.at < Date.now() - 12 * 36e5) continue; if (d.inv && !me.owner) continue; locs.push({ id: x.id, at: d.at, t: d.t, d: d.d, lv: d.lv, fee0: d.fee0, fee1: d.fee1, lat: d.lat, lng: d.lng, free: !d.inv }); }
-    list.sort((a, b) => b.at - a.at); return json({ ok: true, now: Date.now(), locs, strict: await posStrict(env), stale: list.filter(x => x.free && x.at < Date.now() - 72e5).length, list: me.owner ? list.slice(0, 40) : list.filter(x => x.free && x.at > Date.now() - 12 * 36e5) });
+    list.sort((a, b) => b.at - a.at); return json({ ok: true, now: Date.now(), locs, strict: await posStrict(env), stale: list.filter(x => x.free && x.at < Date.now() - 72e5).length, list: me.owner ? list.slice(0, 40) : list.filter(x => x.free && x.at > Date.now() - 12 * 36e5 && ((x.br === "shop") === (br === "shop"))) });
   }
   if (p === "/api/pos/xfimg") { const id = String(q.get("id") || ""); if (!/^x[a-f0-9]{20}$/.test(id)) return json({ ok: false }, 400); const r = await getAsset(env, "xf:" + id); return r || json({ ok: false }, 404); }
   if (p === "/api/pos/day") {
@@ -1638,13 +1640,14 @@ export default {
           const fd = await req.formData(); const f = fd.get("img");
           { const lidP = String(fd.get("lid") || ""), xidP = String(fd.get("xid") || ""), pk = String(fd.get("pick") || "");
             const enP = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+            if (/^x[a-f0-9]{20}$/.test(xidP) && fd.get("toshop")) { const xw = await env.DB.prepare("SELECT data FROM docs WHERE col='postr' AND id=?").bind(xidP).first(); if (!xw) return pg(false, "التحويل غير موجود", "شارك الإيصال من جديد."); const d = JSON.parse(xw.data); if (d.inv) return pg(false, "التحويل مستخدم", "هذا التحويل استُخدم في فاتورة."); d.br = "shop"; await writeDoc(env, "postr", xidP, d); return pg(true, "أُرسل للمبيعات", "مبلغ " + d.amt + " ر.س<br>يظهر الآن في نقاط البيع عند المبيعات فقط."); }
             if (/^x[a-f0-9]{20}$/.test(xidP) && (pk || fd.get("cphone") != null)) {
               const xw = await env.DB.prepare("SELECT data FROM docs WHERE col='postr' AND id=?").bind(xidP).first(); if (!xw) return pg(false, "التحويل غير موجود", "شارك الإيصال من جديد.");
               let cid = "", cn = "";
               if (pk) { if (!/^c\d{6,12}$/.test(pk)) return pg(false, "اختيار غير صحيح", ""); const cw = await env.DB.prepare("SELECT data FROM docs WHERE col='pocust' AND id=?").bind(pk).first(); if (!cw) return pg(false, "العميل غير موجود", ""); cid = pk; cn = JSON.parse(cw.data).name; }
               else { const nm = String(fd.get("cname") || "").trim(); if (nm.length < 2) return pg(false, "اكتب اسم العميل", "ارجع واكتب الاسم ثم احفظ."); const sv = await posDcSave(env, nm, String(fd.get("cphone")), null, "", "share"); if (!sv) return pg(false, "الرقم غير صحيح", "اكتب رقم الجوال كاملاً."); cid = sv.id; cn = sv.name; }
               const xd = JSON.parse(xw.data); xd.cust = cid; xd.cn = cn; await writeDoc(env, "postr", xidP, xd);
-              return pg(true, "تم ربط التحويل بالعميل", enP(cn) + "<br>مبلغ " + xd.amt + " ر.س<br>افتح شاشة نقاط البيع واختر «تحويل».");
+              return pg(true, "تم ربط التحويل بالعميل", enP(cn) + "<br>مبلغ " + xd.amt + " ر.س<br>افتح شاشة نقاط البيع واختر «تحويل»." + xfShopBtn(xidP, p, xd));
             }
             if (pk && /^l[a-f0-9]{20}$/.test(lidP)) {
               if (!/^c\d{6,12}$/.test(pk)) return pg(false, "اختيار غير صحيح", "");
@@ -1687,7 +1690,7 @@ export default {
           if (f.size > 8e6) return pg(false, "الصورة كبيرة", "صوّرها بحجم أصغر.");
           const buf = await f.arrayBuffer(), id = "x" + hex(await crypto.subtle.digest("SHA-256", buf)).slice(0, 20), mime = /^image\//.test(f.type) ? f.type : "image/jpeg";
           const ex = await env.DB.prepare("SELECT data FROM docs WHERE col='postr' AND id=?").bind(id).first();
-          if (ex) { const d0 = JSON.parse(ex.data); if (!d0.inv && !d0.cust) return pg(true, "سبق تسجيل هذا الإيصال", "مبلغ " + d0.amt + " ر.س" + await posPickHtml(env, "xid", id, "حفظ عميل جديد لهذا التحويل")); return pg(true, "سبق تسجيل هذا الإيصال", "مبلغ " + d0.amt + " ر.س" + (d0.inv ? " — واستُخدم في فاتورة" : " — ينتظر في شاشة نقاط البيع")); }
+          if (ex) { const d0 = JSON.parse(ex.data); if (!d0.inv && !d0.cust) return pg(true, "سبق تسجيل هذا الإيصال", "مبلغ " + d0.amt + " ر.س" + xfShopBtn(id, p, d0) + await posPickHtml(env, "xid", id, "حفظ عميل جديد لهذا التحويل")); return pg(true, "سبق تسجيل هذا الإيصال", "مبلغ " + d0.amt + " ر.س" + (d0.inv ? " — واستُخدم في فاتورة" : " — ينتظر في شاشة نقاط البيع") + xfShopBtn(id, p, d0)); }
           const u8 = new Uint8Array(buf); let bin = ""; for (let i = 0; i < u8.length; i += 8192) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 8192));
           const PR = 'هذه صورة إيصال/إشعار تحويل بنكي (تطبيق بنك أو STC Pay أو غيره) مرسلة من عميل لمحل «أسواق طيبة». اقرأ الأرقام بدقة ولا تخمّن.\nأعد JSON فقط: {"isTransfer":true|false,"amount":0.00,"dateISO":"YYYY-MM-DD","time":"HH:MM","sender":"اسم المحوّل إن ظهر","bank":"اسم البنك إن ظهر","ref":"رقم المرجع/العملية إن ظهر"}\nإذا لم تكن الصورة إيصال تحويل فاجعل isTransfer=false.';
           let r = null, err = "";
@@ -1697,7 +1700,7 @@ export default {
           { const rf = String(r.ref || "").slice(0, 40); if (rf.replace(/\D/g, "").length >= 6) { const dp = await env.DB.prepare("SELECT data FROM docs WHERE col='postr' AND json_extract(data,'$.ref')=? AND at>? ORDER BY at DESC LIMIT 1").bind(rf, now - 30 * 864e5).first(); if (dp) { const d0 = JSON.parse(dp.data); if (Math.abs((+d0.amt || 0) - amt) < 0.01) return pg(true, "سبق تسجيل هذا الإيصال", "مبلغ " + d0.amt + " ر.س" + (d0.inv ? " — واستُخدم في فاتورة" : " — ينتظر في شاشة نقاط البيع")); } } }
           await putAsset(env, "xf:" + id, buf, mime);
           await writeDoc(env, "postr", id, { at: now, day: posDay(now), t: posTime(now), amt, sender: String(r.sender || "").slice(0, 60), bank: String(r.bank || "").slice(0, 40), ref: String(r.ref || "").slice(0, 40), dateISO: /^\d{4}-\d{2}-\d{2}$/.test(String(r.dateISO || "")) ? r.dateISO : null, inv: null });
-          return pg(true, "تم تسجيل التحويل", "مبلغ " + amt + " ر.س" + await posPickHtml(env, "xid", id, "حفظ عميل جديد لهذا التحويل"));
+          return pg(true, "تم تسجيل التحويل", "مبلغ " + amt + " ر.س" + xfShopBtn(id, p, null) + await posPickHtml(env, "xid", id, "حفظ عميل جديد لهذا التحويل"));
         } catch (e) { return pg(false, "تعذّر التسجيل", String(e && e.message || e).slice(0, 120)); }
       }
       if (!p.startsWith("/api/") && !p.startsWith("/_blob/")) { const r = await pub(p); return r || json({ ok: false }, 404); }
