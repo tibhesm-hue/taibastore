@@ -318,6 +318,33 @@
   function jcQ(p) { return p + (p.indexOf("?") < 0 ? "?" : "&") + "who=" + encodeURIComponent(jcWho()); }
   function jcGet(p) { return fetch(jcQ(p), { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.json(); }); }
   var JCW = (function () { function w(parts) { var sr = 22050, n = 0; parts.forEach(function (p) { n += Math.round(p[1] * sr); }); var b = new DataView(new ArrayBuffer(44 + n * 2)), s = function (o, t) { for (var i = 0; i < t.length; i++) b.setUint8(o + i, t.charCodeAt(i)); }; s(0, "RIFF"); b.setUint32(4, 36 + n * 2, true); s(8, "WAVEfmt "); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true); b.setUint32(24, sr, true); b.setUint32(28, sr * 2, true); b.setUint16(32, 2, true); b.setUint16(34, 16, true); s(36, "data"); b.setUint32(40, n * 2, true); var o = 44; parts.forEach(function (p) { var m = Math.round(p[1] * sr); for (var i = 0; i < m; i++) { var v = p[0] ? (Math.sin(2 * Math.PI * p[0] * i / sr) > 0 ? 0.6 : -0.6) : 0; b.setInt16(o, v * 32767, true); o += 2; } }); var u = new Uint8Array(b.buffer), str = ""; for (var i = 0; i < u.length; i++) str += String.fromCharCode(u[i]); return "data:audio/wav;base64," + btoa(str); } return { ok: w([[1050, .12]]), bad: w([[380, .22], [0, .08], [380, .22], [0, .08], [260, .5]]) }; })();
+  /* owner 29 Nov: «امسح» in تعديل الأسعار reads the barcode live like الجرد (camera inside the page, ZXing), not the phone's photo app */
+  window.liveScan = function (host, onCode) {
+    if (!host) return; if (host.__ls) { host.__ls(); return; }
+    host.innerHTML = '<div style="position:relative;border-radius:12px;overflow:hidden;background:#000;margin:8px 0"><video playsinline muted style="width:100%;max-height:240px;object-fit:cover;display:block"></video><div style="position:absolute;left:12%;right:12%;top:50%;height:2px;background:#ef4444"></div></div><div class="small" style="font-weight:700"></div>';
+    var v = host.querySelector("video"), st = host.querySelector(".small"), cam = null, done = false, rd = null, cv = null, cx = null, t0 = Date.now();
+    var stop = function () { done = true; host.__ls = null; try { if (cam) cam.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { } cam = null; host.innerHTML = ""; };
+    host.__ls = stop; st.textContent = "⏳ يفتح الكاميرا…";
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }).then(function (s0) {
+      if (done) { s0.getTracks().forEach(function (t) { t.stop(); }); return; }
+      cam = s0; v.srcObject = s0; v.play();
+      try { var tr = s0.getVideoTracks()[0], cp = tr.getCapabilities ? tr.getCapabilities() : {}; if (cp.focusMode && cp.focusMode.indexOf("continuous") >= 0) tr.applyConstraints({ advanced: [{ focusMode: "continuous" }] }); } catch (e) { }
+      loadZX().then(function () { rd = new ZXing.MultiFormatReader(); }).catch(function () { st.textContent = "تعذّر تحميل قارئ الباركود — اكتب الرقم"; });
+      st.textContent = "📷 وجّه الكاميرا على الباركود — يقرأ لوحده";
+      var loop = function () {
+        if (done || !cam) return; if (!document.contains(v)) { stop(); return; }
+        if (Date.now() - t0 > 45000) { stop(); return; }
+        var W = v.videoWidth, H = v.videoHeight;
+        if (W && rd) { try { var cw = Math.round(W * 0.8), ch = Math.round(H * 0.4), k = Math.min(1, 640 / cw), ow = Math.round(cw * k), oh = Math.round(ch * k); if (!cv) { cv = document.createElement("canvas"); cx = cv.getContext("2d", { willReadFrequently: true }); } cv.width = ow; cv.height = oh; cx.drawImage(v, Math.round((W - cw) / 2), Math.round((H - ch) / 2), cw, ch, 0, 0, ow, oh);
+          var d = cx.getImageData(0, 0, ow, oh).data, L = new Uint8ClampedArray(ow * oh); for (var i = 0, j = 0; i < L.length; i++, j += 4) L[i] = (d[j] * 299 + d[j + 1] * 587 + d[j + 2] * 114) / 1000;
+          var code = ""; try { code = rd.decode(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.RGBLuminanceSource(L, ow, oh)))).getText(); } catch (e) { }
+          code = String(code || "").replace(/\s/g, ""); if (code) { stop(); try { jcBeep(true); } catch (e) { } try { onCode(code); } catch (e) { } return; } } catch (e) { } }
+        setTimeout(loop, 250);
+      };
+      loop();
+    }).catch(function () { stop(); });
+    return stop;
+  };
   function jcBeep(ok) { try { var a = new Audio(ok ? JCW.ok : JCW.bad); a.play().catch(function () { }); } catch (e) { } try { if (!ok && navigator.vibrate) navigator.vibrate([200, 80, 200]); } catch (e) { } }
   function jcBtnInject() {
     var M = document.getElementById("cwMenu"); if (!M) return;
