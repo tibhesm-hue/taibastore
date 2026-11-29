@@ -987,6 +987,8 @@ async function posRetApi(env, req, me, p, q, br, B) {
     await writeDoc(env, "posvoid", cid, { kind, lines, amt, n: lines.length, u: await posNm(env, me), by: me.email, br, day: posDay(at), t: posTime(at), at, seen: false });
     return json({ ok: true });
   }
+  /* owner 29 Nov: a barcode the POS does not know but الجرد has as a new item — its name comes from the stocktake, the cashier types only the price */
+  if (p === "/api/pos/jnew") { const cd = String(q.get("code") || "").trim().slice(0, 40); if (!cd) return json({ ok: true }); const cur = await jdCur(env); if (!cur) return json({ ok: true }); const r = await env.DB.prepare("SELECT data FROM docs WHERE col=? AND id=?").bind("jardc/" + cur.id, cd).first(); if (!r) return json({ ok: true }); const x = JSON.parse(r.data); return json({ ok: true, name: String(x.rn || x.name || ""), p: +x.p || 0 }); }
   /* owner 25 Nov: the cashier changes an item's name/price or adds an unknown item right from the POS; applies at once, is logged, and the owner sees a red counter */
   if (p === "/api/pos/item" && req.method === "POST") {
     const o = await req.json().catch(() => ({})), code = String(o.code || "").trim();
@@ -1000,6 +1002,8 @@ async function posRetApi(env, req, me, p, q, br, B) {
     if (o.nw) {
       if (w) return json({ ok: false, err: "exists" }, 400); if (nm === null || pr === null) return json({ ok: false, err: "fields" }, 400);
       no.n[code] = [code, nm, pr, 0, 0, 0, pr]; logs.push({ k: "new", n1: nm, p1: pr });
+      /* owner 29 Nov: the same item waiting in الجرد without a price takes this price (it leaves the red list) */
+      try { const cur = await jdCur(env); if (cur) { const r = await env.DB.prepare("SELECT data FROM docs WHERE col=? AND id=?").bind("jardc/" + cur.id, code).first(); if (r) { const x = JSON.parse(r.data); if (x.nw && !(+x.p > 0)) { x.p = pr; x.pBy = me.email || ""; x.pAt = now; x.pSrc = "pos"; await writeDoc(env, "jardc/" + cur.id, code, x); } } } } catch (e) { }
     } else {
       if (!w) return json({ ok: false, err: "item" }, 400); if (nm === null && pr === null) return json({ ok: false, err: "fields" }, 400);
       if (pr !== null && pr !== +w[2]) { logs.push({ k: "price", n0: String(w[1] || ""), p0: +w[2] || 0, p1: pr }); if (no.p[code] === undefined || +w[2] !== +no.p[code]) { if (no.n[code]) delete no.pb[code]; else no.pb[code] = +w[2]; } no.p[code] = pr; if (no.n[code]) no.n[code][2] = no.n[code][6] = pr; }

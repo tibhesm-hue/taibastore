@@ -306,7 +306,7 @@ $("q").addEventListener("keydown",e=>{
 $("drop").addEventListener("mousedown",e=>{const el=e.target.closest("[data-i]");if(el){e.preventDefault();add(hits[+el.dataset.i])}});
 document.addEventListener("click",e=>{if(!e.target.closest(".search"))$("drop").classList.remove("show")});
 
-function warn(c){NFC=String(c);$("warnCode").textContent=c;$("warn").style.display="block";const ok=/^[A-Za-z0-9._-]{1,40}$/.test(NFC);$("nfF").style.display=ok?"flex":"none";$("nfN").value="";$("nfP").value="";$("nfM").textContent=ok?"":"هذا ليس باركود، اكتب الباركود أو امسحه";beep(false)}
+function warn(c){NFC=String(c);$("warnCode").textContent=c;$("warn").style.display="block";const ok=/^[A-Za-z0-9._-]{1,40}$/.test(NFC);$("nfF").style.display=ok?"flex":"none";$("nfN").value="";$("nfP").value="";$("nfM").textContent=ok?"":"هذا ليس باركود، اكتب الباركود أو امسحه";beep(false);/* owner 29 Nov: an item added in الجرد comes with its name — the cashier types only the price */if(ok&&navigator.onLine){const c0=NFC;api("/api/pos/jnew?code="+encodeURIComponent(c0),{},4000).then(j=>{if(NFC!==c0||!j||!j.name)return;if(!$("nfN").value.trim())$("nfN").value=j.name;if(j.p>0&&!$("nfP").value.trim())$("nfP").value=j.p;$("nfM").textContent="الصنف مسجل في الجرد — اكتب السعر واضغط إضافة";$("nfP").focus()}).catch(()=>{})}}
 function warnOff(){$("warn").style.display="none";NFC=""}
 let NFC="";
 function num(v){return parseFloat(String(v).replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[٫,،]/g,".").replace(/[^0-9.]/g,""))}
