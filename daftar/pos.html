@@ -527,8 +527,13 @@ async function flush(){if(flush.busy)return;const a=Q();if(!a.length)return;flus
   try{if(s.type==="close")j=await api("/api/pos/shift/close",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(s.left!=null?{left:s.left,all:!!s.all}:{v2:1})});
    else if(s.type==="ret")j=await api("/api/pos/ret",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(s)});
    else j=await api("/api/pos/sale",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(s)})}catch(e){break}
+  /* 29 Nov: a queued handover refused because the cashier before has not balanced yet must not hold the invoices behind it */
+  if(j&&!j.ok&&s.type==="close"&&j.err==="predwait"){toast("ما انقبل التسليم: "+(j.who||"الكاشير اللي قبلك")+" ما وازن ورديته. سلّم الوردية مرة ثانية بعد ما يوازن.",8000);continue}
   if(!j||(!j.ok&&j.err!=="item"&&j.err!=="empty"&&j.err!=="pay"&&j.err!=="nf"&&j.err!=="qty"&&j.err!=="noshift"&&j.err!=="noloc"))break;
-  if(!j.ok)toast((s.type==="ret"?"مرتجع":s.type==="close"?"إقفال":"فاتورة")+" لم يُقبل: "+j.err,5000);
+  if(!j.ok){toast((s.type==="ret"?"مرتجع":s.type==="close"?"إقفال":"فاتورة")+" لم يُقبل: "+j.err,5000);
+   /* 29 Nov: a refused queued invoice is never dropped silently — it stays in this device (posrej) and the owner sees it in the deleted-lines log */
+   if(s.type!=="close"){try{const RJ=JSON.parse(localStorage.getItem("posrej")||"[]");RJ.push(Object.assign({rejErr:j.err,rejAt:Date.now()},s));localStorage.setItem("posrej",JSON.stringify(RJ.slice(-50)))}catch(e){}
+    try{const li=LI().find(y=>y.cid===s.cid);if(li&&li.lines&&li.lines.length)api("/api/pos/void",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({cid:(s.cid+"rj").slice(0,40),at:s.at,kind:"clr",lines:li.lines.map(l=>[l.c,"(فاتورة لم تُقبل: "+j.err+") "+l.n,l.p,Math.abs(l.q)])})}).catch(()=>{})}catch(e){}}}
   else if(!s.type&&s.no&&j.no!==s.no){const L0=LI(),x=L0.find(y=>y.cid===s.cid);if(x){x.no=j.no;LIset(L0)}}
   if(s.type==="close")closed=true}}finally{setQ(Q().slice(k));flush.busy=false}
  netState(!Q().length);pendShow();try{loadDay()}catch(e){}if(closed)setTimeout(()=>location.href="/poslogout",1500)}
