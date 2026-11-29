@@ -149,7 +149,9 @@ async function dbOp(env, u, o) {
   if (!canWrite(u, d.col)) throw new Error("invalid_argument");
   /* owner 26 Nov: closings are balanced per POS shift only; the old time-window form can no longer create one (cashiers); updates/edits and the owner are untouched */
   if (op === "set" && !u.owner && /^months\/\d{4}-\d{2}\/closings$/.test(d.col) && isObj(o.data) && !(o.data.pos && o.data.pos.shift) && String(o.data.date || "") >= "2026-11-26") { const ex = await env.DB.prepare("SELECT 1 x FROM docs WHERE col=? AND id=?").bind(d.col, d.id).first(); if (!ex) throw new Error("old_closing_blocked"); }
-  if (op === "set") { if (!isObj(o.data)) throw new Error("invalid_argument"); return { at: await writeDoc(env, d.col, d.id, o.data) }; }
+  /* owner 27 Nov: one closing per POS shift — a second one for the same shift is refused, and a saved closing always marks its shift as balanced */
+  if (op === "set" && !u.owner && /^months\/\d{4}-\d{2}\/closings$/.test(d.col) && isObj(o.data) && o.data.pos && o.data.pos.shift) { const dup = await env.DB.prepare("SELECT id FROM docs WHERE col LIKE 'months/%/closings' AND id<>? AND json_extract(data,'$.pos.shift')=? LIMIT 1").bind(d.id, String(o.data.pos.shift)).first(); if (dup) throw new Error("dup_closing"); }
+  if (op === "set") { if (!isObj(o.data)) throw new Error("invalid_argument"); const at0 = await writeDoc(env, d.col, d.id, o.data); if (/^months\/\d{4}-\d{2}\/closings$/.test(d.col)) { try { await shRecHeal(env, o.data, d.id, u); } catch (e) { } } return { at: at0 }; }
   if (op === "update") {
     const r = await env.DB.prepare("SELECT data FROM docs WHERE col=? AND id=?").bind(d.col, d.id).first();
     if (!r || !isObj(o.data)) throw new Error("invalid_argument");
@@ -705,9 +707,9 @@ function posPhone(s) {
   return d.length >= 7 && d.length <= 12 ? d : "";
 }
 async function posDcSave(env, nm, ph, lrow, lid, by) {
-  const p = posPhone(ph); if (!p) return null; const id = "c" + p.slice(-9), now = Date.now();
+  const p = posPhone(ph); if (!p || !/^5\d{8}$/.test(p)) return null; const id = "c" + p.slice(-9), now = Date.now();
   const ex = await env.DB.prepare("SELECT data FROM docs WHERE col='pocust' AND id=?").bind(id).first(); const d = ex ? JSON.parse(ex.data) : { hist: [], at: now };
-  if (!Array.isArray(d.hist)) d.hist = [];
+  if (!Array.isArray(d.hist)) d.hist = []; delete d.del; delete d.movedTo;
   if (nm) d.name = String(nm).slice(0, 80); if (!d.name) d.name = p; d.phone = p;
   if (lrow) {
     if (d.lat != null && (d.lat !== lrow.lat || d.lng !== lrow.lng)) d.hist.push({ at: d.updAt || d.at, lat: d.lat, lng: d.lng, by: d.by || "" });
@@ -715,6 +717,33 @@ async function posDcSave(env, nm, ph, lrow, lid, by) {
     if (lid) { lrow.inv = { cust: id, day: posDay(now) }; try { await writeDoc(env, "poloc", lid, lrow); } catch (e) { } }
   } else if (d.lat == null) { d.pend = true; d.updAt = now; }
   await writeDoc(env, "pocust", id, d); try { await posCurSet(env, id, d.name); } catch (e) { } return { id, name: d.name, phone: p };
+}
+/* owner 27 Nov: after sharing a location or a transfer, the worker picks the customer himself (no guessing) */
+async function posPickHtml(env, kn, kv, btn) {
+  const rows = (await env.DB.prepare("SELECT id,data FROM docs WHERE col='pocust' ORDER BY at DESC LIMIT 3000").all()).results || [], L = [];
+  for (const x of rows) { const d = JSON.parse(x.data); if (d.del) continue; L.push([x.id, d.name || "", d.phone || "", d.lat != null ? 1 : 0]); }
+  const st = "width:100%;box-sizing:border-box;padding:12px;font-size:16px;border:1px solid #cfd8d5;border-radius:10px;margin-bottom:8px;font-family:inherit;color:#111";
+  const bs = "width:100%;padding:12px;border:0;border-radius:12px;background:#0e5a3c;color:#fff;font-size:17px;font-family:inherit";
+  const js = 'var L=' + JSON.stringify(L).replace(/</g, "\\u003c") + ',K="' + kn + '";'
+    + 'function n(s){return String(s||"").replace(/[٠-٩]/g,function(c){return "٠١٢٣٤٥٦٧٨٩".indexOf(c)}).toLowerCase()}'
+    + 'function e(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;")}'
+    + 'function d(){var q=n(document.getElementById("pq").value).trim(),p=q.replace(/\\D/g,"").replace(/^(00)?966/,"").replace(/^0+/,"");var h="";'
+    + 'if(q){var r=L.filter(function(x){return n(x[1]).indexOf(q)>=0||(p.length>=3&&x[2].indexOf(p)>=0)}).slice(0,6);'
+    + 'h=r.length?r.map(function(x){return \'<div style="border:1px solid #cfd8d5;border-radius:10px;padding:10px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;gap:8px"><div><div style="font-size:16px;font-weight:700">\'+e(x[1])+\'</div><div style="font-size:14px;color:#444">0\'+e(x[2])+(K=="lid"?" · "+(x[3]?"عنده موقع":"بلا موقع"):"")+\'</div></div><button type="button" data-c="\'+x[0]+\'" data-l="\'+x[3]+\'" data-n="\'+e(x[1])+\'" style="padding:10px 14px;border:1px solid #0e5a3c;border-radius:10px;background:#fff;color:#0e5a3c;font-size:15px;font-family:inherit;flex:0 0 auto">هذا هو</button></div>\'}).join(""):\'<div style="color:#555;margin-bottom:6px">ما فيه عميل بهالاسم أو الرقم — سجّله جديد تحت</div>\'}'
+    + 'document.getElementById("pl").innerHTML=h}'
+    + 'document.getElementById("pq").oninput=d;'
+    + 'document.getElementById("pl").onclick=function(v){var b=v.target.closest("[data-c]");if(!b)return;if(K=="lid"&&b.dataset.l=="1"&&!confirm("«"+b.dataset.n+"» عنده موقع محفوظ. تحديثه بهذا الموقع؟"))return;document.getElementById("pk").value=b.dataset.c;document.getElementById("pf").submit()}';
+  return '<div style="text-align:right;margin-top:14px;color:#111"><div style="font-size:18px;font-weight:700;margin-bottom:6px">مين العميل؟</div><input id="pq" autocomplete="off" placeholder="ابحث بالاسم أو الرقم" style="' + st + '"><div id="pl"></div><form id="pf" method="post" action="/app/share"><input type="hidden" name="' + kn + '" value="' + kv + '"><input type="hidden" name="pick" id="pk"></form>'
+    + '<div style="font-size:16px;font-weight:700;margin:12px 0 6px">أو عميل جديد</div><form method="post" action="/app/share"><input type="hidden" name="' + kn + '" value="' + kv + '"><input name="cname" placeholder="اسم العميل (كما في الواتساب)" style="' + st + '"><input name="cphone" inputmode="tel" placeholder="رقم الجوال" style="' + st + '"><button style="' + bs + '">' + btn + '</button></form>'
+    + '<div style="font-size:14px;color:#555;margin-top:10px;text-align:center">' + (kn === "lid" ? "أو اتركه، والموقع ينتظر في شاشة التوصيل" : "أو اتركه، والتحويل ينتظر في شاشة نقاط البيع") + '</div></div><script>' + js + '</script>';
+}
+
+async function shRecHeal(env, c, cid, u) {
+  const sid = c && c.pos && c.pos.shift; if (!sid) return;
+  const w = await env.DB.prepare("SELECT data FROM docs WHERE col='posshift' AND id=?").bind(String(sid)).first(); if (!w) return;
+  const s = JSON.parse(w.data); if (s.st !== "closed" || s.rec) return;
+  const cash = Math.round((+c.leave || 0) * 100) / 100; if (!(cash >= 0)) return;
+  s.rec = { cash, at: Date.now(), by: (u && u.name) || "", closingId: cid, heal: 1 }; await writeDoc(env, "posshift", String(sid), s);
 }
 async function posCurGet(env) { const r = await env.DB.prepare("SELECT v FROM meta WHERE k='pos_curcust'").first(); if (!r) return null; try { const d = JSON.parse(r.v); return Date.now() - d.at < 18e5 ? d : null; } catch (e) { return null; } }
 async function posCurSet(env, id, name) { if (!id) { await env.DB.prepare("DELETE FROM meta WHERE k='pos_curcust'").run(); return; } await env.DB.prepare("INSERT OR REPLACE INTO meta (k,v) VALUES ('pos_curcust',?)").bind(JSON.stringify({ id, name, at: Date.now() })).run(); }
@@ -725,6 +754,8 @@ async function posApi(env, req, me, p, q) {
   { const rs = await posShiftApi(env, req, me, p, q, br, B); if (rs) return rs; }
   { const ro = await posOrdersApi(env, req, me, p, br); if (ro) return ro; }
   { const rj = await posJardApi(env, req, me, p, q); if (rj) return rj; }
+  /* owner 27 Nov: the ZATCA link mark on the sales POS (green working / red stopped + waiting invoices) */
+  if (p === "/api/pos/zst") { const zq = await env.DB.prepare("SELECT v FROM meta WHERE k='zrq'").first(), rl = await env.DB.prepare("SELECT v FROM meta WHERE k='zt_relay'").first(); let n = 0, at = 0; try { n = (JSON.parse(zq ? zq.v : "[]") || []).length; } catch (e) { } try { at = rl ? (JSON.parse(rl.v).at || 0) : 0; } catch (e) { } return json({ ok: true, now: Date.now(), at, n }); }
   if (p === "/api/pos/plstats") { if (!me.owner) return json({ ok: false }, 403); return await ppStats(env, q); }
   if (p === "/api/pos/me") { let shop = {}; try { const r = await env.DB.prepare("SELECT v FROM meta WHERE k='posshop'").first(); if (r) shop = JSON.parse(r.v); } catch (e) { } let drivers = [{ n: 1, name: "عبدالملك البنقالي" }, { n: 2, name: "محمد الهندي" }, { n: 3, name: "مالك" }]; try { const dr = await env.DB.prepare("SELECT data FROM docs WHERE col='settings' AND id='dlvdrv'").first(); const L = dr && JSON.parse(dr.data).list; if (Array.isArray(L) && L.length) drivers = L.filter(x => x.n <= 9); } catch (e) { } let cashiers = []; try { const cr = await env.DB.prepare("SELECT data FROM docs WHERE col='settings' AND id='main'").first(); const L = cr && JSON.parse(cr.data).cashiers; if (Array.isArray(L)) cashiers = L.map(x => String(x || "").trim()).filter(x => x && x !== "مالك").slice(0, 12); } catch (e) { } return json({ shop, drivers, cashiers, ok: true, email: me.email, name: me.name || me.email, owner: me.owner, br, brName: B.name, vat: B.vat, day: posDay() }); }
   if (p === "/api/pos/catv") { const c = await posCat(env); return json({ ok: true, at: c.at }); }
@@ -748,11 +779,11 @@ async function posApi(env, req, me, p, q) {
       lines.push([code, String(w[1] || ""), pr, qty, amt, +w[3] || 0]);
     }
     if (!lines.length) return json({ ok: false, err: "empty" }, 400);
-    let dlv = null, lrow = null, lid = "", dcr = null, dcId = "";
+    let dlv = null, lrow = null, lid = "", dcr = null, dcId = "", dcAny = null;
     if (br === "del" && o.dlv && typeof o.dlv === "object") {
       let fee = posR2(+o.dlv.fee || 0), n = Math.floor(+o.dlv.n || 0), lv = Math.floor(+o.dlv.lv || 0);
       dcId = String(o.dlv.cust || "");
-      if (/^c\d{7,12}$/.test(dcId)) { const cw = await env.DB.prepare("SELECT data FROM docs WHERE col='pocust' AND id=?").bind(dcId).first(); if (cw) { const cd = JSON.parse(cw.data); if (cd.lat != null) { dcr = cd; const cc = posLocCalc(cd.lat, cd.lng); fee = total >= 20 ? cc.fee1 : cc.fee0; lv = cc.lv; } } }
+      if (/^c\d{7,12}$/.test(dcId)) { const cw = await env.DB.prepare("SELECT data FROM docs WHERE col='pocust' AND id=?").bind(dcId).first(); if (cw) { const cd = JSON.parse(cw.data); if (!cd.del) dcAny = cd; if (cd.lat != null) { dcr = cd; const cc = posLocCalc(cd.lat, cd.lng); fee = total >= 20 ? cc.fee1 : cc.fee0; lv = cc.lv; } } }
       lid = String(o.dlv.loc || "");
       if (!dcr && /^l[a-f0-9]{20}$/.test(lid)) { const lw = await env.DB.prepare("SELECT data FROM docs WHERE col='poloc' AND id=?").bind(lid).first(); if (lw) { lrow = JSON.parse(lw.data); fee = total >= 20 ? lrow.fee1 : lrow.fee0; lv = lrow.lv; } }
       if (!lrow && !dcr && o.ord) { const ow = await env.DB.prepare("SELECT data FROM docs WHERE col='posord' AND id=?").bind(String(o.ord)).first(); if (ow) { const od = JSON.parse(ow.data); if (od.dist === "pickup") fee = 0; else if (od.loc) { const oc = posLocCalc(od.loc.lat, od.loc.lng); fee = total >= 20 ? oc.fee1 : oc.fee0; lv = oc.lv; } else if (!me.owner && String(o.dlv.esc || "").length < 2 && await posStrict(env)) return json({ ok: false, err: "noloc" }, 400); } }
@@ -773,6 +804,8 @@ async function posApi(env, req, me, p, q) {
     const no = +nr.v, vat = B.vat ? posR2(total * 15 / 115) : 0;
     const doc = { no, br, by: me.email, u: me.name || me.email, day, t: posTime(at0), at: at0, lines, total, vat, cash, card, mode }; if (tr) doc.tr = tr; if (mode === "aj") { doc.aj = total; doc.cust = ajc; }
     if (dlv) doc.dlv = dlv;
+    /* owner 28 Nov: sales-branch cash — what the customer handed over (by note) and the change */
+    if ((mode === "cash" || mode === "mix") && br === "shop") { if (o.rcx) { doc.rcv = cash; doc.chg = 0; doc.rcx = 1; } else if (o.rc && typeof o.rc === "object") { const RD = [500, 200, 100, 50, 20, 10, 5, 2, 1, 0.5, 0.25, 0.05], rc = {}; let sm = 0; for (const d of RD) { const n = Math.floor(+o.rc[d] || 0); if (n > 0 && n < 1000) { rc[d] = n; sm += d * n; } } sm = posR2(sm); if (sm > 0) { doc.rc = rc; doc.rcv = sm; doc.chg = posR2(Math.max(0, sm - cash)); } } }
     if (mode === "tr") {
       const xid = String(o.xf || ""); let xr = null;
       if (/^x[a-f0-9]{20}$/.test(xid)) { const rw = await env.DB.prepare("SELECT data FROM docs WHERE col='postr' AND id=?").bind(xid).first(); if (rw) xr = JSON.parse(rw.data); }
@@ -781,7 +814,8 @@ async function posApi(env, req, me, p, q) {
     }
     if (br === "del" && !dlv && !o.ord && !me.owner && await posStrict(env)) return json({ ok: false, err: "noloc" }, 400);
     if (lrow) { doc.loc = lid; if (lrow.inv) doc.locDup = 1; }
-    if (dcr) doc.dc = dcId;
+    /* owner 27 Nov: every delivery invoice carries its customer (name + mobile) */
+    if (dcAny) { doc.dc = dcId; doc.cn = String(dcAny.name || "").slice(0, 80); doc.cph = dcAny.phone; }
     if (dlv && !lrow && o.dlv && o.dlv.esc && !me.owner) doc.esc = String(o.dlv.esc).slice(0, 40);
     if (mode === "tr" && !doc.xf && o.xesc && !me.owner) doc.xesc = String(o.xesc).slice(0, 40);
     { const shc = await posShiftCur(env, me.email); if (shc) doc.sh = shc.id; }
@@ -792,6 +826,7 @@ async function posApi(env, req, me, p, q) {
     if (ordId) doc.ord = ordId;
     await writeDoc(env, col, cid, doc);
     if (lrow) { lrow.inv = { day, cid, no, total }; try { await writeDoc(env, "poloc", lid, lrow); } catch (e) { } }
+    if (dcAny && !dcr && lrow) { try { await posDcSave(env, dcAny.name, dcAny.phone, lrow, "", me.name || me.email); } catch (e) { } }
     /* owner 24 Nov: shop-branch invoices are signed for ZATCA when saved */
     let zqr = ""; try { const zr = await posZ(env, col, cid, doc); if (zr) zqr = zr.qr; } catch (e) { }
     if (dlv && dlv.n && dlv.lv) { try { await posLvAdd(env, day, dlv.n, dlv.lv); } catch (e) { } }
@@ -804,12 +839,16 @@ async function posApi(env, req, me, p, q) {
       const o = await req.json().catch(() => ({})), lid = String(o.loc || ""); let lrow = null;
       if (/^l[a-f0-9]{20}$/.test(lid)) { const lw = await env.DB.prepare("SELECT data FROM docs WHERE col='poloc' AND id=?").bind(lid).first(); if (lw) lrow = JSON.parse(lw.data); }
       if (o.clear) { await posCurSet(env, ""); return json({ ok: true }); }
+      /* owner 27 Nov: the cashier edits or deletes a delivery customer; a deleted one is hidden, not erased */
+      if (o.del) { const did = String(o.del); if (!/^c\d{6,12}$/.test(did)) return json({ ok: false }, 400); const w = await env.DB.prepare("SELECT data FROM docs WHERE col='pocust' AND id=?").bind(did).first(); if (!w) return json({ ok: false, err: "nf" }); const dd = JSON.parse(w.data); dd.del = 1; dd.delBy = me.name || me.email; dd.delAt = Date.now(); await writeDoc(env, "pocust", did, dd); return json({ ok: true }); }
       const nm = String(o.name || "").trim(); if (nm.length < 2) return json({ ok: false, err: "name" }, 400);
       const r = await posDcSave(env, nm, o.phone, lrow, lrow ? lid : "", me.name || me.email); if (!r) return json({ ok: false, err: "phone" }, 400);
+      { const old = String(o.old || ""); if (/^c\d{6,12}$/.test(old) && old !== r.id) { const w = await env.DB.prepare("SELECT data FROM docs WHERE col='pocust' AND id=?").bind(old).first(); if (w) { const od = JSON.parse(w.data); const nw = await env.DB.prepare("SELECT data FROM docs WHERE col='pocust' AND id=?").bind(r.id).first(); if (nw) { const nd = JSON.parse(nw.data); if (nd.lat == null && od.lat != null) { for (const k of ["lat", "lng", "d", "lv", "fee0", "fee1"]) nd[k] = od[k]; delete nd.pend; nd.updAt = Date.now(); } delete nd.del; await writeDoc(env, "pocust", r.id, nd); } od.del = 1; od.movedTo = r.id; od.delBy = me.name || me.email; od.delAt = Date.now(); await writeDoc(env, "pocust", old, od); } } }
+      { const nw = await env.DB.prepare("SELECT data FROM docs WHERE col='pocust' AND id=?").bind(r.id).first(); if (nw) { const nd = JSON.parse(nw.data); if (nd.del) { delete nd.del; delete nd.movedTo; await writeDoc(env, "pocust", r.id, nd); } } }
       return json({ ok: true, id: r.id });
     }
     const rows = (await env.DB.prepare("SELECT id,data FROM docs WHERE col='pocust' ORDER BY at DESC LIMIT 3000").all()).results || [], list = [];
-    for (const x of rows) { const d = JSON.parse(x.data); list.push({ id: x.id, name: d.name, phone: d.phone, hasLoc: d.lat != null, d: d.d, lv: d.lv, fee0: d.fee0, fee1: d.fee1, upd: d.updAt || d.at, hist: (d.hist || []).length, by: me.owner ? d.by : undefined, lat: me.owner ? d.lat : undefined, lng: me.owner ? d.lng : undefined }); }
+    for (const x of rows) { const d = JSON.parse(x.data); if (d.del) continue; list.push({ id: x.id, name: d.name, phone: d.phone, hasLoc: d.lat != null, d: d.d, lv: d.lv, fee0: d.fee0, fee1: d.fee1, upd: d.updAt || d.at, hist: (d.hist || []).length, by: me.owner ? d.by : undefined, lat: me.owner ? d.lat : undefined, lng: me.owner ? d.lng : undefined }); }
     return json({ ok: true, list, cur: await posCurGet(env) });
   }
   if (p === "/api/pos/xfer") {
@@ -1073,17 +1112,17 @@ async function posLogin(env, req) {
 /* owner 24 Nov: POS shifts — opening float before selling; blind closing count; the result goes to the owner */
 /* owner 26 Nov: the shift that handed the drawer to this one — same branch, same device when both are named.
    owner 27 Nov («عدل كل العجوزات الوهمية»): the last one closed before THIS shift closes (not before it opened) — a cashier who opens while the other is still on the drawer takes the drawer from him when he hands over */
+/* owner 28 Nov («ما عندنا إلا جهاز واحد»): one drawer per branch whatever device id the POS window has — the drawer comes from the last shift of the branch that closed before this one closes; an empty shift (no sales, nothing left) never hands a drawer */
 async function shPred(env, cur) {
-  const r = (await env.DB.prepare("SELECT id,data FROM docs WHERE col='posshift' AND json_extract(data,'$.br')=? AND json_extract(data,'$.st')='closed' AND json_extract(data,'$.closeAt')<=? ORDER BY json_extract(data,'$.closeAt') DESC LIMIT 20").bind(cur.br, (+cur.closeAt || Date.now()) + 120000).all()).results || [];
-  let first = null;
-  for (const x of r) { if (x.id === cur.id) continue; const d = JSON.parse(x.data); d.id = x.id; if (!first) first = d; if (cur.dev && d.dev === cur.dev) return d; }
-  return cur.dev ? (r.length && first && !first.dev ? first : (first && first.dev === cur.dev ? first : (first && !cur.dev ? first : first))) : first;
+  const r = (await env.DB.prepare("SELECT id,data FROM docs WHERE col='posshift' AND json_extract(data,'$.br')=? AND json_extract(data,'$.st')='closed' AND json_extract(data,'$.closeAt')<? ORDER BY json_extract(data,'$.closeAt') DESC LIMIT 20").bind(cur.br, +cur.closeAt || Date.now()).all()).results || [];
+  for (const x of r) { if (x.id === cur.id) continue; const d = JSON.parse(x.data); d.id = x.id; if (d.left == null && !(d.rec && d.rec.cash) && d.exp && !(+d.exp.n) && !(+d.exp.rn)) continue; return d; }
+  return null;
 }
 /* the cash a closed shift left in the drawer: its handover count, or (shifts before 26 Nov) the «leave» of its ledger closing */
 const shKey = pr => pr.left != null ? +pr.leftAt || 0 : (pr.rec && pr.rec.at ? +pr.rec.at : 0);
 async function shRecOf(env, pr) {
   if (pr.left != null) return +pr.left;
-  if (pr.hv) return null; /* owner 27 Nov: handover first, the cash he leaves is written later in his phone balance */
+  if (pr.hv) { if (pr.rec && pr.rec.closingId) { try { const cr = await env.DB.prepare("SELECT json_extract(data,'$.leave') lv FROM docs WHERE id=? AND col LIKE 'months/%/closings'").bind(String(pr.rec.closingId)).first(); if (cr && cr.lv != null) return +cr.lv; } catch (e) {} } return null; }
   if (pr.rec && pr.rec.cash != null) return +pr.rec.cash;
   const ym = posDay(pr.closeAt).slice(0, 7), nm = String(pr.u || "").replace(/\s+(مبيعات|توصيل)$/, "").trim(), sh = pr.br === "del" ? "توصيل" : "مبيعات";
   const row = await env.DB.prepare("SELECT data FROM docs WHERE col=? AND json_extract(data,'$.cashier')=? AND json_extract(data,'$.shift')=? AND json_extract(data,'$.at')>=? AND json_extract(data,'$.at')<=? ORDER BY at DESC LIMIT 1").bind("months/" + ym + "/closings", nm, sh, (+pr.closeAt || 0) - 3600e3, (+pr.closeAt || 0) + 12 * 3600e3).first();
@@ -1327,13 +1366,14 @@ async function posOrderIn(env, req) {
 }
 async function posOrdersApi(env, req, me, p, br) {
   if (p === "/api/pos/orders") {
+    /* owner 27 Nov: price-link orders show only on the delivery branch POS (عاصف/احمد توصيل), never on the sales branch */
+    if (br !== "del") return json({ ok: true, orders: [] });
     const since = posDay(Date.now() - 2 * 864e5);
     const r = (await env.DB.prepare("SELECT id,data FROM docs WHERE col='posord' AND json_extract(data,'$.day')>=? AND json_extract(data,'$.st') IN ('new','taken') ORDER BY at DESC LIMIT 60").bind(since).all()).results || [];
     const lim = Date.now() - POS_ORD_LIVE;
     const L = r.map(x => Object.assign(JSON.parse(x.data), { id: x.id })).filter(d => (+d.at || 0) >= lim && (d.st === "new" || d.by === me.email));
     return json({ ok: true, orders: L });
   }
-  /* owner 27 Nov («ما تروح اذا خلص منها»): the cashier closes an order he finished; it is kept with his name */
   if (p === "/api/pos/orders/close" && req.method === "POST") {
     const o = await req.json().catch(() => ({})), id = String(o.id || "");
     const x = await env.DB.prepare("SELECT data FROM docs WHERE col='posord' AND id=?").bind(id).first(); if (!x) return json({ ok: false, err: "nf" });
@@ -1396,7 +1436,6 @@ function posOrdSim(od, lines) {
   for (const x of it) { let q = x[3] ? byC.get(String(x[3])) : undefined; if (q == null) q = byN.get(posNormName(x[0])); if (q != null) { m++; if (Math.abs(q - (+x[1] || 0)) < 0.01) mq++; } }
   return { r: m / n, rq: mq / n, dsum: Math.abs(posR2(sum) - (+od.sub || 0)) };
 }
-/* owner 27 Nov: an order filled with substitutes (other brands) still closes when most of it and its total match */
 const posOrdFits = (s, od) => (s.r >= 0.5 && (s.rq >= 0.8 || s.dsum <= Math.max(1, 0.15 * (+od.sub || 0)))) || (s.r >= 0.4 && s.dsum <= Math.max(1.5, 0.1 * (+od.sub || 0)));
 const posOrdScore = s => s.rq * 2 + s.r - Math.min(1, s.dsum / 20);
 /* a hand-typed delivery invoice: the open order of the last 6 hours it fits best */
@@ -1559,10 +1598,28 @@ export default {
         const pg = await appPage(env); if (pg) return pg;
         return pub("/wait.html");
       }
-      if (p === "/app/share" && req.method === "POST") {
+      if ((p === "/app/share" || p === "/r/share") && req.method === "POST") {
         const pg = (ok, big, sm) => new Response('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font-family:system-ui,Tahoma;background:#f4f6f5;margin:0;display:flex;align-items:center;justify-content:center;min-height:100vh;direction:rtl"><div style="background:#fff;border-radius:16px;padding:28px 22px;text-align:center;max-width:340px;box-shadow:0 2px 14px #0002"><div style="font-size:54px;color:' + (ok ? "#0e5a3c" : "#b3261e") + '">' + (ok ? "&#10003;" : "&#10007;") + '</div><div style="font-size:22px;font-weight:700;margin:8px 0">' + big + '</div><div style="color:#555;font-size:16px;line-height:1.7">' + sm + '</div><button onclick="history.length>1?history.back():window.close()" style="margin-top:18px;padding:12px 26px;border:0;border-radius:12px;background:#0e5a3c;color:#fff;font-size:17px">رجوع</button></div>', { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
         try {
           const fd = await req.formData(); const f = fd.get("img");
+          { const lidP = String(fd.get("lid") || ""), xidP = String(fd.get("xid") || ""), pk = String(fd.get("pick") || "");
+            const enP = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+            if (/^x[a-f0-9]{20}$/.test(xidP) && (pk || fd.get("cphone") != null)) {
+              const xw = await env.DB.prepare("SELECT data FROM docs WHERE col='postr' AND id=?").bind(xidP).first(); if (!xw) return pg(false, "التحويل غير موجود", "شارك الإيصال من جديد.");
+              let cid = "", cn = "";
+              if (pk) { if (!/^c\d{6,12}$/.test(pk)) return pg(false, "اختيار غير صحيح", ""); const cw = await env.DB.prepare("SELECT data FROM docs WHERE col='pocust' AND id=?").bind(pk).first(); if (!cw) return pg(false, "العميل غير موجود", ""); cid = pk; cn = JSON.parse(cw.data).name; }
+              else { const nm = String(fd.get("cname") || "").trim(); if (nm.length < 2) return pg(false, "اكتب اسم العميل", "ارجع واكتب الاسم ثم احفظ."); const sv = await posDcSave(env, nm, String(fd.get("cphone")), null, "", "share"); if (!sv) return pg(false, "الرقم غير صحيح", "اكتب رقم الجوال كاملاً."); cid = sv.id; cn = sv.name; }
+              const xd = JSON.parse(xw.data); xd.cust = cid; xd.cn = cn; await writeDoc(env, "postr", xidP, xd);
+              return pg(true, "تم ربط التحويل بالعميل", enP(cn) + "<br>مبلغ " + xd.amt + " ر.س<br>افتح شاشة نقاط البيع واختر «تحويل».");
+            }
+            if (pk && /^l[a-f0-9]{20}$/.test(lidP)) {
+              if (!/^c\d{6,12}$/.test(pk)) return pg(false, "اختيار غير صحيح", "");
+              const cw = await env.DB.prepare("SELECT data FROM docs WHERE col='pocust' AND id=?").bind(pk).first(); if (!cw) return pg(false, "العميل غير موجود", "");
+              const lw = await env.DB.prepare("SELECT data FROM docs WHERE col='poloc' AND id=?").bind(lidP).first(); if (!lw) return pg(false, "الموقع غير موجود", "شارك الموقع من جديد.");
+              const cd = JSON.parse(cw.data); const sv = await posDcSave(env, cd.name, cd.phone, JSON.parse(lw.data), lidP, "share"); if (!sv) return pg(false, "تعذّر الربط", "جرّب مرة ثانية.");
+              return pg(true, "تم ربط الموقع بالعميل", enP(sv.name) + " · 0" + enP(sv.phone) + "<br>اختره من نقاط البيع بالاسم أو الرقم.");
+            }
+          }
           if (fd.get("cphone") && /^l[a-f0-9]{20}$/.test(String(fd.get("lid") || ""))) {
             const en = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"), lid0 = String(fd.get("lid")), nm0 = String(fd.get("cname") || "").trim();
             if (nm0.length < 2) return pg(false, "اكتب اسم العميل", "ارجع واكتب الاسم ثم احفظ.");
@@ -1590,14 +1647,14 @@ export default {
             const ex = await env.DB.prepare("SELECT data FROM docs WHERE col='poloc' AND id=?").bind(lid).first();
             if (ex) { const d0 = JSON.parse(ex.data); if (!d0.inv && now - d0.at < 36e5 * 12) return pg(true, "سبق تسجيل هذا الموقع", "ينتظر في شاشة التوصيل."); lid = "l" + hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(lid + now))).slice(0, 20); }
             const ldoc = { at: now, day: posDay(now), t: posTime(now), lat: ll[0], lng: ll[1], d: lc.d, lv: lc.lv, fee0: lc.fee0, fee1: lc.fee1, inv: null }; await writeDoc(env, "poloc", lid, ldoc);
-            let attN = ""; { const pcs = (await env.DB.prepare("SELECT id,data FROM docs WHERE col='pocust' ORDER BY at DESC LIMIT 6").all()).results || []; for (const x of pcs) { const d = JSON.parse(x.data); if (d.pend && now - (d.updAt || d.at) < 18e5) { const sv = await posDcSave(env, "", d.phone, ldoc, lid, "share"); if (sv) attN = sv.name; break; } } }
+            /* owner 27 Nov: a shared location is never tied to a customer by guess */ let attN = "";
             if (attN) return pg(true, "تم تسجيل الموقع وربطه بالعميل", String(attN).replace(/&/g, "&amp;").replace(/</g, "&lt;") + "<br>" + ["", "قريب", "متوسط", "بعيد"][lc.lv] + " · " + lc.d + " كم");
-            return pg(true, "تم تسجيل الموقع", ["", "قريب", "متوسط", "بعيد"][lc.lv] + " · " + lc.d + " كم<br>الرسوم " + lc.fee0 + " ر.س (أو " + lc.fee1 + " إذا الطلب 20 فأكثر)" + '<form method="post" action="/app/share" style="margin-top:14px"><input type="hidden" name="lid" value="' + lid + '"><input name="cname" placeholder="اسم العميل (كما في الواتساب)" style="width:100%;box-sizing:border-box;padding:12px;font-size:16px;border:1px solid #cfd8d5;border-radius:10px;margin-bottom:8px;font-family:inherit"><input name="cphone" inputmode="tel" placeholder="رقم الجوال" style="width:100%;box-sizing:border-box;padding:12px;font-size:16px;border:1px solid #cfd8d5;border-radius:10px;margin-bottom:8px;font-family:inherit"><button style="width:100%;padding:12px;border:0;border-radius:12px;background:#0e5a3c;color:#fff;font-size:17px;font-family:inherit">حفظ كعميل توصيل</button></form>');
+            return pg(true, "تم تسجيل الموقع", ["", "قريب", "متوسط", "بعيد"][lc.lv] + " · " + lc.d + " كم<br>الرسوم " + lc.fee0 + " ر.س (أو " + lc.fee1 + " إذا الطلب 20 فأكثر)" + await posPickHtml(env, "lid", lid, "حفظ عميل جديد بهذا الموقع"));
           }
           if (f.size > 8e6) return pg(false, "الصورة كبيرة", "صوّرها بحجم أصغر.");
           const buf = await f.arrayBuffer(), id = "x" + hex(await crypto.subtle.digest("SHA-256", buf)).slice(0, 20), mime = /^image\//.test(f.type) ? f.type : "image/jpeg";
           const ex = await env.DB.prepare("SELECT data FROM docs WHERE col='postr' AND id=?").bind(id).first();
-          if (ex) { const d0 = JSON.parse(ex.data); return pg(true, "سبق تسجيل هذا الإيصال", "مبلغ " + d0.amt + " ر.س" + (d0.inv ? " — واستُخدم في فاتورة" : " — ينتظر في شاشة نقاط البيع")); }
+          if (ex) { const d0 = JSON.parse(ex.data); if (!d0.inv && !d0.cust) return pg(true, "سبق تسجيل هذا الإيصال", "مبلغ " + d0.amt + " ر.س" + await posPickHtml(env, "xid", id, "حفظ عميل جديد لهذا التحويل")); return pg(true, "سبق تسجيل هذا الإيصال", "مبلغ " + d0.amt + " ر.س" + (d0.inv ? " — واستُخدم في فاتورة" : " — ينتظر في شاشة نقاط البيع")); }
           const u8 = new Uint8Array(buf); let bin = ""; for (let i = 0; i < u8.length; i += 8192) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 8192));
           const PR = 'هذه صورة إيصال/إشعار تحويل بنكي (تطبيق بنك أو STC Pay أو غيره) مرسلة من عميل لمحل «أسواق طيبة». اقرأ الأرقام بدقة ولا تخمّن.\nأعد JSON فقط: {"isTransfer":true|false,"amount":0.00,"dateISO":"YYYY-MM-DD","time":"HH:MM","sender":"اسم المحوّل إن ظهر","bank":"اسم البنك إن ظهر","ref":"رقم المرجع/العملية إن ظهر"}\nإذا لم تكن الصورة إيصال تحويل فاجعل isTransfer=false.';
           let r = null, err = "";
@@ -1605,15 +1662,18 @@ export default {
           if (!r || r.isTransfer === false || !(+r.amount > 0)) return pg(false, "ما قدرت أقرأ الإيصال", "تأكد أنها صورة إيصال تحويل واضحة وشاركها مرة ثانية.");
           const amt = Math.round(+r.amount * 100) / 100, now = Date.now();
           await putAsset(env, "xf:" + id, buf, mime);
-          await writeDoc(env, "postr", id, { at: now, day: posDay(now), t: posTime(now), amt, sender: String(r.sender || "").slice(0, 60), bank: String(r.bank || "").slice(0, 40), ref: String(r.ref || "").slice(0, 40), dateISO: /^\d{4}-\d{2}-\d{2}$/.test(String(r.dateISO || "")) ? r.dateISO : null, inv: null, ...(await posCurGet(env).then(c => c ? { cust: c.id, cn: c.name } : {})) });
-          return pg(true, "تم تسجيل التحويل", "مبلغ " + amt + " ر.س" + await posCurGet(env).then(c => c ? "<br>للعميل: " + String(c.name).replace(/&/g, "&amp;").replace(/</g, "&lt;") : "") + "<br>افتح شاشة نقاط البيع واختر «تحويل».");
+          await writeDoc(env, "postr", id, { at: now, day: posDay(now), t: posTime(now), amt, sender: String(r.sender || "").slice(0, 60), bank: String(r.bank || "").slice(0, 40), ref: String(r.ref || "").slice(0, 40), dateISO: /^\d{4}-\d{2}-\d{2}$/.test(String(r.dateISO || "")) ? r.dateISO : null, inv: null });
+          return pg(true, "تم تسجيل التحويل", "مبلغ " + amt + " ر.س" + await posPickHtml(env, "xid", id, "حفظ عميل جديد لهذا التحويل"));
         } catch (e) { return pg(false, "تعذّر التسجيل", String(e && e.message || e).slice(0, 120)); }
       }
       if (!p.startsWith("/api/") && !p.startsWith("/_blob/")) { const r = await pub(p); return r || json({ ok: false }, 404); }
       if (p === "/api/order" && req.method === "POST") return await posOrderIn(env, req);
       if (p === "/api/pv" && req.method === "POST") return await ppVisit(env, req, me);
       if (p.startsWith("/api/zrelay/")) { const zm = me || await posWho(req, env) || await ZATCA.relayAuth(env, req); if (!zm) { await env.DB.prepare("INSERT OR REPLACE INTO meta (k,v) VALUES (?,?)").bind("zt_relay_fail", JSON.stringify({ at: Date.now(), ck: (req.headers.get("Cookie") || "").split(";").map(x => x.split("=")[0].trim()).join(","), ua: (req.headers.get("User-Agent") || "").slice(0, 120), org: req.headers.get("Origin") || "" })).run(); return json({ ok: false, err: "login" }, 401); } return await ZATCA.relayApi(env, req, zm, p); }
-      if (p.startsWith("/api/pos/")) { const pm = (me && me.owner && me.pinOk) ? me : await posWho(req, env); if (!pm) return json({ ok: false, err: "login" }, 401); return await posApi(env, req, pm, p, q); }
+      if (p.startsWith("/api/pos/")) { let pm = (me && me.owner && me.pinOk) ? me : await posWho(req, env);
+        /* owner 28 Nov: «استقبال طيبة» on a phone signed in to the ledger (not to the POS) still reads and saves delivery customers */
+        if (!pm && me && me.pinOk && (p === "/api/pos/dcust" || (p === "/api/pos/xfer" && req.method === "GET"))) pm = Object.assign({}, me, { br: "del" });
+        if (!pm) return json({ ok: false, err: "login" }, 401); return await posApi(env, req, pm, p, q); }
       if (!me) return json({ ok: false, err: "login" }, 401);
       if (p === "/api/pin" && req.method === "POST") return await pinApi(env, req, me);
       if (!me.pinOk) return json({ ok: false, err: "pin" }, 401);
