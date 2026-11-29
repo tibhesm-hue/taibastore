@@ -11,7 +11,7 @@ const PUB = "https://tibhesm-hue.github.io/taibastore/daftar";
 const SES_DAYS = 399;
 // db access rules, same as the ledger's declared rules on Claude
 const OWNER_READ = ["oledger", "omonths", "snap", "posinv", "posshift", "posord"];
-const OWNER_WRITE = ["settings", "sales", "slqok", "slcat", "stockq", "slsales", "slday", "slrecent", "slcust", "pgoff", "appver", "notify", "oledger", "omonths", "rewards", "snap", "posinv", "posshift", "posord"];
+const OWNER_WRITE = ["settings", "sales", "slqok", "slcat", "stockq", "slsales", "slday", "slrecent", "slcust", "pgoff", "appver", "notify", "oledger", "omonths", "rewards", "snap", "posinv", "posshift", "posord", "posnm", "posvoid", "postr", "pocust", "poloc", "positem"];
 
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS", "Access-Control-Allow-Headers": "Content-Type, X-Key" };
 const json = (o, s, h) => new Response(JSON.stringify(o), { status: s || 200, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...(h || {}) } });
@@ -49,7 +49,7 @@ async function init(env) {
     env.DB.prepare("CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS assets (id TEXT PRIMARY KEY, name TEXT, mime TEXT, size INTEGER, part INTEGER, n INTEGER, sha TEXT, at INTEGER)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS users (email TEXT PRIMARY KEY, uid TEXT, name TEXT, at INTEGER)"),
-    env.DB.prepare("CREATE TABLE IF NOT EXISTS sess (hh TEXT PRIMARY KEY, email TEXT, at INTEGER)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS sess (hh TEXT PRIMARY KEY, email TEXT, at INTEGER, pin INTEGER)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS apphtml (seq INTEGER PRIMARY KEY, txt TEXT)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS pubc (f TEXT PRIMARY KEY, ct TEXT, b BLOB, h TEXT, at INTEGER)")
   ]);
@@ -366,7 +366,7 @@ async function gemRead(env, prompt, images, wantJson) {
       try {
         const r = await fetch(GEM_G + "/models/" + models[mi] + ":generateContent", { method: "POST", headers: { "x-goog-api-key": key, "Content-Type": "application/json" }, body: JSON.stringify(body) });
         const t = await r.text();
-        if (!r.ok) { lastErr = r.status + " " + t.slice(0, 120); if (r.status === 429) rate = true; if (r.status === 400 || r.status === 413) throw Object.assign(new Error("bad_request " + lastErr), { code: "invalid_argument", stop: true }); continue; }
+        if (!r.ok) { lastErr = r.status + " " + t.slice(0, 120); if (r.status === 429) rate = true; if ((r.status === 400 && !/API key|API_KEY/i.test(t)) || r.status === 413) throw Object.assign(new Error("bad_request " + lastErr), { code: "invalid_argument", stop: true }); continue; }
         const j = JSON.parse(t), pr = (((j.candidates || [])[0] || {}).content || {}).parts || [];
         const txt = pr.map(x => x.text || "").join("");
         if (!txt) { lastErr = "empty " + String((j.promptFeedback || {}).blockReason || (((j.candidates || [])[0] || {}).finishReason) || ""); continue; }
@@ -438,7 +438,7 @@ async function gwTick(env) {
   try {
     await env.DB.prepare("CREATE TABLE IF NOT EXISTS claude_reads (id TEXT PRIMARY KEY, r TEXT, at INTEGER, done INTEGER)").run();
     const rows = (await env.DB.prepare("SELECT id,r FROM claude_reads WHERE done IS NULL LIMIT 20").all()).results || [];
-    for (const x of rows) { let res; try { res = await gwApply(env, x.id, JSON.parse(x.r)); } catch (e) { res = { err: String(e && e.message || e).slice(0, 100) }; } await env.DB.prepare("UPDATE claude_reads SET done=?, r=json_set(r,'$._res',json(?)) WHERE id=?").bind(Date.now(), JSON.stringify(res), x.id).run(); }
+    for (const x of rows) { let res; try { res = await gwApply(env, x.id, JSON.parse(x.r)); } catch (e) { res = { err: String(e && e.message || e).slice(0, 100) }; } await env.DB.prepare("UPDATE claude_reads SET done=?, r=CASE WHEN json_valid(r) THEN json_set(r,'$._res',json(?)) ELSE r END WHERE id=?").bind(Date.now(), JSON.stringify(res), x.id).run(); }
     const lp = await env.DB.prepare("SELECT json_extract(v,'$.at') a FROM meta WHERE k='gw_pending'").first(); if (lp && Date.now() - lp.a < 14 * 60e3 && !rows.length) return;
     const list = await gwPending(env);
     await env.DB.prepare("INSERT OR REPLACE INTO meta (k,v) VALUES ('gw_pending',?)").bind(JSON.stringify({ at: Date.now(), items: list })).run();
@@ -771,14 +771,16 @@ async function posApi(env, req, me, p, q) {
     const at0 = +o.at && Math.abs(Date.now() - o.at) < 3 * 864e5 ? +o.at : Date.now(), day = posDay(at0), col = "posinv/" + day;
     const ex = await env.DB.prepare("SELECT data FROM docs WHERE col=? AND id=?").bind(col, cid).first();
     if (ex) { const d = JSON.parse(ex.data); return json({ ok: true, no: d.no, total: d.total, dup: true, zqr: (d.z && d.z.qr) || "" }); }
-    const c = await posCat(env), lines = []; let total = 0;
+    const c = await posCat(env), lines = []; let total = 0, pmis = 0;
     for (const l of (Array.isArray(o.lines) ? o.lines.slice(0, 300) : [])) {
       const code = String(l[0] || ""), qty = Math.round((+l[1] || 0) * 1000) / 1000; if (!(qty > 0 && qty < 10000)) continue;
       const w = c.by.get(code); if (!w) return json({ ok: false, err: "item", code }, 400);
-      const pr = +w[B.pi] || +w[6] || 0, amt = posR2(pr * qty); total = posR2(total + amt);
+      /* 29 Nov: an invoice sold without internet (reserved number) keeps the price printed on its receipt even if the catalogue price changed before it was sent; the owner sees the mark prMis */
+      const cp = +w[B.pi] || +w[6] || 0, op = posR2(+l[2] || 0), pr = (o.no && op > 0 && op <= 5000 && op !== cp) ? op : cp; if (pr !== cp) pmis = 1; const amt = posR2(pr * qty); total = posR2(total + amt);
       lines.push([code, String(w[1] || ""), pr, qty, amt, +w[3] || 0]);
     }
     if (!lines.length) return json({ ok: false, err: "empty" }, 400);
+    if (o.ord) { const okw = await env.DB.prepare("SELECT 1 x FROM docs WHERE col='posord' AND id=?").bind(String(o.ord)).first(); if (!okw) o.ord = ""; }
     let dlv = null, lrow = null, lid = "", dcr = null, dcId = "", dcAny = null;
     if (br === "del" && o.dlv && typeof o.dlv === "object") {
       let fee = posR2(+o.dlv.fee || 0), n = Math.floor(+o.dlv.n || 0), lv = Math.floor(+o.dlv.lv || 0);
@@ -799,22 +801,23 @@ async function posApi(env, req, me, p, q) {
     let ajc = ""; if (mode === "aj") { ajc = String(o.cust || "").trim().slice(0, 80); const cl = await posCustList(env); if (!cl.some(x => x[0] === ajc)) return json({ ok: false, err: "cust" }, 400); }
     let cash = mode === "cash" ? total : (mode === "card" || mode === "tr" || mode === "aj") ? 0 : posR2(+o.cash || 0); if (!(cash >= 0 && cash <= total)) return json({ ok: false, err: "pay" }, 400);
     const card = (mode === "tr" || mode === "aj") ? 0 : posR2(total - cash), tr = mode === "tr" ? total : 0;
+    if (br === "del" && !dlv && !o.ord && !me.owner && await posStrict(env)) return json({ ok: false, err: "noloc" }, 400);
     const rno = o.no ? await posResvTake(env, me, br, "s", o.no, o.dev) : 0;
     const nr = rno ? { v: rno } : await env.DB.prepare("INSERT INTO meta (k,v) VALUES (?, '1') ON CONFLICT(k) DO UPDATE SET v=CAST(v AS INTEGER)+1 RETURNING v").bind("posno_" + br).first();
     const no = +nr.v, vat = B.vat ? posR2(total * 15 / 115) : 0;
     /* owner 29 Nov: the cashier picks his name when the shift opens — the invoice carries that name */
     const shc = await posShiftCur(env, me.email);
     const doc = { no, br, by: me.email, u: (shc && shc.u) || me.name || me.email, day, t: posTime(at0), at: at0, lines, total, vat, cash, card, mode }; if (tr) doc.tr = tr; if (mode === "aj") { doc.aj = total; doc.cust = ajc; }
+    if (pmis) doc.prMis = 1;
     if (dlv) doc.dlv = dlv;
     /* owner 28 Nov: sales-branch cash — what the customer handed over (by note) and the change */
     if ((mode === "cash" || mode === "mix") && br === "shop") { if (o.rcx) { doc.rcv = cash; doc.chg = 0; doc.rcx = 1; } else if (o.rc && typeof o.rc === "object") { const RD = [500, 200, 100, 50, 20, 10, 5, 2, 1, 0.5, 0.25, 0.05], rc = {}; let sm = 0; for (const d of RD) { const n = Math.floor(+o.rc[d] || 0); if (n > 0 && n < 1000) { rc[d] = n; sm += d * n; } } sm = posR2(sm); if (sm > 0) { doc.rc = rc; doc.rcv = sm; doc.chg = posR2(Math.max(0, sm - cash)); } } }
     if (mode === "tr") {
       const xid = String(o.xf || ""); let xr = null;
       if (/^x[a-f0-9]{20}$/.test(xid)) { const rw = await env.DB.prepare("SELECT data FROM docs WHERE col='postr' AND id=?").bind(xid).first(); if (rw) xr = JSON.parse(rw.data); }
-      if (xr && !xr.inv) { doc.xf = xid; doc.xfAmt = xr.amt; const mis = Math.abs(xr.amt - total) > 0.5; if (mis) doc.xfMis = 1; xr.inv = { day, cid, no, br, total }; if (mis) xr.mis = 1; xr.by = me.email; await writeDoc(env, "postr", xid, xr); }
+      if (xr && (!xr.inv || xr.inv.cid === cid)) { doc.xf = xid; doc.xfAmt = xr.amt; const mis = Math.abs(xr.amt - total) > 0.5; if (mis) doc.xfMis = 1; xr.inv = { day, cid, no, br, total }; if (mis) xr.mis = 1; xr.by = me.email; await writeDoc(env, "postr", xid, xr); }
       else doc.xfBad = me.owner ? "owner" : (xr ? "used" : "none");
     }
-    if (br === "del" && !dlv && !o.ord && !me.owner && await posStrict(env)) return json({ ok: false, err: "noloc" }, 400);
     if (lrow) { doc.loc = lid; if (lrow.inv) doc.locDup = 1; }
     /* owner 27 Nov: every delivery invoice carries its customer (name + mobile) */
     if (dcAny) { doc.dc = dcId; doc.cn = String(dcAny.name || "").slice(0, 80); doc.cph = dcAny.phone; }
@@ -904,7 +907,7 @@ async function posUsersApi(env, req, me) {
     if (!POS_BR[br]) return json({ ok: false, err: "br" });
     if (!email) { email = un + "@pos.taiba"; if (await userOf(env, email)) return json({ ok: false, err: "taken" }); if (!name) return json({ ok: false, err: "name" }); if (!pw) return json({ ok: false, err: "pw" }); }
     else if (!(await userOf(env, email))) return json({ ok: false, err: "nouser" });
-    if (um[un] && um[un] !== email) return json({ ok: false, err: "taken" });
+    { const kn = posUnNorm(un), cl = Object.keys(um).find(k => posUnNorm(k) === kn); if (cl && um[cl] !== email) return json({ ok: false, err: "taken" }); }
     if (pw && !PIN_RULE.test(pw)) return json({ ok: false, err: "rule" });
     if (!OWNERS.includes(email)) {
       if (!(await userOf(env, email))) await env.DB.prepare("INSERT INTO users (email,uid,name,at) VALUES (?,?,?,?)").bind(email, STAFF_UID, name, Date.now()).run();
@@ -993,7 +996,7 @@ async function posRetApi(env, req, me, p, q, br, B) {
       no.n[code] = [code, nm, pr, 0, 0, 0, pr]; logs.push({ k: "new", n1: nm, p1: pr });
     } else {
       if (!w) return json({ ok: false, err: "item" }, 400); if (nm === null && pr === null) return json({ ok: false, err: "fields" }, 400);
-      if (pr !== null && pr !== +w[2]) { logs.push({ k: "price", n0: String(w[1] || ""), p0: +w[2] || 0, p1: pr }); if (no.p[code] === undefined) { if (no.n[code]) delete no.pb[code]; else no.pb[code] = +w[2]; } no.p[code] = pr; if (no.n[code]) no.n[code][2] = no.n[code][6] = pr; }
+      if (pr !== null && pr !== +w[2]) { logs.push({ k: "price", n0: String(w[1] || ""), p0: +w[2] || 0, p1: pr }); if (no.p[code] === undefined || +w[2] !== +no.p[code]) { if (no.n[code]) delete no.pb[code]; else no.pb[code] = +w[2]; } no.p[code] = pr; if (no.n[code]) no.n[code][2] = no.n[code][6] = pr; }
       if (nm !== null && nm !== String(w[1] || "")) { logs.push({ k: "name", n0: String(w[1] || ""), n1: nm }); no.m[code] = nm; if (no.n[code]) no.n[code][1] = nm; }
     }
     if (!logs.length) return json({ ok: true, same: true });
@@ -1290,7 +1293,7 @@ async function posShiftApi(env, req, me, p, q, br, B) {
     const o = await req.json().catch(() => ({})), noCnt = o.cash == null && o.card == null, cash = posR2(+o.cash), card = posR2(+o.card);
     if (!noCnt && (!(cash >= 0) || !(card >= 0))) return json({ ok: false, err: "num" });
     const now = Date.now();
-    const r = (await env.DB.prepare("SELECT data FROM docs WHERE col>=? AND col<=? AND json_extract(data,'$.sh')=?").bind("posinv/" + posDay(cur.openAt), "posinv/" + posDay(now), cur.id).all()).results || [];
+    const r = (await env.DB.prepare("SELECT data FROM docs WHERE col>=? AND col<=? AND json_extract(data,'$.sh')=?").bind("posinv/" + posDay(cur.openAt - 3 * 864e5), "posinv/" + posDay(now + 3 * 864e5), cur.id).all()).results || [];
     let sa = 0, sc = 0, sd = 0, st = 0, trx = 0, trn = 0, trb = 0, trm = 0, esc = 0, n = 0, rn = 0, sales = 0, ret = 0;
     for (const x of r) { const d = JSON.parse(x.data); sc = posR2(sc + d.cash); sd = posR2(sd + d.card); st = posR2(st + (d.tr || 0)); if (d.tr) { trn++; if (d.xf) { trx = posR2(trx + (d.xfAmt || 0)); if (d.xfMis) trm++; } else trb++; } if (d.esc || d.xesc) esc++; sa = posR2(sa + (d.aj || 0)); if (d.kind === "ret") { rn++; ret = posR2(ret + d.total); } else { n++; sales = posR2(sales + d.total); } }
     const exp = { cash: posR2(cur.float + sc), card: sd, tr: st, trx, trn, trb, trm, esc, aj: sa, sales, ret, n, rn };
@@ -1308,14 +1311,14 @@ async function posShiftApi(env, req, me, p, q, br, B) {
     if (amt == null) return json({ ok: true, st: "wait", from });
     const recAt = shKey(pr), now = Date.now(), base = Math.max(recAt, +cur.openAt || 0);
     let acc = !recAt || !!(cur.fAck && cur.fAck.recAt === recAt), rej = cur.fRej && cur.fRej.recAt === recAt ? cur.fRej : null;
-    if (!acc && !rej && now - base > 300000) { const id = cur.id; delete cur.id; cur.fAck = { at: now, recAt, auto: true }; await writeDoc(env, "posshift", id, cur); acc = true; }
+    if (!acc && !rej && now - base > 300000) { await env.DB.prepare("UPDATE docs SET data=json_set(data,'$.fAck',json(?)), v=v+1, at=? WHERE col='posshift' AND id=? AND json_extract(data,'$.st')='open'").bind(JSON.stringify({ at: now, recAt, auto: true }), now, cur.id).run(); acc = true; }
     return json({ ok: true, st: "ok", from, amt, acc, rej, left: acc || rej ? 0 : Math.max(0, 300000 - (now - base)) });
   }
   if (p === "/api/pos/float/ack" && req.method === "POST") {
     const cur = await posShiftCur(env, me.email); if (!cur) return json({ ok: false, err: "noshift" });
     const pr = await shPred(env, cur); if (!pr || !shKey(pr)) return json({ ok: false, err: "none" });
     const o = await req.json().catch(() => ({})), recAt = shKey(pr), id = cur.id; delete cur.id;
-    if (o.ok) cur.fAck = { at: Date.now(), recAt }; else cur.fRej = { at: Date.now(), recAt, why: String(o.why || "").slice(0, 40), n: ((cur.fRej && cur.fRej.n) || 0) + 1, amt: await shRecOf(env, pr) };
+    if (o.ok) { cur.fAck = { at: Date.now(), recAt }; if (cur.fRej && cur.fRej.recAt === recAt) delete cur.fRej; } else { if (cur.fAck && cur.fAck.recAt === recAt) delete cur.fAck; } if (!o.ok) cur.fRej = { at: Date.now(), recAt, why: String(o.why || "").slice(0, 40), n: ((cur.fRej && cur.fRej.n) || 0) + 1, amt: await shRecOf(env, pr) };
     await writeDoc(env, "posshift", id, cur); return json({ ok: true });
   }
   if (p === "/api/pos/shifts") {
@@ -1607,6 +1610,7 @@ export default {
       }
       if ((p === "/app/share" || p === "/r/share") && req.method === "POST") {
         const pg = (ok, big, sm) => new Response('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font-family:system-ui,Tahoma;background:#f4f6f5;margin:0;display:flex;align-items:center;justify-content:center;min-height:100vh;direction:rtl"><div style="background:#fff;border-radius:16px;padding:28px 22px;text-align:center;max-width:340px;box-shadow:0 2px 14px #0002"><div style="font-size:54px;color:' + (ok ? "#0e5a3c" : "#b3261e") + '">' + (ok ? "&#10003;" : "&#10007;") + '</div><div style="font-size:22px;font-weight:700;margin:8px 0">' + big + '</div><div style="color:#555;font-size:16px;line-height:1.7">' + sm + '</div><button onclick="history.length>1?history.back():window.close()" style="margin-top:18px;padding:12px 26px;border:0;border-radius:12px;background:#0e5a3c;color:#fff;font-size:17px">رجوع</button></div>', { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
+        if (!(me || await posWho(req, env))) return pg(false, "سجّل الدخول أولاً", "افتح دفتر طيبة وسجّل دخولك، ثم شارك من جديد.");
         try {
           const fd = await req.formData(); const f = fd.get("img");
           { const lidP = String(fd.get("lid") || ""), xidP = String(fd.get("xid") || ""), pk = String(fd.get("pick") || "");
@@ -1640,8 +1644,7 @@ export default {
             if (vtxt) {
               const fnm = /^FN[^:\r\n]*:(.+)$/mi.exec(vtxt), tel = /^TEL[^:\r\n]*:(.+)$/mi.exec(vtxt), vnm = (fnm ? fnm[1] : "").trim(), vph = posPhone(tel ? tel[1] : "");
               if (!vph) return pg(false, "ما لقيت رقم في البطاقة", "شارك بطاقة جهة اتصال فيها رقم.");
-              const lrs = (await env.DB.prepare("SELECT id,data FROM docs WHERE col='poloc' ORDER BY at DESC LIMIT 10").all()).results || []; let vl = null, vlid = "";
-              for (const x of lrs) { const d = JSON.parse(x.data); if (!d.inv && Date.now() - d.at < 18e5) { vl = d; vlid = x.id; break; } }
+              const vl = null, vlid = "";
               const sv = await posDcSave(env, vnm, vph, vl, vlid, "share"); if (!sv) return pg(false, "تعذّر حفظ العميل", "جرّب مرة ثانية.");
               const en = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
               return pg(true, "تم حفظ العميل", en(sv.name) + " · " + en(sv.phone) + (vl ? "<br>مع موقعه (" + ["", "قريب", "متوسط", "بعيد"][vl.lv] + " · " + vl.d + " كم)" : "<br>ينتظر موقعه: شارك موقعه خلال 30 دقيقة"));
@@ -1668,6 +1671,7 @@ export default {
           for (let i = 0; i < 2 && !(r && +r.amount > 0); i++) { try { const g = await gemRead(env, PR, [{ b64: btoa(bin), mime }], true); r = g && (g.json || g.data || g); await gemStat(env, true); } catch (e) { err = String(e && e.message || e); try { await gemStat(env, false, err); } catch (e2) { } } }
           if (!r || r.isTransfer === false || !(+r.amount > 0)) return pg(false, "ما قدرت أقرأ الإيصال", "تأكد أنها صورة إيصال تحويل واضحة وشاركها مرة ثانية.");
           const amt = Math.round(+r.amount * 100) / 100, now = Date.now();
+          { const rf = String(r.ref || "").slice(0, 40); if (rf.replace(/\D/g, "").length >= 6) { const dp = await env.DB.prepare("SELECT data FROM docs WHERE col='postr' AND json_extract(data,'$.ref')=? AND at>? ORDER BY at DESC LIMIT 1").bind(rf, now - 30 * 864e5).first(); if (dp) { const d0 = JSON.parse(dp.data); if (Math.abs((+d0.amt || 0) - amt) < 0.01) return pg(true, "سبق تسجيل هذا الإيصال", "مبلغ " + d0.amt + " ر.س" + (d0.inv ? " — واستُخدم في فاتورة" : " — ينتظر في شاشة نقاط البيع")); } } }
           await putAsset(env, "xf:" + id, buf, mime);
           await writeDoc(env, "postr", id, { at: now, day: posDay(now), t: posTime(now), amt, sender: String(r.sender || "").slice(0, 60), bank: String(r.bank || "").slice(0, 40), ref: String(r.ref || "").slice(0, 40), dateISO: /^\d{4}-\d{2}-\d{2}$/.test(String(r.dateISO || "")) ? r.dateISO : null, inv: null });
           return pg(true, "تم تسجيل التحويل", "مبلغ " + amt + " ر.س" + await posPickHtml(env, "xid", id, "حفظ عميل جديد لهذا التحويل"));
@@ -1711,7 +1715,7 @@ export default {
         return json({ ok: true, st, who, to: d.to || null, at: k });
       }
       if (p === "/api/shift/rejects") {
-        const r = (await env.DB.prepare("SELECT id,data FROM docs WHERE col='posshift' AND json_extract(data,'$.st')='open' AND json_extract(data,'$.fRej') IS NOT NULL").all()).results || [];
+        const r = (await env.DB.prepare("SELECT id,data FROM docs WHERE col='posshift' AND json_extract(data,'$.fRej.at')>?").bind(Date.now() - 3 * 864e5).all()).results || [];
         const out = [];
         for (const x of r) { const d = JSON.parse(x.data); d.id = x.id; const pr = await shPred(env, d); if (!pr || !shKey(pr) || shKey(pr) !== d.fRej.recAt) continue; out.push({ shift: d.id, u: d.u, why: d.fRej.why, n: d.fRej.n, at: d.fRej.at, pred: { id: pr.id, u: pr.u, br: pr.br, cash: await shRecOf(env, pr), left: pr.left != null, closingId: (pr.rec && pr.rec.closingId) || null } }); }
         return json({ ok: true, list: out });
@@ -1721,6 +1725,7 @@ export default {
         if (!id || !(cash >= 0 && cash < 1e7)) return json({ ok: false, err: "num" });
         const row = await env.DB.prepare("SELECT data FROM docs WHERE col='posshift' AND id=?").bind(id).first(); if (!row) return json({ ok: false, err: "noshift" });
         const d = JSON.parse(row.data);
+        if (!me.owner) { const rj = await env.DB.prepare("SELECT id FROM docs WHERE col='posshift' AND json_extract(data,'$.br')=? AND json_extract(data,'$.fRej.recAt')=? LIMIT 1").bind(d.br, shKey(d)).first(); if (!rj) return json({ ok: false, err: "norej" }); }
         if (d.left != null) { if ((d.leftFixes || 0) >= 3 && !me.owner) return json({ ok: false, err: "many" }); d.leftPrev = d.left; d.left = cash; d.leftAt = Date.now(); d.leftFixes = (d.leftFixes || 0) + 1; await writeDoc(env, "posshift", id, d); return json({ ok: true }); }
         if (!d.rec) return json({ ok: false, err: "norec" }); if ((d.rec.fixes || 0) >= 3 && !me.owner) return json({ ok: false, err: "many" });
         d.rec = Object.assign({}, d.rec, { prevCash: d.rec.cash, cash, at: Date.now(), fixes: (d.rec.fixes || 0) + 1 }); await writeDoc(env, "posshift", id, d); return json({ ok: true });
