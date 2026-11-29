@@ -86,21 +86,22 @@ const metaSet = (env, k, v) => env.DB.prepare("INSERT OR REPLACE INTO meta (k,v)
 const metaDel = (env, k) => env.DB.prepare("DELETE FROM meta WHERE k=?").bind(k).run();
 
 async function slFetchAll(token, acct, minDay, maxPages) {
-  const seen = new Map(); let off = 0, pages = 0;
+  const seen = new Map(); let off = 0, pages = 0, full = false, low = "";
   while (pages < maxPages && left() > 3) {
     const j = await smGet(token, "/sales/sales_list?sort_by=id&sort_type=desc&limit=300&offset=" + off + (acct === "s" ? "&warehouse_id=1" : ""));
     if (!Array.isArray(j.data)) throw new Error(acct + " bad list");
-    const L = j.data; if (!L.length) break;
+    const L = j.data; if (!L.length) { full = true; break; }
     let oldest = "9999";
     for (const x of L) {
       const d = String(x.date || ""); if (d < oldest) oldest = d;
       if (acct === "s" && String(x.warehouse_id) !== "1") continue;
       if (!seen.has(x.id)) seen.set(x.id, x);
     }
-    off += L.length; pages++;
-    if (oldest.slice(0, 10) < minDay) break;
+    off += L.length; pages++; low = oldest;
+    if (oldest.slice(0, 10) < minDay) { full = true; break; }
   }
-  return { rows: [...seen.values()], pages, cover: minDay };
+  /* 29 Nov: full = the list really reached minDay; when the budget or the page cap stopped it early the callers must not write a short result over a complete one */
+  return { rows: [...seen.values()], pages, cover: minDay, full, low };
 }
 
 // ---------------- recent invoices (slrecent) and driver notes (slday/drv-<day>) ----------------
@@ -120,7 +121,7 @@ async function jRecent(env, m) {
   if (left() >= 4) {
     const yday = rday(-1), today = rday(0);
     const F = await slFetchAll(m.sl_del, "d", yday, 3);
-    for (const day of [yday, today]) {
+    if (F.full) for (const day of [yday, today]) {
       const mp = {};
       for (const x of F.rows) { if (String(x.date).slice(0, 10) !== day) continue; const n = cleanNote(x.notes); if (n) mp[String(x.reference_no)] = n; }
       await writeDoc(env, "slday", "drv-" + day, { m: mp, at: Date.now(), by: "server" });
@@ -134,14 +135,16 @@ async function jRecent(env, m) {
 async function jBal(env, m) {
   const doc = { at: Date.now(), by: "server" };
   for (const [key, tok] of [["shop", m.sl_shop], ["del", m.sl_del]]) {
-    const rows = []; let off = 0;
+    const rows = []; let off = 0, full = false;
     for (let p = 0; p < 6 && left() > 2; p++) {
       const j = await smGet(tok, "/clients/clients_list?limit=100&offset=" + off);
-      const L = j.data || []; if (!L.length) break;
+      const L = j.data || []; if (!L.length) { full = true; break; }
       for (const c of L) { const b = r2(num(c.current_balance)); if (b !== 0) rows.push([String(c.name || ""), b]); }
       off += L.length;
-      if (off >= num(j.total_count)) break;
+      if (off >= num(j.total_count)) { full = true; break; }
     }
+    /* 29 Nov: a list cut short by the budget is never written over the complete balances */
+    if (!full && left() <= 2) return "budget";
     doc[key] = rows;
   }
   await writeDoc(env, "slcust", "main", doc);
@@ -170,7 +173,7 @@ async function jStock(env, m) {
   const t0 = Date.now();
   const S = await slFetchAll(m.sl_shop, "s", useDay, 14);
   const D = await slFetchAll(m.sl_del, "d", useDay, 14);
-  const cover = Date.parse(useDay + "T00:00:00+03:00");
+  const cv = F => F.full ? Date.parse(useDay + "T00:00:00+03:00") : (F.low && isFinite(msOf(F.low)) ? msOf(F.low) : t0); const cover = Math.max(cv(S), cv(D));
   const sold = {}, bcs = {};
   for (const k of keys) { const z = zs(k); if (from[k] != null) (bcs[z] = bcs[z] || []).push(k); }
   for (const x of S.rows.concat(D.rows)) {
@@ -357,7 +360,7 @@ async function jPost(env, m, fl) {
           for (const [k, tok, pos] of [["shop", m.sl_shop, 4], ["del", m.sl_del, 5]]) {
             if (row && row[pos]) { e[k] = "exists"; continue; }
             if (dry) { e[k] = "would add"; continue; }
-            if (it.addTried && it.addTried[k]) { const f = await tailHas(tok, it.code); if (f) { e[k] = "exists"; continue; } }
+            { const tried = ((d0.items || []).find(y => y.code === it.code) || {}).addTried || it.addTried; if (tried && tried[k]) { const f = await tailHas(tok, it.code); if (f) { e[k] = "exists"; continue; } } }
             await patchDoc(env, "slq", r.id, x => ({ ...x, items: (x.items || []).map(y => (y.code === it.code ? { ...y, addTried: { ...(y.addTried || {}), [k]: 1 } } : y)) }));
             const a = await addAcct(tok, it, price, cost, name);
             e[k] = a.r; if (a.id) e[k === "shop" ? "sid" : "did"] = a.id;
@@ -448,6 +451,7 @@ async function jCost(env) {
       const code = String(it.code == null ? "" : it.code).trim();
       if (!code || /^تالف/.test(code) || it.photoOnly || it.offerOnly || bad.has(code)) continue;
       const old = items[code] || [null, null, 0];
+      if (num(old[2]) > Math.floor(num(d.at) / 1000)) continue; /* 29 Nov: an older request picked up late never overwrites a newer cost */
       const nc = it.newCost != null ? num(it.newCost) : old[0], np = it.newPrice != null ? num(it.newPrice) : old[1];
       if (nc == null && np == null) continue;
       items[code] = [nc, np, Math.floor(num(d.at) / 1000)]; n++;

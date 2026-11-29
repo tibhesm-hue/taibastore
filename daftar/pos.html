@@ -299,7 +299,7 @@ $("q").addEventListener("input",()=>{clearTimeout(dropT);clearTimeout(scanT);$("
 $("q").addEventListener("keydown",e=>{
  if(e.key==="ArrowDown"&&hits.length){sel=(sel+1)%hits.length;hl();e.preventDefault()}
  else if(e.key==="ArrowUp"&&hits.length){sel=(sel-1+hits.length)%hits.length;hl();e.preventDefault()}
- else if(e.key==="Enter"){e.preventDefault();const t=$("q").value.trim();if(!t){if(!e.repeat)enterSave();return}const ex=byCode(t);
+ else if(e.key==="Enter"){e.preventDefault();const t=$("q").value.trim();if(!t){if(!e.repeat)enterSave();return}if(/^F\d+$/i.test(t)&&!byCode(t)){$("q").value="";try{kT=[]}catch(x){}retOpen();$("retNo").value=t.slice(1);retGet();return}const ex=byCode(t);
   /* owner 24 Nov: Enter adds a listed item only when the list on screen was made for exactly this text — a scanned code that is not found never picks another item */
   if(ex)add(ex);else if(HQ===t&&$("drop").classList.contains("show")&&sel>=0&&hits[sel]&&!(/^\d{7,}$/.test(t)&&!hits[sel].c.includes(t)))add(hits[sel]);else{warn(t);$("q").value="";$("drop").classList.remove("show")}}
  else if(e.key==="Escape"){$("q").value="";showDrop()}});
@@ -314,7 +314,7 @@ function num(v){return parseFloat(String(v).replace(/[٠-٩]/g,d=>"٠١٢٣٤٥�
 $("nfAdd").onclick=async()=>{const n=$("nfN").value.trim(),pr=num($("nfP").value),m=$("nfM");if(n.length<2){m.textContent="اكتب اسم الصنف";$("nfN").focus();return}if(!(pr>0)){m.textContent="اكتب السعر";$("nfP").focus();return}if(!navigator.onLine){m.textContent="تحتاج اتصال بالنت لإضافة صنف";return}
  $("nfAdd").disabled=true;m.textContent="";try{const j=await api("/api/pos/item",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:NFC,name:n,price:pr,nw:1})});if(j&&j.ok&&j.row){const x=upCat(j.row);warnOff();add(x);$("q").value="";$("q").focus()}else m.textContent=j&&j.err==="exists"?"الصنف موجود، امسحه من جديد":"ما تمت الإضافة، حاول مرة ثانية"}catch(e){m.textContent="ما تمت الإضافة، حاول مرة ثانية"}$("nfAdd").disabled=false};
 ["nfN","nfP"].forEach(id=>$(id).addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$("nfAdd").click()}}));
-function upCat(r){let x=BY.get(r[0]);if(x){x.n=r[1];x.p=r[2];x.k=norm(r[1])}else{x={c:r[0],n:r[1],p:r[2],k:norm(r[1])};CAT.push(x);BY.set(x.c,x)}cart.forEach(l=>{if(l.c===x.c){l.n=x.n;l.p=x.p}});try{const key="poscat_"+ME.br;const o=JSON.parse(localStorage.getItem(key)||"null");if(o){const k=o.rows.findIndex(z=>String(z[0])===x.c);if(k>=0)o.rows[k]=[x.c,x.n,x.p];else o.rows.push([x.c,x.n,x.p]);localStorage.setItem(key,JSON.stringify(o))}}catch(e){}return x}
+function upCat(r){let x=BY.get(r[0]);if(x){x.n=r[1];x.p=r[2];x.k=norm(r[1])}else{x={c:r[0],n:r[1],p:r[2],k:norm(r[1])};CAT.push(x);BY.set(x.c,x);if(/^\d+$/.test(x.c)){const z=x.c.replace(/^0+/,"");if(!BYZ.has(z))BYZ.set(z,x)}}cart.forEach(l=>{if(l.c===x.c){l.n=x.n;l.p=x.p}});try{const key="poscat_"+ME.br;const o=JSON.parse(localStorage.getItem(key)||"null");if(o){const k=o.rows.findIndex(z=>String(z[0])===x.c);if(k>=0)o.rows[k]=[x.c,x.n,x.p];else o.rows.push([x.c,x.n,x.p]);localStorage.setItem(key,JSON.stringify(o))}}catch(e){}return x}
 /* owner 25 Nov: a pencil and a tag on every line — rename the item or change its price right away (after «هل أنت متأكد؟»); applies to the item everywhere */
 let ED=null;
 function edOpen(i,k){const L=cart[i];if(!L)return;ED={c:L.c,k};edDraw()}
@@ -353,7 +353,7 @@ function dlvDraw(){if(!isDel())return;$("dlvCard").style.display="block";try{cus
  document.querySelectorAll("[data-drv]").forEach(b=>b.classList.toggle("on",+b.dataset.drv===DLV.n));
  document.querySelectorAll("[data-lv]").forEach(b=>b.classList.toggle("on",+b.dataset.lv===DLV.lv));
  {const hide=STRICT&&!ME.owner&&!ESCL;$("manDl").style.display=hide?"none":"";$("manLv").style.display="none"}
- if(STRICT&&!LSEL&&!dcLoc()&&!ordOk()&&LOCS.length===1&&!ME.owner){LSEL=LOCS[0].id}
+ if(STRICT&&!LSEL&&!dcLoc()&&!ordOk()&&LOCS.length===1&&!ME.owner){LSEL=LOCS[0].id;setTimeout(()=>{try{render()}catch(e){}},0)}
  {const lb=$("locBar"),L=["","قريب","متوسط","بعيد"],h=LOCS.length?'<div class="small2" style="margin-bottom:4px">موقع العميل (وصل من المشاركة)</div>'+LOCS.map(x=>'<div class="xfc'+(x.id===LSEL?" on":"")+'" data-l="'+x.id+'" style="margin-bottom:4px"><b>'+L[x.lv]+'</b><span>'+x.d.toFixed(1)+' كم · رسوم '+x.fee0+' (أو '+x.fee1+' لو 20+) · '+esc((x.t||"").slice(0,5))+'</span><a href="https://maps.google.com/?q='+x.lat+','+x.lng+'" target="_blank" data-v="1">خريطة</a></div>').join(""):((!STRICT||ME.owner||ordOk()||dcLoc())?"":ESCL?'<div class="small2" style="margin-bottom:6px;color:#b45309">بدون موقع: '+esc(ESCL)+" — أدخل الرسوم والمسافة يدوياً</div>":'<div class="small2" style="margin-bottom:6px;color:#b91c1c">ما وصل موقع العميل — اطلب منه يرسل موقعه ثم شاركه إلى «دفتر طيبة»، أو اختر السبب:</div><div style="display:flex;flex-wrap:wrap;margin-bottom:6px">'+escBtns(ESC_L,"","l")+"</div>");if(lb.dataset.h!==h){lb.dataset.h=h;lb.innerHTML=h;lb.querySelectorAll(".xfc").forEach(c=>c.onclick=e=>{if(e.target.dataset.v)return;LSEL=c.dataset.l;render()})}}
  const needLoc=STRICT&&!ME.owner&&!LSEL&&!dcLoc()&&!ordOk()&&!ESCL;
  const miss=[!dcOk()?"العميل":"",needLoc?"موقع العميل":(DLV.fee==null?"الرسوم":""),!DLV.n?"المندوب":"",(!LSEL&&!dcLoc()&&!ordOk()&&!DLV.lv&&(ME.owner||!STRICT||ESCL))?"المسافة":""].filter(Boolean);$("dlvSum").textContent=miss.length?"باقي: "+miss.join("، "):"✓";$("dlvSum").style.color=miss.length?"#b91c1c":"#15803d";
@@ -388,7 +388,7 @@ function hold(){if(!cart.length){toast("السلة فارغة");return}const a=H
 function resume(i){const a=HL();const h=a[i];if(!h)return;a.splice(i,1);if(cart.length){a.push({at:Date.now(),lines:cart,ord:CUR_ORD,dlv:isDel()?DLV:null,mode:mode,cashIn:$("cashIn").value,cust:AJ.cust,dc:DCSEL,loc:LSEL,xsel:XSEL});toast("عُلّقت الفاتورة الحالية واسترجعت المعلّقة",2500)}setHL(a);
  cart=h.lines.map(l=>{const x=BY.get(l.c);return{c:l.c,n:x?x.n:l.n,p:x?x.p:l.p,q:l.q}});lastCode=null;CUR_ORD=h.ord||null;if(isDel()&&h.dlv){DLV=Object.assign({fee:null,n:0,lv:0},h.dlv)}ordCurDraw();if(isDel()){DCSEL=(h.dc&&DC.find(x=>x.id===h.dc))?h.dc:"";LSEL=(h.loc&&LOCS.find(x=>x.id===h.loc))?h.loc:""}
  if(h.xsel&&XF.find(x=>x.id===h.xsel))XSEL=h.xsel;
- if(h.mode){const wasAj=h.mode==="aj";setMode(h.mode);if(h.mode==="mix"||h.mode==="cash"){$("cashIn").value=h.cashIn||"";mixCalc()}if(wasAj&&mode==="aj"){AJ.cust=h.cust||"";ajLoad().then(()=>{if(AJ.cust&&!AJ.list.find(c=>c[0]===AJ.cust)){AJ.cust="";ajDraw();toast("العميل ما عاد موجود — اختر العميل للآجل",3500)}ajTopDraw()})}else if(mode!==h.mode)toast("طريقة الدفع ما رجعت — اخترها من جديد",3000)}
+ if(h.mode){const wasAj=h.mode==="aj";setMode(h.mode);if(h.mode==="mix"||h.mode==="cash"){$("cashIn").value=h.cashIn||"";mixCalc()}if(wasAj&&mode==="aj"){AJ.cust=h.cust||"";ajLoad().then(()=>{if(AJ.cust&&!AJ.list.find(c=>c[0]===AJ.cust)){AJ.cust="";ajDraw();toast("العميل ما عاد موجود — اختر العميل للآجل",3500)}ajTopDraw()})}else if(mode!==h.mode)toast("طريقة الدفع ما رجعت — اخترها من جديد",3000)}else{setMode("");$("cashIn").value=""}
  render();$("q").focus()}
 $("holdBtn").onclick=hold;
 /* orders from the price page */
@@ -417,7 +417,7 @@ function ordCurDraw(miss){const o=CUR_ORD;if(!o){$("ordCur").style.display="none
  +((miss&&miss.length)?`<div style="color:#b91c1c;margin-top:4px;font-weight:600">ما لقيت هالأصناف، أضفها بالقارئ: ${miss.map(esc).join("، ")}</div>`:"")}
 document.addEventListener("click",async e=>{const xb=e.target.closest("[data-ordx]");if(xb){e.preventDefault();e.stopPropagation();const o=ORDS.find(y=>y.id===xb.dataset.ordx);if(!confirm("خلّصت طلب #"+(o?o.ono:"")+"؟ يختفي من القائمة"))return;try{const j=await api("/api/pos/orders/close",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:xb.dataset.ordx})});if(j&&j.ok){ORDS=ORDS.filter(y=>y.id!==xb.dataset.ordx);ordDraw();toast("أُغلق الطلب")}else toast("ما أُغلق")}catch(x){toast("تعذّر — تأكد من النت")}return}
  const b=e.target.closest("[data-ord]");if(b){ordOpen(b.dataset.ord);return}
- if(e.target.closest("#ordBack")){const id=CUR_ORD&&CUR_ORD.id;await api("/api/pos/orders/back",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id})});CUR_ORD=null;cart=[];if(isDel())dlvReset();render();ordCurDraw();ordLoad()}});
+ if(e.target.closest("#ordBack")){const id=CUR_ORD&&CUR_ORD.id;try{await api("/api/pos/orders/back",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id})})}catch(x){toast("تعذّر — تأكد من النت");return}if(cart.length)try{vlog("clr",cart.map(l=>[l.c,l.n,l.p,l.q]))}catch(x){}CUR_ORD=null;cart=[];if(isDel())dlvReset();render();ordCurDraw();ordLoad()}});
 document.addEventListener("click",e=>{const f=e.target.closest("[data-fee]");if(f){DLV.fee=+f.dataset.fee;DLV.man=true;$("feeIn").value="";render();return}const d=e.target.closest("[data-drv]");if(d){DLV.n=+d.dataset.drv;dlvDraw();return}const l=e.target.closest("[data-lv]");if(l){DLV.lv=+l.dataset.lv;if(!DLV.man){const sb=cart.reduce((a,x)=>a+x.p*x.q,0);DLV.fee=DLV.lv===1?(sb>=20?0:2):DLV.lv===2?(sb>=20?1:3):null;$("feeIn").value="";render()}dlvDraw()}});
 $("feeIn").addEventListener("input",()=>{const v=$("feeIn").value.trim();const n=num(v);DLV.man=true;DLV.fee=(v===""||isNaN(n)||n<0||n>100)?null:r2(n);render()});
 let RINV=null,RHOW="cash";
@@ -430,7 +430,7 @@ async function retList(){const el=$("retList");try{const j=await api("/api/pos/d
 $("retList").addEventListener("click",e=>{const sn=e.target.closest("[data-sl]");if(sn){$("retNo").value=sn.dataset.sl;retGet();window.scrollTo(0,0);return}const r=e.target.closest("[data-rl]");if(!r)return;ROPEN=ROPEN===r.dataset.rl?null:r.dataset.rl;retList()});
 function retClose(){$("retBox").style.display="none";$("cart").style.display="block";RINV=null;$("q").focus()}
 $("retBtn").onclick=retOpen;$("retX").onclick=retClose;
-async function retGet(){const no=parseNo($("retNo").value.trim().replace(/^[FfRr]/,""));if(!no)return;$("retBody").innerHTML='<p class="small2">يحمّل…</p>';let j;try{j=await api("/api/pos/inv?no="+encodeURIComponent(no))}catch(e){const x=LI().find(y=>String(y.no)===String(+no));j=x?{ok:true,inv:JSON.parse(JSON.stringify(x)),off:1}:{ok:false,err:"nf"};if(!x){$("retBody").innerHTML='<div class="err">ما فيه نت، والفاتورة '+esc(no)+' مو من فواتير هذا الجهاز — انتظر رجوع النت</div>';return}}
+async function retGet(){const no=parseNo($("retNo").value.trim().replace(/^[FfRr]/,""));if(!no)return;$("retBody").innerHTML='<p class="small2">يحمّل…</p>';let j;try{j=await api("/api/pos/inv?no="+encodeURIComponent(no));if(j&&!j.ok&&j.err==="nf"){const x0=LI().find(y=>y.no0&&String(y.no0)===String(+no));if(x0){try{j=await api("/api/pos/inv?no="+encodeURIComponent(x0.no))}catch(e2){}}}}catch(e){const x=LI().find(y=>String(y.no)===String(+no)||(y.no0&&String(y.no0)===String(+no)));j=x?{ok:true,inv:JSON.parse(JSON.stringify(x)),off:1}:{ok:false,err:"nf"};if(!x){$("retBody").innerHTML='<div class="err">ما فيه نت، والفاتورة '+esc(no)+' مو من فواتير هذا الجهاز — انتظر رجوع النت</div>';return}}
  if(!j.ok){$("retBody").innerHTML='<div class="err">'+(j.err==="nf"?"ما فيه فاتورة بهذا الرقم في "+ME.brName:"اكتب رقم الفاتورة")+'</div>';return}
  RINV=j.inv;RHOW="cash";retDraw()}
 $("retGet").onclick=retGet;$("retNo").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();retGet()}});
@@ -535,7 +535,7 @@ async function flush(){if(flush.busy)return;const a=Q();if(!a.length)return;flus
    /* 29 Nov: a refused queued invoice is never dropped silently — it stays in this device (posrej) and the owner sees it in the deleted-lines log */
    if(s.type!=="close"){try{const RJ=JSON.parse(localStorage.getItem("posrej")||"[]");RJ.push(Object.assign({rejErr:j.err,rejAt:Date.now()},s));localStorage.setItem("posrej",JSON.stringify(RJ.slice(-50)))}catch(e){}
     try{const li=LI().find(y=>y.cid===s.cid);if(li&&li.lines&&li.lines.length)api("/api/pos/void",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({cid:(s.cid+"rj").slice(0,40),at:s.at,kind:"clr",lines:li.lines.map(l=>[l.c,"(فاتورة لم تُقبل: "+j.err+") "+l.n,l.p,Math.abs(l.q)])})}).catch(()=>{})}catch(e){}}}
-  else if(!s.type&&s.no&&j.no!==s.no){const L0=LI(),x=L0.find(y=>y.cid===s.cid);if(x){x.no=j.no;LIset(L0)}}
+  else if(!s.type&&s.no&&j.no!==s.no){const L0=LI(),x=L0.find(y=>y.cid===s.cid);if(x){x.no0=s.no;x.no=j.no;LIset(L0)}}
   if(s.type==="close")closed=true}}finally{const dn=new Set(a.slice(0,k).map(x=>x.cid||"c"+x.at));setQ(Q().filter(x=>!dn.has(x.cid||"c"+x.at)));flush.busy=false}
  netState(!Q().length);pendShow();try{loadDay()}catch(e){}if(closed)setTimeout(()=>location.href="/poslogout",1500)}
 function netState(ok){$("netDot").classList.toggle("off",!ok);$("netTxt").textContent=ok?"متصل بالدفتر · تُحفظ الفواتير لحظياً":"غير متصل · الفواتير محفوظة في الجهاز وتُرسل تلقائياً"}
@@ -705,13 +705,13 @@ async function flLoad(){if(!ME||ME.owner||!SHIFT)return;try{const j=await api("/
 function flDraw(){if(FL.rej)return;let b=$("flBan");if(!b){b=document.createElement("div");b.id="flBan";const t=document.querySelector(".top");t.parentNode.insertBefore(b,t.nextSibling)}const d=FL.d;
  const bs="border-radius:10px;padding:7px 14px;font-size:15px;";
  if(!d||d.st==="none"){b.style.display="none";return}b.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 20px;font-size:17px;font-weight:600;"+(d.st==="wait"||d.rej?"background:#fff3e0;color:#b45309":!d.acc?"background:#e3eefa;color:#1b4d80":"background:#E1F5EE;color:#085041");
- if(d.st==="wait"){b.innerHTML="<span>العهدة: بانتظار عدّ "+esc(d.from||"")+"…</span>";return}
- if(d.rej){b.innerHTML="<span>رفضت العهدة ("+esc(d.rej.why||"")+") — عدّوها مع بعض، و"+esc(d.from||"")+" يعدّل رقمه من جواله</span>";return}
+ if(d.st==="wait"){b.dataset.k="";b.innerHTML="<span>العهدة: بانتظار عدّ "+esc(d.from||"")+"…</span>";return}
+ if(d.rej){b.dataset.k="";b.innerHTML="<span>رفضت العهدة ("+esc(d.rej.why||"")+") — عدّوها مع بعض، و"+esc(d.from||"")+" يعدّل رقمه من جواله</span>";return}
  if(d.acc){b.style.display="none";return}
  const left=Math.max(0,(d.left||0)-(Date.now()-FL.at)),m=Math.floor(left/60000),sx=Math.floor(left%60000/1000),sh=FL.show>Date.now();
  if(left<=0){b.style.display="none";if(!FL.re){FL.re=1;setTimeout(()=>{FL.re=0;flLoad()},1500)}return}
  b.style.background="#fde8e8";b.style.color="#991b1b";
- b.innerHTML="<span>تم تسليم لك عهدة</span><span style=\"display:flex;gap:8px\"><button type=\"button\" id=\"flOk\" style=\""+bs+"background:#085041;color:#fff\">استلام</button><button type=\"button\" id=\"flNo\" style=\""+bs+"background:#991b1b;color:#fff\">رفض</button></span>"}
+ if($("flOk")&&b.dataset.k==="ask")return;b.dataset.k="ask";b.innerHTML="<span>تم تسليم لك عهدة</span><span style=\"display:flex;gap:8px\"><button type=\"button\" id=\"flOk\" style=\""+bs+"background:#085041;color:#fff\">استلام</button><button type=\"button\" id=\"flNo\" style=\""+bs+"background:#991b1b;color:#fff\">رفض</button></span>"}
 async function flAck(o){let j=null;try{j=await api("/api/pos/float/ack",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(o)})}catch(e){}FL.rej=0;if(j&&j.ok){toast(o.ok?"✓ استلمت العهدة":"انرسل الرفض",2500)}else toast("ما انرسل، جرّب مرة ثانية",2500);flLoad()}
 document.addEventListener("click",async e=>{const t=e.target;if(t.id==="flShow"){FL.show=FL.show>Date.now()?0:Date.now()+5000;flDraw();if(FL.show)setTimeout(flDraw,5100);return}
  if(t.id==="flOk"){flAck({ok:true});return}

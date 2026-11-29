@@ -150,7 +150,7 @@ async function dbOp(env, u, o) {
   /* owner 26 Nov: closings are balanced per POS shift only; the old time-window form can no longer create one (cashiers); updates/edits and the owner are untouched */
   if (op === "set" && !u.owner && /^months\/\d{4}-\d{2}\/closings$/.test(d.col) && isObj(o.data) && !(o.data.pos && o.data.pos.shift) && String(o.data.date || "") >= "2026-11-26") { const ex = await env.DB.prepare("SELECT 1 x FROM docs WHERE col=? AND id=?").bind(d.col, d.id).first(); if (!ex) throw new Error("old_closing_blocked"); }
   /* owner 27 Nov: one closing per POS shift — a second one for the same shift is refused, and a saved closing always marks its shift as balanced */
-  if (op === "set" && !u.owner && /^months\/\d{4}-\d{2}\/closings$/.test(d.col) && isObj(o.data) && o.data.pos && o.data.pos.shift) { const dup = await env.DB.prepare("SELECT id FROM docs WHERE col LIKE 'months/%/closings' AND id<>? AND json_extract(data,'$.pos.shift')=? LIMIT 1").bind(d.id, String(o.data.pos.shift)).first(); if (dup) throw new Error("dup_closing"); }
+  if (op === "set" && !u.owner && /^months\/\d{4}-\d{2}\/closings$/.test(d.col) && isObj(o.data) && o.data.pos && o.data.pos.shift) { const sx = await env.DB.prepare("SELECT 1 x FROM docs WHERE col='posshift' AND id=?").bind(String(o.data.pos.shift)).first(); if (!sx) throw new Error("old_closing_blocked"); const dup = await env.DB.prepare("SELECT id FROM docs WHERE col LIKE 'months/%/closings' AND id<>? AND json_extract(data,'$.pos.shift')=? LIMIT 1").bind(d.id, String(o.data.pos.shift)).first(); if (dup) throw new Error("dup_closing"); }
   if (op === "set") { if (!isObj(o.data)) throw new Error("invalid_argument"); const at0 = await writeDoc(env, d.col, d.id, o.data); if (/^months\/\d{4}-\d{2}\/closings$/.test(d.col)) { try { await shRecHeal(env, o.data, d.id, u); } catch (e) { } } return { at: at0 }; }
   if (op === "update") {
     const r = await env.DB.prepare("SELECT data FROM docs WHERE col=? AND id=?").bind(d.col, d.id).first();
@@ -158,6 +158,8 @@ async function dbOp(env, u, o) {
     return { at: await writeDoc(env, d.col, d.id, merge(JSON.parse(r.data), o.data)) };
   }
   if (op === "delete") {
+    /* 29 Nov (owner rule: after the balance is saved the cashier deletes nothing): an entry already counted in a closing is deleted by the owner only */
+    if (!u.owner && (d.col === "ledger" || /^months\/\d{4}-\d{2}\/(expenses|receipts|closings)$/.test(d.col))) { const dr = await env.DB.prepare("SELECT data FROM docs WHERE col=? AND id=?").bind(d.col, d.id).first(); let dd = null; try { dd = dr ? JSON.parse(dr.data) : null; } catch (e) { } if (dd && (dd.closingId || /closings$/.test(d.col))) throw new Error("permission_denied"); }
     const at = Date.now();
     await env.DB.batch([env.DB.prepare("DELETE FROM docs WHERE col=? AND id=?").bind(d.col, d.id), env.DB.prepare("INSERT OR REPLACE INTO dels (col,id,at) VALUES (?,?,?)").bind(d.col, d.id, at)]);
     return { at };
@@ -170,7 +172,9 @@ async function putAsset(env, id, buf, mime) {
   const size = buf.byteLength, h = hex(await crypto.subtle.digest("SHA-256", buf));
   const mu = await env.DB.prepare("SELECT v FROM meta WHERE k='part_used'").first(); let used = mu ? JSON.parse(mu.v) : null;
   if (!used) { used = {}; for (const x of ((await env.DB.prepare("SELECT part, SUM(size) s FROM assets GROUP BY part").all()).results || [])) used[x.part] = x.s; }
+  const prevA = await env.DB.prepare("SELECT part,size FROM assets WHERE id=?").bind(id).first(); if (prevA) used[prevA.part] = Math.max(0, (used[prevA.part] || 0) - (+prevA.size || 0));
   let pt = 1; while (pt < 3 && (used[pt] || 0) + size > PART_MAX) pt++;
+  if (prevA && prevA.part !== pt) { try { await part(env, prevA.part).prepare("DELETE FROM blobs WHERE id=?").bind(id).run(); } catch (e) { } }
   const P = part(env, pt), st = [P.prepare("DELETE FROM blobs WHERE id=?").bind(id)]; let n = 0;
   for (let o = 0; o < size; o += CH) st.push(P.prepare("INSERT INTO blobs (id,seq,b) VALUES (?,?,?)").bind(id, n++, new Uint8Array(buf.slice(o, o + CH))));
   await P.batch(st);
@@ -327,6 +331,7 @@ async function ppUpdate(env) {
   for (const o of out) {
     if (o.wait) continue;
     const c = o.c;
+    { const fr = await env.DB.prepare("SELECT data FROM docs WHERE col='slq' AND id=?").bind(o.r.id).first(); if (fr) { try { o.d0 = JSON.parse(fr.data); } catch (e) { } } }
     await writeDoc(env, "slq", o.r.id, { ...o.d0, ...(o.d0.status === "pending" ? { status: "done", doneAt: Date.now(), result: "✅ صور فقط — طُبّقت على صفحة الأسعار", page: "done" } : {}), ppDone: Date.now(), ppNote: o.note || ("سعر " + c.price + "، صورة " + c.photo + "، جديد " + c.add + "، وفّر أكثر " + c.offer + (c.miss ? "، غير موجود في الصفحة " + c.miss : "")) });
   }
 }
@@ -769,7 +774,8 @@ async function posApi(env, req, me, p, q) {
     const o = await req.json().catch(() => ({}));
     const cid = String(o.cid || ""); if (!/^[A-Za-z0-9_-]{8,40}$/.test(cid)) return json({ ok: false, err: "cid" }, 400);
     const at0 = +o.at && Math.abs(Date.now() - o.at) < 3 * 864e5 ? +o.at : Date.now(), day = posDay(at0), col = "posinv/" + day;
-    const ex = await env.DB.prepare("SELECT data FROM docs WHERE col=? AND id=?").bind(col, cid).first();
+    let ex = await env.DB.prepare("SELECT data FROM docs WHERE col=? AND id=?").bind(col, cid).first();
+    if (!ex && +o.at > 1e12 && +o.at < Date.now() && posDay(+o.at) !== day) ex = await env.DB.prepare("SELECT data FROM docs WHERE col=? AND id=?").bind("posinv/" + posDay(+o.at), cid).first();
     if (ex) { const d = JSON.parse(ex.data); return json({ ok: true, no: d.no, total: d.total, dup: true, zqr: (d.z && d.z.qr) || "" }); }
     const c = await posCat(env), lines = []; let total = 0, pmis = 0;
     for (const l of (Array.isArray(o.lines) ? o.lines.slice(0, 300) : [])) {
@@ -1103,7 +1109,8 @@ async function posLogin(env, req) {
   const back = e => new Response(null, { status: 303, headers: { Location: "/pos/?e=" + e, "Cache-Control": "no-store" } });
   const fd = await req.formData().catch(() => null); if (!fd) { try { await env.DB.prepare("INSERT OR REPLACE INTO meta (k,v) VALUES (?,?)").bind("login_dbg", JSON.stringify({ at: Date.now(), ct: req.headers.get("content-type"), cl: req.headers.get("content-length"), ua: (req.headers.get("user-agent") || "").slice(0, 160), used: req.bodyUsed })).run(); } catch (e) { } return back("x"); }
   const un = String(fd.get("u") || "").replace(/\s+/g, "").toLowerCase().slice(0, 40), pw = String(fd.get("pw") || "").trim().slice(0, 40), now = Date.now();
-  const em = un ? (un.includes("@") ? un : await posUserEmail(env, un)) : "";
+  /* 29 Nov: the POS opens for POS users only (a name the owner registered, or its @pos.taiba address) — a ledger e-mail and its PIN do not open it */
+  const em = un ? (un.includes("@") ? (/@pos\.taiba$/.test(un) ? un : "") : await posUserEmail(env, un)) : "";
   const usr = em ? await userOf(env, em) : null; if (!usr) return back("wrong");
   const cur = await pinGet(env, usr.email); if (!cur) return back("wrong");
   if (cur.lockUntil && cur.lockUntil > now) return back("locked");
@@ -1205,7 +1212,7 @@ async function posJardApi(env, req, me, p, q) {
     const ex = await env.DB.prepare("SELECT data FROM docs WHERE col=? AND id=?").bind("jardc/" + cur.id, code).first();
     const row = ex ? JSON.parse(ex.data) : { code, name: w ? String(w[1] || "") : nm, q: 0, by: {} };
     const cid = String(o.cid || "").slice(0, 40); if (cid && Array.isArray(row.cids) && row.cids.includes(cid)) return json({ ok: true, row, jid: cur.id, dup: true });
-    if (ex && !o.set && now - (+row.at || 0) > 8 * 3600e3) { row.q = 0; row.by = {}; row.prev = row.prev || []; }
+    if (ex && !o.set && now - (+row.at || 0) > 8 * 3600e3) { row.prev = (row.prev || []).concat({ q: row.q, at: row.at, by: row.by }).slice(-5); row.q = 0; row.by = {}; }
     if (!w) { row.nw = 1; if (nm) row.name = nm; }
     else if (nm && nm !== String(w[1] || "")) { row.rn = nm; row.old = String(w[1] || ""); }
     const before = +row.q || 0; row.q = o.set ? Math.max(0, qv) : Math.round((before + qv) * 1000) / 1000; if (row.q < 0) row.q = 0;
@@ -1235,7 +1242,7 @@ async function posJardApi(env, req, me, p, q) {
     /* the approved counts become the shelf stock (stock/main): expected = this count − what is sold after it (Smart Life + POS) */
     const sr = await env.DB.prepare("SELECT data FROM docs WHERE col='stock' AND id='main'").first(), st = sr ? JSON.parse(sr.data) : { items: {} };
     st.items = st.items || {}; let n = 0;
-    for (const x of R) { if (x.nw) continue; const sk = jdKey(x.code); st.items[sk] = Object.assign({}, st.items[sk] || {}, { qty: x.q, at: x.at, by: "الجرد (" + (x.u || "") + ")", name: x.rn || x.name, src: "jard", jd: 1, pend: false }); n++; }
+    for (const x of R) { if (x.nw) continue; const sk = jdKey(x.code); if (st.items[sk] && (+st.items[sk].at || 0) > (+x.at || 0)) continue; st.items[sk] = Object.assign({}, st.items[sk] || {}, { qty: x.q, at: x.at, by: "الجرد (" + (x.u || "") + ")", name: x.rn || x.name, src: "jard", jd: 1, pend: false }); n++; }
     st.at = now; await writeDoc(env, "stock", "main", st);
     { const nr = await env.DB.prepare("SELECT data FROM docs WHERE col='posnm' AND id='main'").first(); let no = { m: {} }; try { if (nr) no = JSON.parse(nr.data); } catch (e) { } no.m = no.m || {}; let rc = 0;
       for (const x of R) { if (x.nw || !x.rn) continue; no.m[String(x.code)] = x.rn; rc++; }
