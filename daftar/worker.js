@@ -975,7 +975,7 @@ async function posRetApi(env, req, me, p, q, br, B) {
     if (!lines.length) return json({ ok: false, err: "empty" });
     const at = +o.at && Math.abs(Date.now() - o.at) < 3 * 864e5 ? +o.at : Date.now(), kind = ["del", "dec", "clr"].includes(o.kind) ? o.kind : "del";
     const amt = posR2(lines.reduce((s, l) => s + l[2] * l[3], 0));
-    await writeDoc(env, "posvoid", cid, { kind, lines, amt, n: lines.length, u: me.name || me.email, by: me.email, br, day: posDay(at), t: posTime(at), at, seen: false });
+    await writeDoc(env, "posvoid", cid, { kind, lines, amt, n: lines.length, u: await posNm(env, me), by: me.email, br, day: posDay(at), t: posTime(at), at, seen: false });
     return json({ ok: true });
   }
   /* owner 25 Nov: the cashier changes an item's name/price or adds an unknown item right from the POS; applies at once, is logged, and the owner sees a red counter */
@@ -998,7 +998,7 @@ async function posRetApi(env, req, me, p, q, br, B) {
     }
     if (!logs.length) return json({ ok: true, same: true });
     no.at = now; await writeDoc(env, "posnm", "main", no); POSCAT = null;
-    let i = 0; for (const L of logs) await writeDoc(env, "positem", "e" + now.toString(36) + (i++) + Math.random().toString(36).slice(2, 5), Object.assign({ code, u: me.name || me.email, by: me.email, br, day: posDay(now), t: posTime(now), at: now, seen: false }, L));
+    const lnm = await posNm(env, me); let i = 0; for (const L of logs) await writeDoc(env, "positem", "e" + now.toString(36) + (i++) + Math.random().toString(36).slice(2, 5), Object.assign({ code, u: lnm, by: me.email, br, day: posDay(now), t: posTime(now), at: now, seen: false }, L));
     const c2 = await posCat(env), w2 = c2.by.get(code);
     return json({ ok: true, row: [code, String(w2[1] || ""), +w2[2] || 0] });
   }
@@ -1032,7 +1032,7 @@ async function posRetApi(env, req, me, p, q, br, B) {
     if (!r) return null;
     const inv = JSON.parse(r.data); inv.cid = r.id;
     const rr = (await env.DB.prepare("SELECT data FROM docs WHERE col LIKE 'posinv/%' AND json_extract(data,'$.kind')='ret' AND json_extract(data,'$.ref')=?").bind(r.id).all()).results || [];
-    const back = {}; for (const x of rr) for (const l of JSON.parse(x.data).lines) back[l[0]] = posR2((back[l[0]] || 0) + Math.abs(l[3]));
+    const back = {}; for (const x of rr) for (const l of JSON.parse(x.data).lines) back[l[0]] = Math.round(((back[l[0]] || 0) + Math.abs(l[3])) * 1000) / 1000;
     return { inv, back };
   };
   if (p === "/api/pos/inv") {
@@ -1048,11 +1048,14 @@ async function posRetApi(env, req, me, p, q, br, B) {
     const ex = await env.DB.prepare("SELECT data FROM docs WHERE col=? AND id=?").bind(col, cid).first();
     if (ex) { const d = JSON.parse(ex.data); return json({ ok: true, no: d.no, total: d.total, dup: true, zqr: (d.z && d.z.qr) || "" }); }
     const s = await sold(Math.floor(+o.no || 0)); if (!s || s.inv.cid !== o.ref) return json({ ok: false, err: "nf" });
-    const lines = []; let amt = 0;
+    const lines = []; let amt = 0; const rq = {};
     for (const l of (Array.isArray(o.lines) ? o.lines : [])) {
       const code = String(l[0] || ""), qty = Math.round((+l[1] || 0) * 1000) / 1000; if (!(qty > 0)) continue;
       const L = s.inv.lines.find(x => x[0] === code); if (!L) return json({ ok: false, err: "item" });
-      if (qty > posR2(L[3] - (s.back[code] || 0)) + 1e-9) return json({ ok: false, err: "qty", code });
+      /* 29 Nov: quantities are kept to 3 decimals (weighed items), and a code repeated in one return counts once against what was sold */
+      rq[code] = Math.round(((rq[code] || 0) + qty) * 1000) / 1000;
+      const sq = s.inv.lines.reduce((t, x) => x[0] === code ? t + (+x[3] || 0) : t, 0);
+      if (rq[code] > Math.round((sq - (s.back[code] || 0)) * 1000) / 1000 + 1e-9) return json({ ok: false, err: "qty", code });
       const a = posR2(L[2] * qty); amt = posR2(amt + a);
       lines.push([code, L[1], L[2], -qty, -a, L[5] || 0]);
     }
@@ -1130,6 +1133,8 @@ async function shRecOf(env, pr) {
   const row = await env.DB.prepare("SELECT data FROM docs WHERE col=? AND json_extract(data,'$.cashier')=? AND json_extract(data,'$.shift')=? AND json_extract(data,'$.at')>=? AND json_extract(data,'$.at')<=? ORDER BY at DESC LIMIT 1").bind("months/" + ym + "/closings", nm, sh, (+pr.closeAt || 0) - 3600e3, (+pr.closeAt || 0) + 12 * 3600e3).first();
   if (!row) return null; const c = JSON.parse(row.data); return c.leave != null ? +c.leave : null;
 }
+/* owner 29 Nov: the name the cashier picked when he opened the shift (logs carry it, not the POS account name) */
+async function posNm(env, me) { try { const s = await posShiftCur(env, me.email); if (s && s.u) return s.u; } catch (e) { } return me.name || me.email; }
 async function posShiftCur(env, email) {
   const r = await env.DB.prepare("SELECT id,data FROM docs WHERE col='posshift' AND json_extract(data,'$.by')=? AND json_extract(data,'$.st')='open' ORDER BY at DESC LIMIT 1").bind(email).first();
   if (!r) return null; const d = JSON.parse(r.data); d.id = r.id; return d;
@@ -1410,7 +1415,7 @@ async function posOrdersApi(env, req, me, p, br) {
     const o = await req.json().catch(() => ({})), id = String(o.id || "");
     const x = await env.DB.prepare("SELECT data FROM docs WHERE col='posord' AND id=?").bind(id).first(); if (!x) return json({ ok: false, err: "nf" });
     const d = JSON.parse(x.data); if (d.st === "taken" && d.by !== me.email) return json({ ok: false, err: "taken", u: d.u }); if (d.st === "done" || d.st === "replaced") return json({ ok: false, err: d.st });
-    d.st = "taken"; d.by = me.email; d.u = me.name || me.email; d.takenAt = Date.now(); await writeDoc(env, "posord", id, d);
+    d.st = "taken"; d.by = me.email; d.u = await posNm(env, me); d.takenAt = Date.now(); await writeDoc(env, "posord", id, d);
     d.id = id; return json({ ok: true, order: d });
   }
   if (p === "/api/pos/orders/back" && req.method === "POST") {
