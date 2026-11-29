@@ -390,7 +390,7 @@
       try { var tr = st0.getVideoTracks()[0], cp = tr.getCapabilities ? tr.getCapabilities() : {}; if (cp.focusMode && cp.focusMode.indexOf("continuous") >= 0) tr.applyConstraints({ advanced: [{ focusMode: "continuous" }] }); } catch (e) { }
       try { var ts = st0.getVideoTracks()[0].getSettings(); jm("res" + ts.width + "x" + ts.height); } catch (e) { }
       /* 29 Nov: on the new phone (محمد اليمني) the page died inside the phone's own barcode reader (marks: camOk → det1 → dead, 13:56). A phone where that happened reads with ZXing instead */
-      var noBd = false; try { noBd = localStorage.getItem("jcNoBd") === "1" || localStorage.getItem("bbxid") === "hafmp7"; } catch (e) { }
+      /* 14:03 the same death on the 8 GB phone too (det1 → hit → camStop → find → dead), both on Chrome 158: the phone reader is not used on the live video on any phone */ var noBd = true;
       jm(noBd ? "useZX" : "useBD");
       if (!noBd && "BarcodeDetector" in window) { try { bd = new BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "itf"] }); } catch (e) { try { bd = new BarcodeDetector(); } catch (e2) { } } }
       if (!bd) loadZX().then(function () { rd = new ZXing.MultiFormatReader(); }).catch(function () { });
