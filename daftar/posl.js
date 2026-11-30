@@ -622,7 +622,7 @@
   function ztKind(x) { return x.st === "err" ? "e" : x.st === "ok" || x.st === "warn" ? "o" : "p"; }
   function ztListH() {
     var d = ZL.d; if (!d) return '<div class="small muted" style="margin:8px 0">جاري تحميل قائمة الفواتير…</div>';
-    var it = d.items || [], n = { o: 0, p: 0, e: 0 }; it.forEach(function (x) { n[ztKind(x)]++; });
+    var it = d.items || [], n = { o: 0, p: 0, e: 0 }; it.forEach(function (x) { n[ztKind(x)]++; }); if (d.cnt) n = d.cnt;
     var col = { o: "#15803d", p: "#b45309", e: "#c2410c" }, nm = { o: "وصلت", p: "معلّقة", e: "مرفوضة" };
     var bs = "padding:10px 4px;border-radius:12px;font-size:15px;border:1px solid var(--line,#e5e7eb);background:none";
     var h = '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0">' + ["o", "p", "e"].map(function (k) { return '<button type="button" data-zlf="' + k + '" style="' + bs + (ZL.f === k ? ";border:2px solid " + col[k] : "") + '"><b style="color:' + col[k] + ';font-size:20px">' + n[k] + '</b><div class="small">' + nm[k] + "</div></button>"; }).join("") + "</div>" +

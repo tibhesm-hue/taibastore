@@ -1829,7 +1829,11 @@ export default {
         for (const row of (rs.results || [])) { let d; try { d = JSON.parse(row.data); } catch (e) { continue; } if (!d || !d.z) continue; const tot = Math.abs(+d.total || 0); items.push({ no: d.no, ret: d.kind === "ret" ? 1 : 0, ref: d.refNo || "", day: d.day, t: String(d.t || "").slice(0, 5), st: d.z.st, icv: d.z.icv, at: d.z.at, rt: d.z.rt || 0, m: d.z.m || [], tot: Math.round(tot * 100) / 100 }); }
         items.sort((x, y) => y.at - x.at);
         const zq = await env.DB.prepare("SELECT v FROM meta WHERE k='zrq'").first();
-        return json({ ok: true, items: items.slice(0, 200), pend: zq ? JSON.parse(zq.v).length : 0, now: Date.now() });
+        /* owner 1 Dec: counters over ALL invoices (the list itself shows only the latest 200) */
+        const cnt = { o: 0, p: 0, e: 0 };
+        for (const r of ((await env.DB.prepare("SELECT json_extract(data,'$.z.st') st, COUNT(*) n FROM docs WHERE col LIKE 'posinv/%' AND json_extract(data,'$.z') IS NOT NULL GROUP BY 1").all()).results || [])) { cnt[r.st === "err" ? "e" : (r.st === "ok" || r.st === "warn") ? "o" : "p"] += +r.n || 0; }
+        const rest = items.slice(0, 200); for (const row of ((await env.DB.prepare("SELECT col,id,data FROM docs WHERE col LIKE 'posinv/%' AND json_extract(data,'$.z.st')='err' ORDER BY at DESC LIMIT 20").all()).results || [])) { let d; try { d = JSON.parse(row.data); } catch (e) { continue; } if (!d || !d.z || rest.some(x => x.no === d.no && x.day === d.day && x.ret === (d.kind === "ret" ? 1 : 0))) continue; rest.push({ no: d.no, ret: d.kind === "ret" ? 1 : 0, ref: d.refNo || "", day: d.day, t: String(d.t || "").slice(0, 5), st: d.z.st, icv: d.z.icv, at: d.z.at, rt: d.z.rt || 0, m: d.z.m || [], tot: Math.round(Math.abs(+d.total || 0) * 100) / 100 }); }
+        return json({ ok: true, items: rest, cnt, pend: zq ? JSON.parse(zq.v).length : 0, now: Date.now() });
       }
       if (p.startsWith("/api/zatca/")) return await ZATCA.zatcaApi(env, req, me, p);
       /* owner 26 Nov: the cashier balances his handed-over POS shift from the ledger on his phone — he sees the shifts waiting, and saves his drawer count */
