@@ -1032,8 +1032,8 @@ async function posRetApi(env, req, me, p, q, br, B) {
     const c = await posCat(env), w = c.by.get(code), now = Date.now();
     const nr = await env.DB.prepare("SELECT data FROM docs WHERE col='posnm' AND id='main'").first(); let no = { m: {} }; try { if (nr) no = JSON.parse(nr.data); } catch (e) { } no.m = no.m || {}; no.p = no.p || {}; no.n = no.n || {}; no.pb = no.pb || {};
     const logs = [];
-    if (o.nw) {
-      if (w) return json({ ok: false, err: "exists" }, 400); if (nm === null || pr === null) return json({ ok: false, err: "fields" }, 400);
+    if (o.nw && !w) {
+      if (nm === null || pr === null) return json({ ok: false, err: "fields" }, 400);
       no.n[code] = [code, nm, pr, 0, 0, 0, pr]; logs.push({ k: "new", n1: nm, p1: pr });
       /* owner 29 Nov: the same item waiting in الجرد without a price takes this price (it leaves the red list) */
       try { const cur = await jdCur(env); if (cur) { const r = await env.DB.prepare("SELECT data FROM docs WHERE col=? AND id=?").bind("jardc/" + cur.id, code).first(); if (r) { const x = JSON.parse(r.data); if (x.nw && !(+x.p > 0)) { x.p = pr; x.pBy = me.email || ""; x.pAt = now; x.pSrc = "pos"; await writeDoc(env, "jardc/" + cur.id, code, x); } } } } catch (e) { }
@@ -1042,6 +1042,8 @@ async function posRetApi(env, req, me, p, q, br, B) {
       if (pr !== null && pr !== +w[2]) { logs.push({ k: "price", n0: String(w[1] || ""), p0: +w[2] || 0, p1: pr }); if (no.p[code] === undefined || +w[2] !== +no.p[code]) { if (no.n[code]) delete no.pb[code]; else no.pb[code] = +w[2]; } no.p[code] = pr; if (no.n[code]) no.n[code][2] = no.n[code][6] = pr; }
       if (nm !== null && nm !== String(w[1] || "")) { logs.push({ k: "name", n0: String(w[1] || ""), n1: nm }); no.m[code] = nm; if (no.n[code]) no.n[code][1] = nm; }
     }
+    /* owner 30 Nov: priced from الجرد an item that already exists in the POS -> it leaves the red list (was refused as "exists") */
+    if (o.nw && w) { try { const cur = await jdCur(env); if (cur) { const r = await env.DB.prepare("SELECT data FROM docs WHERE col=? AND id=?").bind("jardc/" + cur.id, code).first(); if (r) { const x = JSON.parse(r.data); if (x.nw && !(+x.p > 0)) { x.p = pr !== null ? pr : (+w[2] || 0); x.pBy = me.email || ""; x.pAt = now; x.pSrc = "pos"; await writeDoc(env, "jardc/" + cur.id, code, x); } } } } catch (e) { } }
     if (!logs.length) return json({ ok: true, same: true });
     no.at = now; await writeDoc(env, "posnm", "main", no); POSCAT = null;
     const lnm = await posNm(env, me); let i = 0; for (const L of logs) await writeDoc(env, "positem", "e" + now.toString(36) + (i++) + Math.random().toString(36).slice(2, 5), Object.assign({ code, u: lnm, by: me.email, br, day: posDay(now), t: posTime(now), at: now, seen: false }, L));
@@ -1275,7 +1277,7 @@ async function posJardApi(env, req, me, p, q) {
     /* owner 29 Nov: the cashier sees everything he counted, not the last 12 */ /* owner 29 Nov: «الترتيب على حسب الجرد» — both lists follow the order the items were counted in (owner's choice: last counted on top), not the last edit */ const jdT0 = x => { if (+x.at0 > 0) return +x.at0; try { const c = x.cids && x.cids[0]; if (c && c.length > 8) { const t = parseInt(String(c).slice(0, -6), 36); if (t > 1.6e12 && t <= (+x.at || 9e15)) return t; } } catch (e) { } return +x.at || 0; };
     const mine = R.filter(x => x.u === (me.name || me.email)).sort((a, b) => jdT0(b) - jdT0(a)).slice(0, 1500).map(x => { const y = Object.assign({}, x); delete y.cids; delete y.prev; return y; });
     /* owner 29 Nov: a new (unregistered) item carries its sale price; the ones added before without a price are listed in red until priced */
-    const nopA = R.filter(x => x.nw && !(+x.p > 0)).sort((a, b) => jdT0(b) - jdT0(a));
+    const nopA = R.filter(x => x.nw && !(+x.p > 0) && !c.by.get(String(x.code))).sort((a, b) => jdT0(b) - jdT0(a));
     return json({ ok: true, cur, total, n: R.filter(x => !x.nw).length, nw: R.filter(x => x.nw).length, us, mine, nop: nopA.slice(0, 60), nopN: nopA.length });
   }
   if (p === "/api/pos/jard/count" && req.method === "POST") {
