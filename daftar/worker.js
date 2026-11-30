@@ -88,6 +88,20 @@ async function who(req, env) {
 const top = p => String(p).split("/")[0];
 const canRead = (u, col) => u.owner || !OWNER_READ.includes(top(col));
 const canWrite = (u, col) => u.owner || !OWNER_WRITE.includes(top(col));
+/* owner 1 Dec: a non-owner never reads other employees' salaries / payouts / PIN hashes from «rewards»; he sees his own only after the server has verified his PIN (/api/rewcheck binds the account to that employee for 30 min) */
+const REWK = ["rewards", "rewreg"];
+const rewDec = s => String(s).replace(/~([0-9a-f]+)~/g, (m, h) => String.fromCodePoint(parseInt(h, 16)));
+const rewStub = h => (String(h || "").indexOf("v2:") === 0 ? "v2:-" : "-");
+const rewHas = e => !!e && (!!e.salesScope || ["salesPer", "salesPay", "dlvP1", "dlvP2", "dlvP3", "prepPer", "prepPay", "itemPer", "itemPay", "freshPer", "freshPay", "balPay", "salary"].some(k => +e[k] > 0));
+async function rewSelf(env, u) { try { const r = await env.DB.prepare("SELECT v FROM meta WHERE k=?").bind("rews:" + u.email).first(); const x = r && JSON.parse(r.v); return x && Date.now() - x.at < 30 * 60000 ? String(x.emp || "") : ""; } catch (e) { return ""; } }
+function rewRedact(col, id, data, self) {
+  data = data || {};
+  if (col === "rewreg") return data.h ? Object.assign({}, data, { h: rewStub(data.h) }) : data;
+  if (id.indexOf("pin_") === 0) return { h: rewStub(data.h), at: data.at };
+  if (id.indexOf("oldp_") === 0) return { hs: [], at: data.at };
+  if (id.indexOf("pay_") === 0 || id.indexOf("exc_") === 0) return self && data.emp === self ? data : null;
+  return data;
+}
 const isObj = x => x && typeof x === "object" && !Array.isArray(x);
 function merge(a, b) { const o = isObj(a) ? { ...a } : {}; for (const k of Object.keys(b)) { /* owner 30 Nov: {__delete__:true} removes the key (the snapshot's «اعتمد الحذف» was merged INTO the record instead, so the record stayed and was flagged again) */ if (isObj(b[k]) && b[k].__delete__ === true) { delete o[k]; continue; } o[k] = isObj(b[k]) && isObj(o[k]) ? merge(o[k], b[k]) : b[k]; } return o; }
 function splitDoc(path) { const s = String(path || "").split("/"); if (s.length < 2 || s.length % 2 || s.some(x => !x)) return null; return { col: s.slice(0, -1).join("/"), id: s[s.length - 1] }; }
@@ -150,6 +164,7 @@ async function dbOp(env, u, o) {
     const col = String(o.col || ""); if (!col || !canRead(u, col)) return { docs: [] };
     const r = await env.DB.prepare("SELECT id,data FROM docs WHERE col=?").bind(col).all();
     let L = (r.results || []).map(x => ({ id: x.id, data: JSON.parse(x.data) }));
+    if (!u.owner && REWK.includes(col)) { const sf = await rewSelf(env, u); L = L.map(x => ({ id: x.id, data: rewRedact(col, x.id, x.data, sf) })).filter(x => x.data); }
     /* owner 24 Nov: the sales chart reads the whole slsales collection — the POS sales join here too, not only on single-month reads */
     if (col === "slsales") for (const d of L) { if (/^\d{4}-\d{2}$/.test(d.id) && d.id >= "2026-11") { try { d.data = await posSalesMerge(env, d.id, d.data) || d.data; } catch (e) { } } }
     for (const w of (o.where || [])) L = L.filter(d => test(getf(d.data, w[0]), w[1], w[2]));
@@ -163,6 +178,7 @@ async function dbOp(env, u, o) {
     return { docs: L };
   }
   const d = splitDoc(o.path); if (!d) throw new Error("invalid_argument");
+  if (op === "get" && !u.owner && REWK.includes(d.col)) { const r = await env.DB.prepare("SELECT data FROM docs WHERE col=? AND id=?").bind(d.col, d.id).first(); if (!r) return { exists: false }; const x = rewRedact(d.col, d.id, JSON.parse(r.data), await rewSelf(env, u)); return x ? { exists: true, data: x } : { exists: false }; }
   if (op === "get") { if (!canRead(u, d.col)) return { exists: false }; const r = await env.DB.prepare("SELECT data FROM docs WHERE col=? AND id=?").bind(d.col, d.id).first(); if (d.col === "slsales" && /^\d{4}-\d{2}$/.test(d.id) && d.id >= "2026-11") { const x = r ? JSON.parse(r.data) : null; const m = await posSalesMerge(env, d.id, x); return m ? { exists: true, data: m } : { exists: false }; } /* owner 24 Nov: the owner's customer balances (slcust/main) also count the POS «آجل» invoices of the sales branch (read-time merge) */ if (d.col === "slcust" && d.id === "main" && r) { const x = JSON.parse(r.data); try { const L = await posCustList(env), m = new Map(L.map(z => [z[0], z[1]])); x.shop = (x.shop || []).map(z => m.has(String(z[0]).trim()) ? [z[0], m.get(String(z[0]).trim())] : z); } catch (e) { } return { exists: true, data: x }; } if (d.col === "slday" && /^inv-\d{4}-\d{2}-\d{2}$/.test(d.id)) { const m = await posSlMerge(env, d.id.slice(4), r ? JSON.parse(r.data) : null); return m ? { exists: true, data: m } : { exists: false }; } return r ? { exists: true, data: JSON.parse(r.data) } : { exists: false }; }
   if (!canWrite(u, d.col)) throw new Error("invalid_argument");
   /* owner 26 Nov: closings are balanced per POS shift only; the old time-window form can no longer create one (cashiers); updates/edits and the owner are untouched */
@@ -576,6 +592,10 @@ async function appPage(env) {
   html = html.replace("+l1+l2+", () => "+l2+");
   /* owner 1 Dec: the product photo a cashier took (valid for a year) is shown to the cashier too on the photo-confirm screen, not only to the owner */
   html = html.replace("function cphHTML(c){try{if(typeof S!=='undefined'&&!S.owner)return ''}catch(e){}return '<span", () => "function cphHTML(c){return '<span");
+  /* owner 1 Dec: the PIN is checked on the server (the stored hash never reaches the phone); after a correct PIN the employee's own payouts are reloaded */
+  html = html.replace("async function rewCheck(emp,pin){const h=REW.pins[emp];if(!h)return false;return String(h).indexOf('v2:')===0?(await rewSha(emp+'|'+pin))===h:(await rewSha1(emp+'|'+pin))===h}", () => "async function rewCheck(emp,pin){const h=REW.pins[emp];if(!h)return false;const x=String(h).indexOf('v2:')===0?(await rewSha(emp+'|'+pin)):(await rewSha1(emp+'|'+pin));if(S.owner)return x===h;try{const r=await fetch('/api/rewcheck',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({emp:emp,h:x})});const j=await r.json();return !!(j&&j.ok)}catch(e){return false}}");
+  html = html.replace("if(await rewCheck(emp,pin)){rewBadSet(emp,{n:0,until:0});REW.msg='';REW.pw='';", () => "if(await rewCheck(emp,pin)){rewBadSet(emp,{n:0,until:0});REW.msg='';REW.pw='';if(!S.owner){try{await rewInit()}catch(e){}}");
+  html = html.replace("if(REW.pins&&REW.pins[n]===h)return true;return (await rewOldGet(n)).includes(h)}catch(e){return false}}", () => "if(!S.owner){const r=await fetch('/api/rewold',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({emp:n,h:h})});const j=await r.json();return !!(j&&j.used)}if(REW.pins&&REW.pins[n]===h)return true;return (await rewOldGet(n)).includes(h)}catch(e){return false}}");
   html = html.replace("async function readMada(){\n  if(NO_SLIP_READ)return madaReset();", "async function readMada(){\n  if(false)return madaReset();").replace("🤖 Claude يقرأ إيصال موازنة المدى…", "يقرأ إيصال الشبكة…");
   const tag = MEM_TAB + '<script src="/shim.js?v=' + Math.floor(Date.now() / 600e3) + '"></script>' + CAP_SAMPLE + CAP_LOGOUT + CAP_PIN + '<script src="/posl.js?v=' + Math.floor(Date.now() / 600e3) + '" defer></script>' + '<script>if("serviceWorker"in navigator)navigator.serviceWorker.register("/sw.js").catch(function(){})</script>' + '<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#0e5a3c"><link rel="apple-touch-icon" href="/i192.png">';
   html = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, m => m + tag) : tag + html;
@@ -1946,6 +1966,26 @@ export default {
         }
         const r = (await env.DB.prepare("SELECT email,uid,name,at FROM users ORDER BY at").all()).results || [];
         return json({ ok: true, users: r });
+      }
+      if ((p === "/api/rewcheck" || p === "/api/rewold") && req.method === "POST") {
+        /* owner 1 Dec: server-side PIN check (the stored hash never leaves the server); wrong tries are limited per employee */
+        if (!me) return json({ ok: false }, 401);
+        const o = await req.json().catch(() => ({})), emp = String(o.emp || "").slice(0, 60), hh = String(o.h || "").slice(0, 200);
+        if (!emp || !hh) return json({ ok: false }, 400);
+        const bk = "rewbad:" + emp, br = await env.DB.prepare("SELECT v FROM meta WHERE k=?").bind(bk).first(); let bd = { n: 0, until: 0 }; try { if (br) bd = JSON.parse(br.v); } catch (e) { }
+        if (bd.until > Date.now()) return json({ ok: false, locked: 1 }, 429);
+        const rows = ((await env.DB.prepare("SELECT col,id,data FROM docs WHERE col IN ('rewards','rewreg')").all()).results || []);
+        let pinH = "", regH = "", olds = [];
+        for (const r of rows) { let d; try { d = JSON.parse(r.data); } catch (e) { continue; } if (r.col === "rewards" && r.id.indexOf("pin_") === 0 && rewDec(r.id.slice(4)) === emp) pinH = d.h || ""; else if (r.col === "rewreg" && rewDec(r.id) === emp) regH = d.h || ""; else if (r.col === "rewards" && r.id.indexOf("oldp_") === 0 && rewDec(r.id.slice(5)) === emp) olds = d.hs || []; }
+        const cur = pinH || regH;
+        if (p === "/api/rewold") { const ok2 = "rewbadold:" + emp, or = await env.DB.prepare("SELECT v FROM meta WHERE k=?").bind(ok2).first(); let c = 0; try { if (or) { const z = JSON.parse(or.v); if (Date.now() - (z.at || 0) < 36e5) c = z.n || 0; } } catch (e) { } if (c >= 30) return json({ used: false }); await env.DB.prepare("INSERT OR REPLACE INTO meta (k,v) VALUES (?,?)").bind(ok2, JSON.stringify({ n: c + 1, at: c ? (JSON.parse(or.v).at || Date.now()) : Date.now() })).run(); return json({ used: olds.includes(hh) }); }
+        if (cur && cur === hh) {
+          await env.DB.batch([env.DB.prepare("DELETE FROM meta WHERE k=?").bind(bk), env.DB.prepare("INSERT OR REPLACE INTO meta (k,v) VALUES (?,?)").bind("rews:" + me.email, JSON.stringify({ emp, at: Date.now() }))]);
+          return json({ ok: true });
+        }
+        bd.n++; if (bd.n >= 8) { bd = { n: 0, until: Date.now() + 10 * 60000 }; }
+        await env.DB.prepare("INSERT OR REPLACE INTO meta (k,v) VALUES (?,?)").bind(bk, JSON.stringify(bd)).run();
+        return json({ ok: false });
       }
       if (p === "/api/db" && req.method === "POST") {
         const o = await req.json();
