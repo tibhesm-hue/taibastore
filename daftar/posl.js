@@ -726,7 +726,7 @@
   function pvDraw() {
     var j = PV.d; if (!j) return; var n = j.unseen || 0;
     /* owner 26 Nov («وش علاقتها بالمبيعات»): cashier item edits (price / name / new item) live in «الأسعار» with their own counter; «المبيعات» keeps only the items taken off a sale */
-    pvBadge(document.getElementById("posTab"), n); pvBadge(document.querySelector('#sxV [data-sxv="h|sales"]'), n);
+    pvBadge(document.getElementById("posTab"), n); pvBadge(document.getElementById("moreNavB"), n); pvBadge(document.querySelector('#moreBox [data-more="pos"]'), n); pvBadge(document.querySelector('#sxV [data-sxv="h|sales"]'), n);
     pvBadge(document.querySelector('#sxV [data-sxv="h|prices"]'), (PV.e && PV.e.unseen) || 0);
     var pz = document.getElementById("pzCard"); if (pz) { var ib = document.getElementById("ilBox"); if (!ib) { ib = document.createElement("div"); ib.id = "ilBox"; } if (ib.parentNode !== pz) pz.insertBefore(ib, pz.firstChild); var ih = ilHtml(); if (ib.__h !== ih) { ib.innerHTML = ih; ib.__h = ih; } }
     var card = document.getElementById("posSgCard"); if (!card) return;
@@ -758,7 +758,83 @@
     fetch("/api/pos/voids/seen", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(function () { PV.at = 0; pvLoad(); }).catch(function () { b.disabled = false; });
   });
   function pvTick() { if (Date.now() - PV.at > 30000) pvLoad(); else pvDraw(); }
-  function tick() { try { tab(); sales(); } catch (e) { } try { svTick(); } catch (e) { } try { plxTick(); } catch (e) { } try { pluLoad(false); } catch (e) { } try { jdxTick(); } catch (e) { } try { jcTick(); } catch (e) { } try { jcNav(); } catch (e) { } try { pvTick(); } catch (e) { } try { ztTick(); } catch (e) { } }
+
+  /* owner 30 Nov («ممتاز استعن بالله»): cashier bar = الرئيسية | الدرج | الأصناف | الموردون والمصروفات | المزيد (the owner keeps المتابعة and التقارير too).
+     «الدرج» = what depends on the branch; «الأصناف» = الجرد، الأسعار، الصلاحية، المخزون، الملصقات (no branch); «المزيد» = المكافآت + نقاط البيع.
+     The ledger asks «أنت مين؟» once when it opens; فوزي and محمد اليمني work on المبيعات only (no branch question). */
+  var NB = { who: 0, sel: 0, css: null }, SALES_ONLY = ["فوزي", "محمد اليمني"];
+  function nbCss() {
+    if (NB.css) return; NB.css = document.createElement("style");
+    NB.css.textContent = 'nav.tabs #posTab,nav.tabs #jcNavB,nav.tabs [data-go="rew"]{display:none!important}'
+      + 'body.itM nav.tabs [data-go="close"][aria-selected=true]{color:var(--muted)!important;background:none!important}'
+      + 'body.itM nav.tabs #itNavB,body.moreM nav.tabs #moreNavB{color:var(--brand)!important;background:var(--brand-soft)!important}'
+      + 'body:not(.itM) #cwMenu>[data-k=i]{display:none!important}body.itM #cwMenu>[data-k=d]{display:none!important}#cwMenu>[data-k=x]{display:none!important}'
+      + '#moreBox{display:none}body.moreM #moreBox{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}#moreBox button{min-height:68px;border-radius:14px;font-size:15px;font-weight:800;position:relative}';
+    document.head.appendChild(NB.css);
+  }
+  function nbBtn(id, ico, txt, after, w) {
+    var b = document.getElementById(id);
+    if (!b) { b = document.createElement("button"); b.type = "button"; b.id = id; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", "false"); b.style.position = "relative"; b.innerHTML = '<span class="i">' + ico + '</span>' + txt; }
+    if (after) { if (after.nextSibling !== b) after.parentNode.insertBefore(b, after.nextSibling); } else if (b.parentNode !== w || w.lastChild !== b) w.appendChild(b);
+    return b;
+  }
+  function nbNav() {
+    var w = document.querySelector("nav.tabs .wrap"), c = w && w.querySelector('[data-go="close"]'); if (!w || !c) return;
+    var tn = c.lastChild; if (tn && tn.nodeType === 3 && tn.nodeValue !== "الدرج") tn.nodeValue = "الدرج";
+    var made = !document.getElementById("itNavB");
+    var it = nbBtn("itNavB", "📦", "الأصناف", c, w), mo = nbBtn("moreNavB", "➕", "المزيد", null, w);
+    if (made) {
+      it.addEventListener("click", function () {
+        document.body.classList.remove("moreM"); document.body.classList.add("itM");
+        try { if (S.tab !== "close") go("close"); else { S.cw = "menu"; cwRender(); } } catch (e) { }
+        try { window.scrollTo({ top: 0 }); } catch (e) { }
+      });
+      mo.addEventListener("click", function () { document.body.classList.remove("itM"); document.body.classList.add("moreM"); try { go("rew"); } catch (e) { } try { window.scrollTo({ top: 0 }); } catch (e) { } });
+    }
+    if (!w.__nb) { w.__nb = 1; w.addEventListener("click", function (e) { var x = e.target.closest && e.target.closest("button"); if (!x) return; if (x.id !== "itNavB") document.body.classList.remove("itM"); if (x.id !== "moreNavB") document.body.classList.remove("moreM"); }, true); }
+    try { if (S.tab !== "close") document.body.classList.remove("itM"); if (S.tab !== "rew") document.body.classList.remove("moreM"); } catch (e) { }
+    /* red counter over «الأصناف»: expiry + stock + labels waiting */
+    var n = 0; try { n = (cwXpList().length || 0) + (skWarnN() || 0) + (lbCount() || 0); } catch (e) { } pvBadge(it, n);
+  }
+  function nbMore() {
+    var R = document.getElementById("tab-rew"); if (!R || document.getElementById("moreBox")) return;
+    var d = document.createElement("div"); d.id = "moreBox";
+    d.innerHTML = '<button type="button" class="btn" data-more="rew">🎁 المكافآت</button><button type="button" class="btn ghost" data-more="pos">🖥️ نقاط البيع</button>';
+    R.insertBefore(d, R.firstChild);
+    d.addEventListener("click", function (e) { var x = e.target.closest && e.target.closest("[data-more]"); if (x && x.dataset.more === "pos") location.href = "/pos/"; });
+  }
+  function nbKind(el, so) {
+    if (el.getAttribute("data-itjc")) return "i";
+    if (el.matches('[data-lbopen],[data-cwsl],[data-cwgo="xp"],[data-cwgo="sk"],[data-cwgo="as"]')) return "i";
+    if (so && (el.matches("[data-cwsh]") || (el.tagName === "H2" && (el.textContent || "").indexOf("أي درج") >= 0))) return "x";
+    return "d";
+  }
+  function nbMenu() {
+    var M = document.getElementById("cwMenu"); if (!M) return;
+    var cu = ""; try { cu = curCashier(); } catch (e) { }
+    var so = SALES_ONLY.indexOf(cu) >= 0;
+    for (var i = 0; i < M.children.length; i++) { var el = M.children[i], k = nbKind(el, so); if (el.getAttribute("data-k") !== k) el.setAttribute("data-k", k); }
+    if (document.body.classList.contains("itM") && !M.querySelector("[data-itjc]")) {
+      var ref = M.querySelector('[data-cwgo="sk"]'), first = M.querySelector('[data-k="i"]');
+      if (ref && first) { var jb = document.createElement("button"); jb.type = "button"; jb.className = ref.className; jb.setAttribute("style", ref.getAttribute("style") || ""); jb.setAttribute("data-itjc", "1"); jb.setAttribute("data-k", "i"); jb.textContent = "📋 الجرد"; M.insertBefore(jb, first); }
+    }
+    if (!M.__nbmo && window.MutationObserver) { M.__nbmo = 1; new MutationObserver(function () { try { nbMenu(); } catch (e) { } }).observe(M, { childList: true }); }
+  }
+  document.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("[data-itjc]"); if (!b) return; e.preventDefault(); e.stopPropagation(); if (!JC.on) { jcOpen(); jcLoad(); } }, true);
+  function nbWho() {
+    if (NB.who || typeof S === "undefined") return;
+    if (S.owner || !S.db || !S.permsReady || !S.me || !S.settings || !(S.settings.cashiers || []).length) return;
+    if (typeof whoAmI !== "function" || typeof whoNames !== "function") return;
+    NB.who = 1; try { if (whoNames().length >= 2) whoAmI(true); } catch (e) { }
+  }
+  function nbSales() {
+    if (typeof S === "undefined" || S.owner || !S.me || NB.sel > Date.now() - 3000) return;
+    var cu = "", sh = ""; try { cu = curCashier(); sh = curShift(); } catch (e) { return; }
+    if (SALES_ONLY.indexOf(cu) < 0 || sh === "مبيعات") return;
+    NB.sel = Date.now(); try { fwSel("cShift", "مبيعات"); cwRender(); } catch (e) { }
+  }
+  function nbTick() { nbCss(); nbNav(); nbMore(); nbMenu(); nbWho(); nbSales(); }
+  function tick() { try { tab(); sales(); } catch (e) { } try { svTick(); } catch (e) { } try { plxTick(); } catch (e) { } try { pluLoad(false); } catch (e) { } try { jdxTick(); } catch (e) { } try { jcTick(); } catch (e) { } try { jcNav(); } catch (e) { } try { pvTick(); } catch (e) { } try { ztTick(); } catch (e) { } try { nbTick(); } catch (e) { } }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", tick); else tick();
   setInterval(tick, 1000); tick(); var tk0 = setInterval(tick, 150); setTimeout(function () { clearInterval(tk0); }, 8000);
 })();
