@@ -1771,7 +1771,7 @@ export default {
             }
             let ll = posLocParse(tx);
             if (!ll) { const um = /https?:\/\/[^\s]+/.exec(tx); if (um) { try { const rr = await fetch(um[0], { redirect: "follow" }); ll = posLocParse(rr.url) || posLocParse((await rr.text()).slice(0, 300000)); } catch (e) { } } }
-            if (!ll) return pg(false, "ما وصلني شيء مفهوم", "شارك موقع العميل من الواتساب، أو صورة إيصال التحويل.");
+            if (!ll) { try { const fx = (f && typeof f !== "string") ? f : null; await writeDoc(env, "diag", "sh" + Date.now().toString(36), { at: Date.now(), stage: "shareNoMatch", path: p, who: (me && me.email) || "", keys: [...fd.keys()].join(","), title: String(fd.get("title") || "").slice(0, 150), text: String(fd.get("text") || "").slice(0, 400), fname: fx ? fx.name : "", ftype: fx ? fx.type : "", fsize: fx ? fx.size : -1, ua: String(req.headers.get("user-agent") || "").slice(0, 120) }); } catch (e) { } } if (!ll) return pg(false, "ما وصلني شيء مفهوم", "شارك موقع العميل من الواتساب، أو صورة إيصال التحويل.");
             const lc = posLocCalc(ll[0], ll[1]); if (lc.d > 40) return pg(false, "الموقع بعيد جداً", "المسافة " + lc.d + " كم عن المحل — تأكد من الموقع.");
             const now = Date.now(); let lid = "l" + hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ll[0].toFixed(5) + "," + ll[1].toFixed(5)))).slice(0, 20);
             const ex = await env.DB.prepare("SELECT data FROM docs WHERE col='poloc' AND id=?").bind(lid).first();
