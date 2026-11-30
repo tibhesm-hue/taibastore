@@ -97,6 +97,7 @@ async function rewSelf(env, u) { try { const r = await env.DB.prepare("SELECT v 
 function rewRedact(col, id, data, self) {
   data = data || {};
   if (col === "rewreg") return data.h ? Object.assign({}, data, { h: rewStub(data.h) }) : data;
+  if (id === "cfg") { const em = {}, src = data.emps || {}; for (const n of Object.keys(src)) { const e = src[n] || {}; em[n] = n === self ? e : Object.assign(rewHas(e) ? { salesScope: e.salesScope || "shop" } : {}, e.leave ? { leave: e.leave } : {}, e.discPct != null && e.discPct !== "" ? { discPct: e.discPct } : {}); } return Object.assign({}, data, { emps: em }); }
   if (id.indexOf("pin_") === 0) return { h: rewStub(data.h), at: data.at };
   if (id.indexOf("oldp_") === 0) return { hs: [], at: data.at };
   if (id.indexOf("pay_") === 0 || id.indexOf("exc_") === 0) return self && data.emp === self ? data : null;
