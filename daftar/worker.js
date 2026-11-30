@@ -1206,9 +1206,38 @@ async function posSlMerge(env, day, x) {
 const jdKey = c => { const k = String(c || "").replace(/\D/g, "").replace(/^0+/, ""); return k || String(c || ""); };
 async function jdCur(env) { const r = await env.DB.prepare("SELECT id,data FROM docs WHERE col='jard' AND json_extract(data,'$.st')='open' ORDER BY at DESC LIMIT 1").first(); return r ? Object.assign(JSON.parse(r.data), { id: r.id }) : null; }
 async function jdRows(env, id) { return ((await env.DB.prepare("SELECT id,data FROM docs WHERE col=?").bind("jardc/" + id).all()).results || []).map(x => JSON.parse(x.data)); }
+/* owner 30 Nov: in الجرد an item with no photo cannot be counted until it is photographed — «has a photo» is the same test the ledger uses (cashier photo of the barcode under a year, an uploaded photo by name, or the price-page sheet photo) */
+let JDPH = null;
+async function jdPhLoad(env) {
+  if (JDPH && Date.now() - JDPH.t < 60000) return JDPH;
+  const rd = async id => { const r = await env.DB.prepare("SELECT data FROM docs WHERE col='pgimg' AND id=?").bind(id).first(); try { return r ? JSON.parse(r.data) : {}; } catch (e) { return {}; } };
+  const [m, a, b] = await Promise.all([rd("main"), rd("i0"), rd("i1")]), nm = s => String(s || "").replace(/\s+/g, " ").trim(), nu = new Set(), ni = new Map();
+  for (const k of Object.keys(m.upl || {})) nu.add(nm(k));
+  for (const o of [a.idx || {}, b.idx || {}]) for (const k of Object.keys(o)) ni.set(nm(k), o[k]);
+  JDPH = { t: Date.now(), z: m.z || [], cph: m.cph || {}, nu, ni, nm }; return JDPH;
+}
+async function jdHasPh(env, code, name) {
+  try {
+    const P = await jdPhLoad(env), c = P.cph[jdKey(code)]; if (c && c.id && Date.now() - (+c.at || 0) < 365 * 864e5) return true;
+    for (const k of [P.nm(name), P.nm(code)]) { if (!k) continue; if (P.nu.has(k)) return true; const i = P.ni.get(k); if (i != null && P.z[Math.floor(i / 25)]) return true; }
+    return false;
+  } catch (e) { return true; }
+}
 async function posJardApi(env, req, me, p, q) {
   if (!p.startsWith("/api/pos/jard")) return null;
   const c = await posCat(env), total = c.by.size;
+  if (p === "/api/pos/jard/ph") { const code = String(q.get("code") || "").trim().slice(0, 40), w = c.by.get(code), nm = w ? String(w[1] || "") : String(q.get("name") || ""); return json({ ok: true, has: await jdHasPh(env, code, nm) }); }
+  if (p === "/api/pos/jard/photo" && req.method === "POST") {
+    const code = String(q.get("code") || "").trim().slice(0, 40), w = c.by.get(code), nm = (w ? String(w[1] || "") : String(q.get("name") || "")).replace(/\s+/g, " ").trim().slice(0, 120), un = me.name || me.email, now = Date.now();
+    if (!code) return json({ ok: false, err: "code" });
+    const buf = await req.arrayBuffer(), mime = String(req.headers.get("Content-Type") || "image/jpeg").split(";")[0];
+    if (!buf.byteLength || buf.byteLength > 12 * 1048576 || !/^image\//.test(mime)) return json({ ok: false, err: "img" });
+    const r = await putAsset(env, "d" + now.toString(36) + rnd().slice(0, 10), buf, mime);
+    const mr = await env.DB.prepare("SELECT data FROM docs WHERE col='pgimg' AND id='main'").first(); let M = {}; try { if (mr) M = JSON.parse(mr.data); } catch (e) { }
+    const cph = Object.assign({}, M.cph || {}), upl = Object.assign({}, M.upl || {}); cph[jdKey(code)] = { id: r.id, at: now, by: un }; if (nm) upl[nm] = r.id;
+    await writeDoc(env, "pgimg", "main", Object.assign({}, M, { upl, cph })); JDPH = null;
+    return json({ ok: true, id: r.id });
+  }
   if (p === "/api/pos/jard") {
     const cur = await jdCur(env); if (!cur) return json({ ok: true, cur: null, total });
     const R = await jdRows(env, cur.id), us = {}; for (const x of R) for (const u in (x.by || {})) us[u] = (us[u] || 0) + 1;
@@ -1225,6 +1254,7 @@ async function posJardApi(env, req, me, p, q) {
     if (!cur) { const id = "j" + now.toString(36); cur = { st: "open", at: now, by: un, day: posDay(now) }; await writeDoc(env, "jard", id, cur); cur.id = id; }
     const w = c.by.get(code), nm = String(o.name || "").replace(/\s+/g, " ").trim().slice(0, 120);
     if (!w && !nm) return json({ ok: false, err: "name" });
+    if (!(await jdHasPh(env, code, w ? String(w[1] || "") : nm))) return json({ ok: false, err: "photo" });
     const ex = await env.DB.prepare("SELECT data FROM docs WHERE col=? AND id=?").bind("jardc/" + cur.id, code).first();
     const row = ex ? JSON.parse(ex.data) : { code, name: w ? String(w[1] || "") : nm, q: 0, by: {}, at0: now };
     const cid = String(o.cid || "").slice(0, 40); if (cid && Array.isArray(row.cids) && row.cids.includes(cid)) return json({ ok: true, row, jid: cur.id, dup: true });

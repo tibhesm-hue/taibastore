@@ -365,6 +365,7 @@
       + '<div id="jcCur" hidden style="margin-top:10px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;padding:10px">'
       + '<b id="jcName" style="font-size:1.2em;display:block"></b><input type="text" id="jcNameIn" placeholder="اكتب اسم الصنف" hidden style="width:100%"><div class="small muted" id="jcCode" dir="ltr" style="text-align:right"></div>'
       + '<button type="button" class="btn sm ghost" data-jcren style="margin-top:4px">✏️ تعديل الاسم</button>'
+      + '<div id="jcPh" hidden style="margin-top:8px"></div>'
       + '<div id="jcPW" hidden><div class="small" style="margin-top:8px">سعر البيع</div><input type="text" id="jcP" inputmode="decimal" style="width:100%;font-size:1.3em;font-weight:800;text-align:center"></div>'
       + '<div class="small" id="jcQL" style="margin-top:8px">العدد الموجود على الرف</div><input type="text" id="jcN" inputmode="decimal" style="width:100%;font-size:1.6em;font-weight:800;text-align:center">'
       + '<button type="button" class="btn" data-jcsave style="' + BS + '">احفظ</button></div>'
@@ -381,6 +382,35 @@
     if (isNew) { g("jcWarn").innerHTML = "🔊 باركود <b dir=ltr>" + esc(code) + "</b> غير مسجل — اكتب اسمه وسعره وعدده وينضاف"; g("jcWarn").hidden = false; jcBeep(false); g("jcNameIn").focus(); }
     else { g("jcWarn").hidden = true; jcBeep(true); setTimeout(function () { g("jcN").focus(); }, 50); }
     g("jcCur").scrollIntoView({ block: "center", behavior: "smooth" });
+    jcPhCheck(code, name);
+  }
+  /* owner 30 Nov: an item with no photo cannot be counted until the counter photographs it */
+  function jcPhUi(need, id) {
+    var g = function (id2) { return document.getElementById(id2); }, B = g("jcPh"); if (!B) return; JC.needPh = !!need;
+    if (need) { B.hidden = false; B.innerHTML = '<div style="background:#fef2f2;border:1px solid #fca5a5;color:#991b1b;border-radius:10px;padding:8px"><b>الصنف بلا صورة، صوّره أولاً</b><button type="button" class="btn" data-jcph style="display:block;width:100%;margin-top:6px;padding:14px 12px;border-radius:12px;font-size:1.1em;font-weight:800;text-align:center">📷 صوّر الصنف</button><div class="small" id="jcPhS" style="margin-top:4px"></div></div>'; }
+    else if (id) { B.hidden = false; B.innerHTML = '<div style="display:flex;gap:10px;align-items:center"><img src="/_blob/' + esc(id) + '" style="width:56px;height:56px;object-fit:contain;border-radius:8px;border:1px solid var(--line,#e5e7eb);background:#fff"><div><b style="color:#15803d">تمت إضافة الصورة</b><br><button type="button" class="btn sm ghost" data-jcph>إعادة التصوير</button></div></div>'; }
+    else { B.hidden = true; B.innerHTML = ""; }
+    var sb = document.querySelector("[data-jcsave]"), ni = g("jcN"); if (sb) { sb.disabled = !!need; sb.textContent = need ? "احفظ (يُفتح بعد الصورة)" : "احفظ"; } if (ni) ni.disabled = !!need;
+  }
+  function jcPhCheck(code, name) {
+    JC.needPh = false; jcPhUi(false); var c0 = code;
+    jcGet("/api/jard/ph?code=" + encodeURIComponent(code) + "&name=" + encodeURIComponent(name || "")).then(function (j) { if (!JC.c || JC.c.c !== c0) return; if (j && j.ok && !j.has) jcPhUi(true); }).catch(function () { });
+  }
+  function jcPhShot(f) {
+    if (!f || !JC.c) return; var code = JC.c.c, nm = JC.c.n || "", S2 = document.getElementById("jcPhS"); if (S2) S2.textContent = "⏳ ترتفع الصورة…";
+    var url = URL.createObjectURL(f), im = new Image();
+    im.onerror = function () { if (S2) S2.textContent = "ما قدرت أفتح الصورة — صوّر مرة ثانية"; };
+    im.onload = function () {
+      var k = Math.min(1, 1280 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement("canvas"); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+      c.toBlob(function (b) {
+        if (!b) { if (S2) S2.textContent = "ما انرفعت الصورة — صوّر مرة ثانية"; return; }
+        fetch(jcQ("/api/jard/photo?code=" + encodeURIComponent(code) + "&name=" + encodeURIComponent(nm)), { method: "POST", credentials: "same-origin", headers: { "Content-Type": "image/jpeg" }, body: b }).then(function (r) { return r.json(); }).then(function (j) {
+          if (!JC.c || JC.c.c !== code) return;
+          if (j && j.ok) { jcPhUi(false, j.id); var ni = document.getElementById("jcN"); if (ni) ni.focus(); } else { jcPhUi(true); var S3 = document.getElementById("jcPhS"); if (S3) S3.textContent = "ما انرفعت الصورة — حاول مرة ثانية"; }
+        }).catch(function () { var S3 = document.getElementById("jcPhS"); if (S3) S3.textContent = "تعذّر الاتصال — حاول مرة ثانية"; });
+      }, "image/jpeg", 0.82);
+    };
+    im.src = url;
   }
   function jcFind(t) {
     jm("find");
@@ -479,6 +509,7 @@
   }
   function jcSave() {
     if (!JC.c || JC.busy) return; var g = function (id) { return document.getElementById(id); };
+    if (JC.needPh) { alert("الصنف بلا صورة، صوّره أولاً"); return; }
     var v = String(g("jcN").value || "").trim().replace(/[٠-٩]/g, function (d) { return d.charCodeAt(0) - 1632; }).replace(/[٫,]/g, ".");
     if (v === "" || isNaN(+v) || +v < 0 || (+v === 0 && !JC.set)) { g("jcN").focus(); return; }
     if (!JC.cid) JC.cid = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -487,8 +518,9 @@
     jm("save"); JC.busy = true; var sb = document.querySelector("[data-jcsave]"); sb.disabled = true; sb.textContent = "⏳ يحفظ…";
     fetch(jcQ("/api/jard/count"), { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: JC.c.c, q: +v, set: JC.set, cid: JC.cid, p: pv, name: nm && nm !== JC.c.n ? nm : (JC.set ? JC.c.n : "") }) }).then(function (r) { return r.json(); }).then(function (j) {
       if (j.ok) { jm("saved"); JC.cid = null; jcBeep(true); jm("beeped"); g("jcCur").hidden = true; g("jcWarn").hidden = true; g("jcIn").value = ""; JC.c = null; g("jcProg").innerHTML = '<b style="color:#15803d">✓ ' + esc(j.row.rn || j.row.name) + ' · المجموع ' + j.row.q + '</b>'; jcLoad(true); }
+      else if (j.err === "photo") { jcPhUi(true); alert("الصنف بلا صورة، صوّره أولاً"); }
       else if (j.err === "price") { g("jcPW").hidden = false; g("jcP").focus(); alert("اكتب سعر البيع"); } else alert(j.err === "name" ? "اكتب اسم الصنف" : "ما انحفظ، جرّب مرة ثانية");
-    }).catch(function () { alert("تعذّر الاتصال، جرّب مرة ثانية"); }).then(function () { JC.busy = false; sb.disabled = false; sb.textContent = "احفظ"; });
+    }).catch(function () { alert("تعذّر الاتصال، جرّب مرة ثانية"); }).then(function () { JC.busy = false; sb.disabled = !!JC.needPh; sb.textContent = JC.needPh ? "احفظ (يُفتح بعد الصورة)" : "احفظ"; });
   }
   function jcLoad(keepMsg) {
     jcGet("/api/jard").then(function (j) { if (!j.ok) return; var n = j.n || 0, T = j.total || 0, pc = T ? Math.min(100, Math.round(n / T * 100)) : 0, P = document.getElementById("jcProg");
@@ -506,6 +538,7 @@
     var t = e.target; if (!t.closest) return;
     
     
+    if (t.closest("[data-jcph]")) { var fi2 = document.getElementById("jcPhF"); if (!fi2) { fi2 = document.createElement("input"); fi2.type = "file"; fi2.accept = "image/*"; fi2.setAttribute("capture", "environment"); fi2.id = "jcPhF"; fi2.style.display = "none"; fi2.addEventListener("change", function () { var f = fi2.files && fi2.files[0]; fi2.value = ""; if (f) jcPhShot(f); }); document.body.appendChild(fi2); } fi2.click(); return; }
     if (t.closest("[data-jcback]")) { jcClose(); return; }
     if (t.closest("[data-jccam]")) { jcCam(); return; } if (t.closest("[data-jcphoto]")) { /* owner 29 Nov: every barcode read is live like «امسح بالكاميرا» */ if (!JC.cam) jcCam(); return; jcCamStop(); var fi = document.getElementById("jcFile"); if (!fi) { fi = document.createElement("input"); fi.type = "file"; fi.accept = "image/*"; fi.setAttribute("capture", "environment"); fi.id = "jcFile"; fi.style.display = "none"; document.body.appendChild(fi); fi.addEventListener("change", function () { var f = fi.files && fi.files[0]; fi.value = ""; if (f) jcRead(f); }); } fi.click(); return; }
     if (t.closest("[data-jcfind]")) { jcFind(document.getElementById("jcIn").value); return; }

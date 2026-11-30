@@ -143,6 +143,7 @@ tr.last td{background:#f0fdf4}
       <button id="jdRen" style="margin-top:6px;border:1px solid #cfd8df;border-radius:8px;background:#fff;padding:3px 10px;font-family:inherit;font-size:13px">✏️ تعديل الاسم</button></div>
      <div style="text-align:center"><div style="color:#6b7884;font-size:13px" id="jdQL">العدد</div><input id="jdN" inputmode="decimal" dir="ltr" style="width:150px;height:58px;border:2px solid #1d4ed8;border-radius:12px;font-size:28px;font-weight:700;text-align:center"></div>
     </div>
+    <div id="jdPh" style="display:none;margin-top:8px"></div>
     <div style="color:#6b7884;font-size:13px;margin-top:6px" id="jdHint">اكتب العدد واضغط Enter — ينضاف على اللي قبله</div>
    </div>
   </div>
@@ -729,13 +730,29 @@ $("scBack").onclick=()=>view("main");
 /* stocktake (الجرد): scan → count → Enter; unknown barcode → name + count; name fix kept for the owner */
 let JD={c:null,set:false,back:"main",kT:[],t:null,hits:[]};
 function jdOpen(){JD.back=SHIFT||ME.owner?"main":"open";view("jard");jdClear();jdLoad();setTimeout(()=>$("jdQ").focus(),50)}
-function jdClear(){JD.c=null;JD.set=false;$("jdCur").style.display="none";$("jdWarn").style.display="none";$("jdQ").value="";$("jdDrop").style.display="none";$("jdQ").focus()}
+function jdClear(){JD.c=null;JD.needPh=false;try{jdPhUi(false)}catch(e){}JD.set=false;$("jdCur").style.display="none";$("jdWarn").style.display="none";$("jdQ").value="";$("jdDrop").style.display="none";$("jdQ").focus()}
 function jdShow(c,isNew,set,q){JD.c={c:c.c,n:c.n,nw:!!isNew,cid:"j"+Date.now().toString(36)+Math.random().toString(36).slice(2,8)};JD.set=!!set;$("jdDrop").style.display="none";$("jdCur").style.display="block";
  $("jdName").textContent=c.n||"";$("jdName").style.display=isNew?"none":"block";$("jdNameIn").style.display=isNew?"block":"none";$("jdNameIn").value=isNew?"":(c.n||"");
  $("jdRen").style.display=isNew?"none":"";$("jdCode").textContent=c.c;$("jdN").value=set&&q!=null?q:"";
  $("jdQL").textContent=set?"العدد الصحيح":"العدد";$("jdHint").textContent=set?"اكتب العدد الصحيح كاملاً واضغط Enter — يستبدل اللي قبله":"اكتب العدد واضغط Enter — ينضاف على اللي قبله";
  if(isNew){$("jdWarn").innerHTML="🔊 باركود <b dir=ltr>"+esc(c.c)+"</b> غير مسجل — اكتب اسمه وعدده وينضاف";$("jdWarn").style.display="block";beep(false);setTimeout(()=>$("jdNameIn").focus(),30)}
- else{$("jdWarn").style.display="none";setTimeout(()=>{$("jdN").focus();$("jdN").select()},30)}}
+ else{$("jdWarn").style.display="none";setTimeout(()=>{$("jdN").focus();$("jdN").select()},30)}
+ jdPhCheck(c.c,c.n)}
+/* owner 30 Nov: an item with no photo cannot be counted until the counter photographs it */
+function jdPhUi(need,id){JD.needPh=!!need;const B=$("jdPh");
+ if(need){B.style.display="block";B.innerHTML='<div style="background:#fef2f2;border:1px solid #fca5a5;color:#991b1b;border-radius:10px;padding:8px"><b>الصنف بلا صورة، صوّره أولاً</b><button type="button" data-jdph style="display:block;width:100%;margin-top:6px;padding:14px 12px;border-radius:12px;border:2px solid #991b1b;background:#fff;font-family:inherit;font-size:17px;font-weight:800;color:#991b1b">📷 صوّر الصنف</button><div id="jdPhS" style="font-size:13px;margin-top:4px"></div></div>'}
+ else if(id){B.style.display="block";B.innerHTML='<div style="display:flex;gap:10px;align-items:center"><img src="/_blob/'+esc(id)+'" style="width:56px;height:56px;object-fit:contain;border-radius:8px;border:1px solid #dfe5ea;background:#fff"><div><b style="color:#15803d">تمت إضافة الصورة</b><br><button type="button" data-jdph style="border:1px solid #cfd8df;border-radius:8px;background:#fff;padding:3px 10px;font-family:inherit;font-size:13px">إعادة التصوير</button></div></div>'}
+ else{B.style.display="none";B.innerHTML=""}
+ $("jdN").disabled=!!need;$("jdN").style.opacity=need?".4":"1"}
+async function jdPhCheck(c,n){JD.needPh=false;jdPhUi(false);try{const j=await api("/api/pos/jard/ph?code="+encodeURIComponent(c)+"&name="+encodeURIComponent(n||""),{},6000);if(JD.c&&JD.c.c===c&&j&&j.ok&&!j.has)jdPhUi(true)}catch(e){}}
+function jdPhShot(f){if(!f||!JD.c)return;const code=JD.c.c,nm=JD.c.n||"",S2=$("jdPhS");if(S2)S2.textContent="⏳ ترتفع الصورة…";const im=new Image(),u=URL.createObjectURL(f);
+ im.onerror=()=>{if($("jdPhS"))$("jdPhS").textContent="ما قدرت أفتح الصورة — صوّر مرة ثانية"};
+ im.onload=()=>{const k=Math.min(1,1280/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement("canvas");c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);
+  c.toBlob(async b=>{if(!b){if($("jdPhS"))$("jdPhS").textContent="ما انرفعت الصورة — صوّر مرة ثانية";return}
+   try{const j=await api("/api/pos/jard/photo?code="+encodeURIComponent(code)+"&name="+encodeURIComponent(nm),{method:"POST",headers:{"Content-Type":"image/jpeg"},body:b},30000);if(!JD.c||JD.c.c!==code)return;
+    if(j&&j.ok){jdPhUi(false,j.id);$("jdN").focus()}else{jdPhUi(true);if($("jdPhS"))$("jdPhS").textContent="ما انرفعت الصورة — حاول مرة ثانية"}}
+   catch(e){if($("jdPhS"))$("jdPhS").textContent="تعذّر الاتصال — حاول مرة ثانية"}},"image/jpeg",.82)};im.src=u}
+$("jdPh").addEventListener("click",e=>{if(!e.target.closest("[data-jdph]"))return;let fi=$("jdPhF");if(!fi){fi=document.createElement("input");fi.type="file";fi.accept="image/*";fi.setAttribute("capture","environment");fi.id="jdPhF";fi.style.display="none";fi.addEventListener("change",()=>{const f=fi.files&&fi.files[0];fi.value="";if(f)jdPhShot(f)});document.body.appendChild(fi)}fi.click()});
 function jdFind(t){t=String(t).trim();if(!t)return;const x=byCode(t);if(x){jdShow(x,false);return}
  if(/^\d{4,}$/.test(t)){jdShow({c:t,n:""},true);return}jdDropShow(t)}
 function jdDropShow(t){const k=norm(t),L=CAT.filter(x=>x.k.includes(k)||x.c===t).slice(0,10);JD.hits=L;const d=$("jdDrop");
@@ -748,11 +765,11 @@ $("jdNameIn").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefaul
 $("jdRen").onclick=()=>{$("jdName").style.display="none";$("jdNameIn").style.display="block";$("jdRen").style.display="none";$("jdNameIn").focus();$("jdNameIn").select()};
 $("jdN").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();jdSave()}else if(e.key==="Escape")jdClear()});
 let jdBusy=false;
-async function jdSave(){if(!JD.c||jdBusy)return;const v=$("jdN").value.trim().replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632).replace(/[٫,]/g,".");
+async function jdSave(){if(!JD.c||jdBusy)return;if(JD.needPh){toast("الصنف بلا صورة، صوّره أولاً",2500);return}const v=$("jdN").value.trim().replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632).replace(/[٫,]/g,".");
  if(v===""||isNaN(+v)||(+v===0&&!JD.set)){toast("اكتب العدد");$("jdN").focus();return}
  const nm=$("jdNameIn").style.display!=="none"?$("jdNameIn").value.trim():"";if(JD.c.nw&&!nm){toast("اكتب اسم الصنف");$("jdNameIn").focus();return}
  jdBusy=true;try{const j=await api("/api/pos/jard/count",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:JD.c.c,q:+v,set:JD.set,cid:JD.c.cid,name:nm&&(nm!==JD.c.n||JD.c.nw)?nm:""})});
-  if(j.ok){beep(true);toast("✓ "+(j.row.rn||j.row.name)+" · المجموع "+j.row.q,2200);jdClear();jdLoad()}else toast(j.err==="name"?"اكتب اسم الصنف":"ما انحفظ، جرّب مرة ثانية",2500)}
+  if(j.ok){beep(true);toast("✓ "+(j.row.rn||j.row.name)+" · المجموع "+j.row.q,2200);jdClear();jdLoad()}else if(j.err==="photo"){jdPhUi(true);toast("الصنف بلا صورة، صوّره أولاً",2500)}else toast(j.err==="name"?"اكتب اسم الصنف":"ما انحفظ، جرّب مرة ثانية",2500)}
  catch(e){toast("تعذّر الاتصال، جرّب مرة ثانية",2500)}jdBusy=false}
 let JDM=[];
 async function jdLoad(){try{const j=await api("/api/pos/jard");if(!j.ok)return;const n=j.n||0,T=j.total||0,pc=T?Math.min(100,Math.round(n/T*100)):0;
