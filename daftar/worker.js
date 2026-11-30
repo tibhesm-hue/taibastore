@@ -1159,8 +1159,11 @@ async function shRecOf(env, pr) {
 /* owner 29 Nov: the name the cashier picked when he opened the shift (logs carry it, not the POS account name) */
 async function posNm(env, me) { try { const s = await posShiftCur(env, me.email); if (s && s.u) return s.u; } catch (e) { } return me.name || me.email; }
 async function posShiftCur(env, email) {
-  const r = await env.DB.prepare("SELECT id,data FROM docs WHERE col='posshift' AND json_extract(data,'$.by')=? AND json_extract(data,'$.st')='open' ORDER BY at DESC LIMIT 1").bind(email).first();
-  if (!r) return null; const d = JSON.parse(r.data); d.id = r.id; return d;
+  const r = await env.DB.prepare("SELECT id,data FROM docs WHERE col='posshift' AND json_extract(data,'$.by')=? AND json_extract(data,'$.st') IN ('open','joined') ORDER BY at DESC LIMIT 1").bind(email).first();
+  if (!r) return null; const d = JSON.parse(r.data); d.id = r.id;
+  /* owner 30 Nov: a cashier who picks a name whose shift is already open (same name, same branch, another account) joins that shift — he works on it, his invoices count in it, and closing it closes both */
+  if (d.st === "joined") { const m = await env.DB.prepare("SELECT id,data FROM docs WHERE col='posshift' AND id=? AND json_extract(data,'$.st')='open'").bind(String(d.join || "")).first(); if (!m) return null; const md = JSON.parse(m.data); md.id = m.id; return md; }
+  return d;
 }
 /* owner 24 Nov: the cashier closes in the ledger from his phone; POS invoices join the day's invoice list the closing balances against (same shape as Smart Life: [time, id, ref, total, paid, user]) */
 /* owner 24 Nov: the sales chart (and rewards) read slsales/<month>; the ledger's own POS sales join Smart Life's there, by branch, hour and cashier (read-time merge, nothing stored twice) */
@@ -1332,6 +1335,9 @@ async function posShiftApi(env, req, me, p, q, br, B) {
     const now = Date.now(), id = "sh" + now.toString(36) + rnd().slice(0, 6);
     let who = String(o.who || "").trim(); if (who) { let L = []; try { const cr = await env.DB.prepare("SELECT data FROM docs WHERE col='settings' AND id='main'").first(); L = (cr && JSON.parse(cr.data).cashiers) || []; } catch (e) { } if (!L.map(x => String(x).trim()).includes(who)) who = ""; }
     const d = { by: me.email, u: who ? (br === "del" ? who : who + " مبيعات") : (me.name || me.email), br, st: "open", openAt: now, day: posDay(now), float: fl, dev: String(o.dev || "").slice(0, 24) || null };
+    /* owner 30 Nov: same name + same branch already open on another account → join it (never a second shift for the same cashier) */
+    { const mm = await env.DB.prepare("SELECT id,data FROM docs WHERE col='posshift' AND json_extract(data,'$.st')='open' AND json_extract(data,'$.br')=? AND json_extract(data,'$.u')=? AND json_extract(data,'$.by')<>? AND json_extract(data,'$.openAt')>? ORDER BY json_extract(data,'$.openAt') ASC LIMIT 1").bind(br, d.u, me.email, now - 3 * 864e5).first();
+      if (mm) { const md = JSON.parse(mm.data); md.id = mm.id; await writeDoc(env, "posshift", id, { by: me.email, u: d.u, br, st: "joined", join: mm.id, openAt: now, day: d.day, dev: d.dev }); return json({ ok: true, shift: md, joined: true }); } }
     await writeDoc(env, "posshift", id, d); d.id = id; return json({ ok: true, shift: d });
   }
   if (p === "/api/pos/shift/close" && req.method === "POST") {
@@ -1355,6 +1361,8 @@ async function posShiftApi(env, req, me, p, q, br, B) {
     const lv = o.left != null && posR2(+o.left) >= 0 && posR2(+o.left) < 1e7 ? posR2(+o.left) : null;
     const d = Object.assign({}, cur, o.drawer ? { dev: String(o.drawer).slice(0, 24) } : {}, lv != null ? { left: lv, leftAt: now, leftAll: !!o.all } : (o.v2 ? { hv: 1 } : {}), { st: "closed", closeAt: now, counted: noCnt ? null : { cash, card }, exp, diff: noCnt ? null : { cash: posR2(cash - exp.cash), card: posR2(card - exp.card) } }); delete d.id;
     await writeDoc(env, "posshift", cur.id, d);
+    /* owner 30 Nov: closing a shift closes every shift joined to it, in the same moment (one balance for all) */
+    await env.DB.prepare("UPDATE docs SET data=json_set(data,'$.st','merged','$.mergedAt',?), v=v+1, at=? WHERE col='posshift' AND json_extract(data,'$.st')='joined' AND json_extract(data,'$.join')=?").bind(now, now, cur.id).run();
     return json({ ok: true, shift: { id: cur.id, u: d.u, br: d.br, openAt: d.openAt, closeAt: now, float: d.float, counted: d.counted, n, rn } });
   }
   /* owner 26 Nov: handover — the next cashier sees the float he received (the drawer's count by the one before him) */
@@ -1380,7 +1388,7 @@ async function posShiftApi(env, req, me, p, q, br, B) {
     if (!me.owner) return json({ ok: false }, 403);
     const re = /^\d{4}-\d{2}-\d{2}$/, f = re.test(q.get("f") || "") ? q.get("f") : posDay(), t = re.test(q.get("t") || "") ? q.get("t") : f;
     const r = (await env.DB.prepare("SELECT id,data FROM docs WHERE col='posshift' AND json_extract(data,'$.day')>=? AND json_extract(data,'$.day')<=? ORDER BY at DESC LIMIT 200").bind(f, t).all()).results || [];
-    return json({ ok: true, shifts: r.map(x => Object.assign(JSON.parse(x.data), { id: x.id })) });
+    return json({ ok: true, shifts: r.map(x => Object.assign(JSON.parse(x.data), { id: x.id })).filter(x => x.st !== "joined" && x.st !== "merged") });
   }
   return null;
 }
