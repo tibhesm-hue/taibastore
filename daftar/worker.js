@@ -126,6 +126,24 @@ async function writeDoc(env, col, id, data) {
   ]);
   return at;
 }
+/* owner 30 Nov: every cashier's price edits are approved by default and change in the POS at once (Smart Life is no longer used) */
+async function slqAutoOk(env, id, d) {
+  if (!d || d.status !== "await") return;
+  const items = (Array.isArray(d.items) ? d.items : []).filter(it => it && it.code);
+  if (!items.length) return;
+  const c = await posCat(env), now = Date.now();
+  const nr = await env.DB.prepare("SELECT data FROM docs WHERE col='posnm' AND id='main'").first(); let no = { m: {} }; try { if (nr) no = JSON.parse(nr.data); } catch (e) { } no.m = no.m || {}; no.p = no.p || {}; no.n = no.n || {}; no.pb = no.pb || {};
+  let ch = 0;
+  for (const it of items) {
+    if (it.add || it.photoOnly || it.offerOnly) continue;
+    const code = String(it.code), w = c.by.get(code), pr = +it.newPrice; if (!w || !(pr > 0 && pr <= 5000)) continue;
+    if (pr !== +w[2]) { if (no.p[code] === undefined || +w[2] !== +no.p[code]) { if (no.n[code]) delete no.pb[code]; else no.pb[code] = +w[2]; } no.p[code] = pr; if (no.n[code]) no.n[code][2] = no.n[code][6] = pr; ch++; }
+    const nm = String(it.newName || "").replace(/\s+/g, " ").trim(); if (nm.length >= 2 && nm !== String(w[1] || "")) { no.m[code] = nm; if (no.n[code]) no.n[code][1] = nm; ch++; }
+  }
+  if (ch) { no.at = now; await writeDoc(env, "posnm", "main", no); POSCAT = null; }
+  await writeDoc(env, "slqok", id, { items, at: now });
+  await writeDoc(env, "slq", id, { ...d, status: "done", doneAt: now, approvedAt: now, approvedBy: "تلقائي", result: "✅ اعتُمد تلقائياً وطُبّق في نقاط البيع", res: items.map(it => ({ code: it.code, shop: "ok", del: "ok" })) });
+}
 async function dbOp(env, u, o) {
   const op = o.op;
   if (op === "query") {
@@ -151,7 +169,7 @@ async function dbOp(env, u, o) {
   if (op === "set" && !u.owner && /^months\/\d{4}-\d{2}\/closings$/.test(d.col) && isObj(o.data) && !(o.data.pos && o.data.pos.shift) && String(o.data.date || "") >= "2026-11-26") { const ex = await env.DB.prepare("SELECT 1 x FROM docs WHERE col=? AND id=?").bind(d.col, d.id).first(); if (!ex) throw new Error("old_closing_blocked"); }
   /* owner 27 Nov: one closing per POS shift — a second one for the same shift is refused, and a saved closing always marks its shift as balanced */
   if (op === "set" && !u.owner && /^months\/\d{4}-\d{2}\/closings$/.test(d.col) && isObj(o.data) && o.data.pos && o.data.pos.shift) { const sx = await env.DB.prepare("SELECT 1 x FROM docs WHERE col='posshift' AND id=?").bind(String(o.data.pos.shift)).first(); if (!sx) throw new Error("old_closing_blocked"); const dup = await env.DB.prepare("SELECT id FROM docs WHERE col LIKE 'months/%/closings' AND id<>? AND json_extract(data,'$.pos.shift')=? LIMIT 1").bind(d.id, String(o.data.pos.shift)).first(); if (dup) throw new Error("dup_closing"); }
-  if (op === "set") { if (!isObj(o.data)) throw new Error("invalid_argument"); const at0 = await writeDoc(env, d.col, d.id, o.data); if (/^months\/\d{4}-\d{2}\/closings$/.test(d.col)) { try { await shRecHeal(env, o.data, d.id, u); } catch (e) { } } return { at: at0 }; }
+  if (op === "set") { if (!isObj(o.data)) throw new Error("invalid_argument"); const at0 = await writeDoc(env, d.col, d.id, o.data); if (d.col === "slq" && !u.owner) { try { await slqAutoOk(env, d.id, o.data); } catch (e) { } } if (/^months\/\d{4}-\d{2}\/closings$/.test(d.col)) { try { await shRecHeal(env, o.data, d.id, u); } catch (e) { } } return { at: at0 }; }
   if (op === "update") {
     const r = await env.DB.prepare("SELECT data FROM docs WHERE col=? AND id=?").bind(d.col, d.id).first();
     if (!r || !isObj(o.data)) throw new Error("invalid_argument");
