@@ -758,7 +758,96 @@
     fetch("/api/pos/voids/seen", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(function () { PV.at = 0; pvLoad(); }).catch(function () { b.disabled = false; });
   });
   function pvTick() { if (Date.now() - PV.at > 30000) pvLoad(); else pvDraw(); }
-  function tick() { try { tab(); sales(); } catch (e) { } try { svTick(); } catch (e) { } try { plxTick(); } catch (e) { } try { pluLoad(false); } catch (e) { } try { jdxTick(); } catch (e) { } try { jcTick(); } catch (e) { } try { jcNav(); } catch (e) { } try { pvTick(); } catch (e) { } try { ztTick(); } catch (e) { } }
+
+  /* owner 30 Nov («ابن الان»): the cashier's bottom bar = الدرج | الأصناف | الموردون والمصروفات | المزيد. The top squares of the cashier screen (sxCl) are split by group:
+     الدرج = الدرج، الموازنات، السندات، عملاء التوصيل · الأصناف = الجرد، تعديل الأسعار، الأسعار، الصلاحية، المخزون، الملصقات · الموردون والمصروفات = الموردون، المصروف، خصومات الشركات · المزيد = المكافآت + نقاط البيع.
+     The ledger asks «أنت مين؟» once when it opens; فوزي and محمد اليمني work on المبيعات only (no branch question). Staff only — the owner's screen is untouched. */
+  var NB = { g: "D", who: 0, sel: 0, css: null }, SALES_ONLY = ["فوزي", "محمد اليمني"];
+  var NBH = { D: ["xp", "sk", "as", "exp", "sup", "dsc", "nbx-jc", "nbx-sl", "nbx-lb"], I: ["drw", "mon", "rcpt", "dc", "exp", "sup", "dsc"], V: ["drw", "mon", "rcpt", "dc", "xp", "sk", "as", "nbx-jc", "nbx-sl", "nbx-lb"] };
+  function nbStaff() { try { return typeof S !== "undefined" && !S.owner && !!S.permsReady && !!S.me; } catch (e) { return false; } }
+  function nbCss() {
+    if (NB.css) return; NB.css = document.createElement("style");
+    var c = 'body.nbOn nav.tabs #posTab,body.nbOn nav.tabs #jcNavB,body.nbOn nav.tabs [data-go="rew"]{display:none!important}'
+      + 'body.nbI nav.tabs [data-go="close"][aria-selected=true],body.nbV nav.tabs [data-go="close"][aria-selected=true]{color:var(--muted)!important;background:none!important}'
+      + 'body.nbI nav.tabs #itNavB,body.nbV nav.tabs #vNavB,body.nbM nav.tabs #moreNavB{color:var(--brand)!important;background:var(--brand-soft)!important}'
+      + 'body.nbOn #cwMenu [data-lbopen],body.nbOn #cwMenu [data-cwsl]{display:none!important}#cwMenu>[data-k=x]{display:none!important}'
+      + '#moreBox{display:none}body.nbM #moreBox{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}#moreBox button{min-height:68px;border-radius:14px;font-size:15px;font-weight:800;position:relative}';
+    ["D", "I", "V"].forEach(function (g) { c += NBH[g].map(function (k) { return 'body.nb' + g + ' #sxCl [data-sx3="sxCl|' + k + '"]'; }).join(",") + '{display:none!important}'; });
+    NB.css.textContent = c; document.head.appendChild(NB.css);
+  }
+  function nbBtn(id, ico, txt, after, w) {
+    var b = document.getElementById(id);
+    if (!b) { b = document.createElement("button"); b.type = "button"; b.id = id; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", "false"); b.style.position = "relative"; b.innerHTML = '<span class="i">' + ico + '</span>' + txt; b.__new = 1; }
+    if (after) { if (after.nextSibling !== b) after.parentNode.insertBefore(b, after.nextSibling); } else if (b.parentNode !== w || w.lastChild !== b) w.appendChild(b);
+    return b;
+  }
+  function nbGo(g) { NB.g = g; nbBody(); }
+  function nbBody() { var c = document.body.classList; ["D", "I", "V", "M"].forEach(function (x) { c.toggle("nb" + x, NB.g === x); }); }
+  function nbNav() {
+    var on = nbStaff(), cl = document.body.classList; cl.toggle("nbOn", on);
+    var w = document.querySelector("nav.tabs .wrap"), c = w && w.querySelector('[data-go="close"]'); if (!w || !c) return;
+    if (!on) { ["itNavB", "vNavB", "moreNavB"].forEach(function (i) { var e = document.getElementById(i); if (e) e.hidden = true; }); return; }
+    var tn = c.lastChild; if (tn && tn.nodeType === 3 && tn.nodeValue !== "الدرج") tn.nodeValue = "الدرج";
+    var it = nbBtn("itNavB", "📦", "الأصناف", c, w), vb = nbBtn("vNavB", "🚚", "الموردون والمصروفات", it, w), mo = nbBtn("moreNavB", "➕", "المزيد", null, w);
+    [it, vb, mo].forEach(function (b) { b.hidden = false; });
+    if (it.__new) { it.__new = 0;
+      it.addEventListener("click", function () { nbGo("I"); try { if (S.tab !== "close") go("close"); } catch (e) { } setTimeout(function () { var t = document.querySelector('#sxCl [data-sx3="sxCl|xp"]'); if (t) t.click(); }, 150); try { window.scrollTo({ top: 0 }); } catch (e) { } }); }
+    if (vb.__new) { vb.__new = 0; vb.addEventListener("click", function () { nbGo("V"); try { go("supexp"); window.scrollTo({ top: 0 }); } catch (e) { } }); }
+    if (mo.__new) { mo.__new = 0; mo.addEventListener("click", function () { nbGo("M"); try { go("rew"); window.scrollTo({ top: 0 }); } catch (e) { } }); }
+    if (!w.__nb) { w.__nb = 1; w.addEventListener("click", function (e) { var x = e.target.closest && e.target.closest("button"); if (x && x.getAttribute("data-go") === "close") nbGo("D"); }, true); }
+    /* the group follows where the cashier really is */
+    try {
+      if (S.tab === "rew") { if (NB.g !== "M") nbGo("M"); }
+      else if (S.tab === "exp" || S.tab === "sup") { if (NB.g !== "V") nbGo("V"); }
+      else if (S.tab === "close") { var cw = (document.getElementById("tab-close") || {}).dataset; cw = cw && cw.cw; if (cw === "xp" || cw === "sk" || cw === "as") { if (NB.g !== "I") nbGo("I"); } else if (NB.g === "M" || (NB.g === "V" && S.tab === "close" && !window.__nbVk)) nbGo("D"); }
+      else if (NB.g === "M") nbGo("D");
+    } catch (e) { }
+    nbBody();
+    var n = 0; try { n = (cwXpList().length || 0) + (skWarnN() || 0) + (lbCount() || 0); } catch (e) { } pvBadge(it, n);
+  }
+  function nbMore() {
+    var R = document.getElementById("tab-rew"); if (!R || document.getElementById("moreBox")) return;
+    var d = document.createElement("div"); d.id = "moreBox";
+    d.innerHTML = '<button type="button" class="btn" data-more="rew">🎁 المكافآت</button><button type="button" class="btn ghost" data-more="pos">🖥️ نقاط البيع</button>';
+    R.insertBefore(d, R.firstChild);
+    d.addEventListener("click", function (e) { var x = e.target.closest && e.target.closest("[data-more]"); if (x && x.dataset.more === "pos") location.href = "/pos/"; });
+  }
+  /* extra squares on the cashier screen: الجرد، تعديل الأسعار، الملصقات (الأصناف) */
+  function nbTiles() {
+    var cl = document.getElementById("sxCl"); if (!cl || !nbStaff()) return;
+    var ref = cl.querySelector(".btn"); if (!ref) return;
+    [["lb", "الملصقات"], ["sl", "تعديل الأسعار"], ["jc", "الجرد"]].forEach(function (x) {
+      var e = cl.querySelector('[data-nbx="' + x[0] + '"]');
+      if (x[0] === "sl" && !(typeof can === "function" && can("close"))) { if (e) e.remove(); return; }
+      if (!e) { e = document.createElement("button"); e.type = "button"; e.className = ref.className.replace(/\b(on|cur|sel|f)\b/g, "").trim(); e.setAttribute("data-nbx", x[0]); e.setAttribute("data-sx3", "sxCl|nbx-" + x[0]); e.textContent = x[1]; cl.insertBefore(e, cl.firstChild); }
+    });
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-nbx]"); if (!b) return; e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+    var k = b.getAttribute("data-nbx");
+    try { if (k === "jc") { if (!JC.on) { jcOpen(); jcLoad(); } } else if (k === "lb") lbOpen(); else if (k === "sl") document.getElementById("slListBtn").click(); } catch (x) { }
+  }, true);
+  function nbMenu() {
+    var M = document.getElementById("cwMenu"); if (!M) return;
+    var cu = ""; try { cu = curCashier(); } catch (e) { }
+    var so = SALES_ONLY.indexOf(cu) >= 0;
+    for (var i = 0; i < M.children.length; i++) { var el = M.children[i], k = (so && (el.matches("[data-cwsh]") || (el.tagName === "H2" && (el.textContent || "").indexOf("أي درج") >= 0))) ? "x" : ""; if ((el.getAttribute("data-k") || "") !== k) { if (k) el.setAttribute("data-k", k); else el.removeAttribute("data-k"); } }
+    if (!M.__nbmo && window.MutationObserver) { M.__nbmo = 1; new MutationObserver(function () { try { nbMenu(); } catch (e) { } }).observe(M, { childList: true }); }
+  }
+  function nbWho() {
+    if (NB.who || typeof S === "undefined") return;
+    if (S.owner || !S.db || !S.permsReady || !S.me || !S.settings || !(S.settings.cashiers || []).length) return;
+    if (typeof whoAmI !== "function" || typeof whoNames !== "function") return;
+    NB.who = 1; try { if (whoNames().length >= 2) whoAmI(true); } catch (e) { }
+  }
+  function nbSales() {
+    if (typeof S === "undefined" || S.owner || !S.me || NB.sel > Date.now() - 3000) return;
+    var cu = "", sh = ""; try { cu = curCashier(); sh = curShift(); } catch (e) { return; }
+    if (SALES_ONLY.indexOf(cu) < 0 || sh === "مبيعات") return;
+    NB.sel = Date.now(); try { fwSel("cShift", "مبيعات"); cwRender(); } catch (e) { }
+  }
+  function nbTick() { nbCss(); nbNav(); nbMore(); nbTiles(); nbMenu(); nbWho(); nbSales(); }
+  function tick() { try { tab(); sales(); } catch (e) { } try { svTick(); } catch (e) { } try { plxTick(); } catch (e) { } try { pluLoad(false); } catch (e) { } try { jdxTick(); } catch (e) { } try { jcTick(); } catch (e) { } try { jcNav(); } catch (e) { } try { pvTick(); } catch (e) { } try { ztTick(); } catch (e) { } try { nbTick(); } catch (e) { } }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", tick); else tick();
   setInterval(tick, 1000); tick(); var tk0 = setInterval(tick, 150); setTimeout(function () { clearInterval(tk0); }, 8000);
 })();
