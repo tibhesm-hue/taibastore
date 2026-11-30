@@ -626,7 +626,7 @@
     var col = { o: "#15803d", p: "#b45309", e: "#c2410c" }, nm = { o: "وصلت", p: "معلّقة", e: "مرفوضة" };
     var bs = "padding:10px 4px;border-radius:12px;font-size:15px;border:1px solid var(--line,#e5e7eb);background:none";
     var h = '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0">' + ["o", "p", "e"].map(function (k) { return '<button type="button" data-zlf="' + k + '" style="' + bs + (ZL.f === k ? ";border:2px solid " + col[k] : "") + '"><b style="color:' + col[k] + ';font-size:20px">' + n[k] + '</b><div class="small">' + nm[k] + "</div></button>"; }).join("") + "</div>" +
-      '<div style="display:flex;justify-content:space-between;align-items:center;margin:2px 0 6px"><span class="small muted">' + (ZL.f === "all" ? "كل الفواتير" : "المعروض: " + nm[ZL.f]) + (ZL.f !== "all" ? ' · <a href="#" data-zlf="all">الكل</a>' : "") + '</span><button type="button" class="btn sm ghost" data-zlr="1">تحديث</button></div>';
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin:2px 0 6px"><span class="small muted">' + (ZL.f === "all" ? "كل الفواتير" : "المعروض: " + nm[ZL.f]) + (ZL.f !== "all" ? ' · <a href="#" data-zlf="all">الكل</a>' : "") + '</span><button type="button" class="btn sm ghost" data-zlr="1" aria-label="تحديث" style="font-size:22px;line-height:1;padding:6px 14px">&#8635;</button></div>';
     var rows = it.filter(function (x) { return ZL.f === "all" || ztKind(x) === ZL.f; });
     if (!rows.length) return h + '<div class="small muted" style="padding:8px 0">لا توجد فواتير.</div>';
     return h + rows.slice(0, 60).map(function (x) {
