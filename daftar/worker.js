@@ -89,7 +89,7 @@ const top = p => String(p).split("/")[0];
 const canRead = (u, col) => u.owner || !OWNER_READ.includes(top(col));
 const canWrite = (u, col) => u.owner || !OWNER_WRITE.includes(top(col));
 const isObj = x => x && typeof x === "object" && !Array.isArray(x);
-function merge(a, b) { const o = isObj(a) ? { ...a } : {}; for (const k of Object.keys(b)) o[k] = isObj(b[k]) && isObj(o[k]) ? merge(o[k], b[k]) : b[k]; return o; }
+function merge(a, b) { const o = isObj(a) ? { ...a } : {}; for (const k of Object.keys(b)) { /* owner 30 Nov: {__delete__:true} removes the key (the snapshot's «اعتمد الحذف» was merged INTO the record instead, so the record stayed and was flagged again) */ if (isObj(b[k]) && b[k].__delete__ === true) { delete o[k]; continue; } o[k] = isObj(b[k]) && isObj(o[k]) ? merge(o[k], b[k]) : b[k]; } return o; }
 function splitDoc(path) { const s = String(path || "").split("/"); if (s.length < 2 || s.length % 2 || s.some(x => !x)) return null; return { col: s.slice(0, -1).join("/"), id: s[s.length - 1] }; }
 function getf(o, f) { return String(f).split(".").reduce((x, k) => (x == null ? undefined : x[k]), o); }
 function cmp(a, b) { if (a === b) return 0; if (a === undefined) return 1; if (b === undefined) return -1; return a < b ? -1 : a > b ? 1 : 0; }
