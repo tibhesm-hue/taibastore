@@ -759,7 +759,10 @@ async function posCurGet(env) { const r = await env.DB.prepare("SELECT v FROM me
 async function posCurSet(env, id, name) { if (!id) { await env.DB.prepare("DELETE FROM meta WHERE k='pos_curcust'").run(); return; } await env.DB.prepare("INSERT OR REPLACE INTO meta (k,v) VALUES ('pos_curcust',?)").bind(JSON.stringify({ id, name, at: Date.now() })).run(); }
 async function posStrict(env) { const r = await env.DB.prepare("SELECT v FROM meta WHERE k='pos_strict'").first(); return !!(r && r.v === "1"); }
 async function posApi(env, req, me, p, q) {
-  const br = await posBrOf(env, me), B = POS_BR[br];
+  let br = await posBrOf(env, me);
+  /* owner 30 Nov: the branch follows the shift the cashier opened (he picks sales or delivery when he opens), not the account */
+  { const sc0 = await posShiftCur(env, me.email); if (sc0 && POS_BR[sc0.br]) br = sc0.br; }
+  const B = POS_BR[br];
   { const rr = await posRetApi(env, req, me, p, q, br, B); if (rr) return rr; }
   { const rs = await posShiftApi(env, req, me, p, q, br, B); if (rs) return rs; }
   { const ro = await posOrdersApi(env, req, me, p, br); if (ro) return ro; }
@@ -767,7 +770,7 @@ async function posApi(env, req, me, p, q) {
   /* owner 27 Nov: the ZATCA link mark on the sales POS (green working / red stopped + waiting invoices) */
   if (p === "/api/pos/zst") { const zq = await env.DB.prepare("SELECT v FROM meta WHERE k='zrq'").first(), rl = await env.DB.prepare("SELECT v FROM meta WHERE k='zt_relay'").first(); let n = 0, at = 0; try { n = (JSON.parse(zq ? zq.v : "[]") || []).length; } catch (e) { } try { at = rl ? (JSON.parse(rl.v).at || 0) : 0; } catch (e) { } return json({ ok: true, now: Date.now(), at, n }); }
   if (p === "/api/pos/plstats") { if (!me.owner) return json({ ok: false }, 403); return await ppStats(env, q); }
-  if (p === "/api/pos/me") { let shop = {}; try { const r = await env.DB.prepare("SELECT v FROM meta WHERE k='posshop'").first(); if (r) shop = JSON.parse(r.v); } catch (e) { } let drivers = [{ n: 1, name: "عبدالملك البنقالي" }, { n: 2, name: "محمد الهندي" }, { n: 3, name: "مالك" }]; try { const dr = await env.DB.prepare("SELECT data FROM docs WHERE col='settings' AND id='dlvdrv'").first(); const L = dr && JSON.parse(dr.data).list; if (Array.isArray(L) && L.length) drivers = L.filter(x => x.n <= 9); } catch (e) { } let cashiers = []; try { const cr = await env.DB.prepare("SELECT data FROM docs WHERE col='settings' AND id='main'").first(); const L = cr && JSON.parse(cr.data).cashiers; if (Array.isArray(L)) cashiers = L.map(x => String(x || "").trim()).filter(x => x && x !== "مالك").slice(0, 12); } catch (e) { } return json({ shop, drivers, cashiers, ok: true, email: me.email, name: me.name || me.email, owner: me.owner, br, brName: B.name, vat: B.vat, day: posDay() }); }
+  if (p === "/api/pos/me") { let shop = {}; try { const r = await env.DB.prepare("SELECT v FROM meta WHERE k='posshop'").first(); if (r) shop = JSON.parse(r.v); } catch (e) { } let drivers = [{ n: 1, name: "عبدالملك البنقالي" }, { n: 2, name: "محمد الهندي" }, { n: 3, name: "مالك" }]; try { const dr = await env.DB.prepare("SELECT data FROM docs WHERE col='settings' AND id='dlvdrv'").first(); const L = dr && JSON.parse(dr.data).list; if (Array.isArray(L) && L.length) drivers = L.filter(x => x.n <= 9); } catch (e) { } let cashiers = []; try { const cr = await env.DB.prepare("SELECT data FROM docs WHERE col='settings' AND id='main'").first(); const L = cr && JSON.parse(cr.data).cashiers; if (Array.isArray(L)) cashiers = L.map(x => String(x || "").trim()).filter(x => x && x !== "مالك").slice(0, 12); } catch (e) { } let cdel = ["أحمد", "عاصف"]; try { const cdr = await env.DB.prepare("SELECT v FROM meta WHERE k='pos_cashiers_del'").first(); const cl = cdr && JSON.parse(cdr.v); if (Array.isArray(cl) && cl.length) cdel = cl.map(x => String(x || "").trim()).filter(Boolean).slice(0, 12); } catch (e) { } return json({ shop, drivers, cashiers, cb: { shop: cashiers, del: cdel }, ok: true, email: me.email, name: me.name || me.email, owner: me.owner, br, brName: B.name, vat: B.vat, day: posDay() }); }
   if (p === "/api/pos/catv") { const c = await posCat(env); return json({ ok: true, at: c.at }); }
   if (p === "/api/pos/cat") {
     const c = await posCat(env), rows = [];
@@ -1332,9 +1335,10 @@ async function posShiftApi(env, req, me, p, q, br, B) {
   if (p === "/api/pos/shift/open" && req.method === "POST") {
     const cur = await posShiftCur(env, me.email); if (cur) return json({ ok: true, shift: cur });
     const o = await req.json().catch(() => ({})), fl = posR2(+o.float); if (!(fl >= 0 && fl < 1e6)) return json({ ok: false, err: "float" });
+    if (POS_BR[o.br]) br = o.br; /* owner 30 Nov: the branch he picked when opening */
     const now = Date.now(), id = "sh" + now.toString(36) + rnd().slice(0, 6);
-    let who = String(o.who || "").trim(); if (who) { let L = []; try { const cr = await env.DB.prepare("SELECT data FROM docs WHERE col='settings' AND id='main'").first(); L = (cr && JSON.parse(cr.data).cashiers) || []; } catch (e) { } if (!L.map(x => String(x).trim()).includes(who)) who = ""; }
-    const d = { by: me.email, u: who ? (br === "del" ? who : who + " مبيعات") : (me.name || me.email), br, st: "open", openAt: now, day: posDay(now), float: fl, dev: String(o.dev || "").slice(0, 24) || null };
+    let who = String(o.who || "").trim(); if (who) { let L = []; try { const cr = await env.DB.prepare("SELECT data FROM docs WHERE col='settings' AND id='main'").first(); L = (cr && JSON.parse(cr.data).cashiers) || []; } catch (e) { } if (br === "del") { try { const cdr = await env.DB.prepare("SELECT v FROM meta WHERE k='pos_cashiers_del'").first(); const cl = cdr && JSON.parse(cdr.v); L = Array.isArray(cl) && cl.length ? cl : ["أحمد", "عاصف"]; } catch (e) { L = ["أحمد", "عاصف"]; } } if (!L.map(x => String(x).trim()).includes(who)) who = ""; }
+    const d = { by: me.email, u: who ? (br === "del" ? who + " توصيل" : who + " مبيعات") : (me.name || me.email), br, st: "open", openAt: now, day: posDay(now), float: fl, dev: String(o.dev || "").slice(0, 24) || null };
     /* owner 30 Nov: same name + same branch already open on another account → join it (never a second shift for the same cashier) */
     { const mm = await env.DB.prepare("SELECT id,data FROM docs WHERE col='posshift' AND json_extract(data,'$.st')='open' AND json_extract(data,'$.br')=? AND json_extract(data,'$.u')=? AND json_extract(data,'$.by')<>? AND json_extract(data,'$.openAt')>? ORDER BY json_extract(data,'$.openAt') ASC LIMIT 1").bind(br, d.u, me.email, now - 3 * 864e5).first();
       if (mm) { const md = JSON.parse(mm.data); md.id = mm.id; await writeDoc(env, "posshift", id, { by: me.email, u: d.u, br, st: "joined", join: mm.id, openAt: now, day: d.day, dev: d.dev }); return json({ ok: true, shift: md, joined: true }); } }
@@ -1769,7 +1773,7 @@ export default {
         const who = String(q.get("who") || "").trim(), sh = String(q.get("sh") || "").trim(), br = sh === "توصيل" ? "del" : "shop";
         if (!who) return json({ ok: true, open: false });
         const r = (await env.DB.prepare("SELECT data FROM docs WHERE col='posshift' AND json_extract(data,'$.st')='open' AND json_extract(data,'$.br')=? AND json_extract(data,'$.openAt')>? ORDER BY at DESC LIMIT 20").bind(br, Date.now() - 3 * 864e5).all()).results || [];
-        const base = s => String(s || "").replace(/\s+مبيعات$/, "").trim();
+        const base = s => String(s || "").replace(/\s+(مبيعات|توصيل)$/, "").trim();
         const open = r.some(x => { try { return base(JSON.parse(x.data).u) === who; } catch (e) { return false; } });
         return json({ ok: true, open });
       }
