@@ -574,6 +574,8 @@ async function appPage(env) {
   for (const [x, y] of [["'العجوزات'+(c.cardDiff!=null?' (الحقيقي)':'')+': '+dTxt(d),'السبب: '", "(S.owner?'العجوزات'+(c.cardDiff!=null?' (الحقيقي)':'')+': '+dTxt(d):''),'السبب: '"]]) html = html.replace(x, () => y);
   /* owner 1 Dec: no «السحب الآلي» line in the closings list */
   html = html.replace("+l1+l2+", () => "+l2+");
+  /* owner 1 Dec: the product photo a cashier took (valid for a year) is shown to the cashier too on the photo-confirm screen, not only to the owner */
+  html = html.replace("function cphHTML(c){try{if(typeof S!=='undefined'&&!S.owner)return ''}catch(e){}return '<span", () => "function cphHTML(c){return '<span");
   html = html.replace("async function readMada(){\n  if(NO_SLIP_READ)return madaReset();", "async function readMada(){\n  if(false)return madaReset();").replace("🤖 Claude يقرأ إيصال موازنة المدى…", "يقرأ إيصال الشبكة…");
   const tag = MEM_TAB + '<script src="/shim.js?v=' + Math.floor(Date.now() / 600e3) + '"></script>' + CAP_SAMPLE + CAP_LOGOUT + CAP_PIN + '<script src="/posl.js?v=' + Math.floor(Date.now() / 600e3) + '" defer></script>' + '<script>if("serviceWorker"in navigator)navigator.serviceWorker.register("/sw.js").catch(function(){})</script>' + '<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#0e5a3c"><link rel="apple-touch-icon" href="/i192.png">';
   html = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, m => m + tag) : tag + html;
