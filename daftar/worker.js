@@ -572,6 +572,8 @@ async function appPage(env) {
   for (const [x, y] of [["+fmt(rec.invoices)+'</b></div>'+(rec.refunds?", "+fmt(rec.invoices)+'</b></div>'+clRetRow(rec)+(rec.refunds?"], ["R('− الفواتير النقدية ('+(c.invoiceCount||0)+')',fmt(c.invoices))+R('= الباقي'", "R('− الفواتير النقدية ('+(c.invoiceCount||0)+')',fmt(c.invoices))+(c.pos&&c.pos.exp&&+c.pos.exp.rn>0?R('<small>منها مرتجعات ('+c.pos.exp.rn+') مخصومة من المبيعات</small>',fmt(Math.abs(+c.pos.exp.ret||0))):'')+R('= الباقي'"], ["function clRsSty(on){", "function clRetRow(c){const e=c&&c.pos&&c.pos.exp;if(!e||!(+e.rn>0))return '';return '<div class=\"row small\"><span>منها مرتجعات ('+e.rn+') مخصومة من المبيعات</span><b class=\"num\">'+fmt(Math.abs(+e.ret||0))+'</b></div>'}\nfunction clRsSty(on){"]]) html = html.replace(x, () => y);
   /* owner 1 Dec: «العجوزات (الحقيقي)» لا تظهر في رسالة الموازنة عند الكاشير (تبقى عند المالك) */
   for (const [x, y] of [["'العجوزات'+(c.cardDiff!=null?' (الحقيقي)':'')+': '+dTxt(d),'السبب: '", "(S.owner?'العجوزات'+(c.cardDiff!=null?' (الحقيقي)':'')+': '+dTxt(d):''),'السبب: '"]]) html = html.replace(x, () => y);
+  /* owner 1 Dec: no «السحب الآلي» line in the closings list */
+  html = html.replace("+l1+l2+", () => "+l2+");
   html = html.replace("async function readMada(){\n  if(NO_SLIP_READ)return madaReset();", "async function readMada(){\n  if(false)return madaReset();").replace("🤖 Claude يقرأ إيصال موازنة المدى…", "يقرأ إيصال الشبكة…");
   const tag = MEM_TAB + '<script src="/shim.js?v=' + Math.floor(Date.now() / 600e3) + '"></script>' + CAP_SAMPLE + CAP_LOGOUT + CAP_PIN + '<script src="/posl.js?v=' + Math.floor(Date.now() / 600e3) + '" defer></script>' + '<script>if("serviceWorker"in navigator)navigator.serviceWorker.register("/sw.js").catch(function(){})</script>' + '<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#0e5a3c"><link rel="apple-touch-icon" href="/i192.png">';
   html = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, m => m + tag) : tag + html;
@@ -677,6 +679,7 @@ function slLv(D, days) {
 
 /* owner 24 Nov: pull Smart Life at once when a closing is opened/saved (slreq / slPending), not only on the 5-minute cron */
 async function slNow(env) {
+  return; /* owner 1 Dec: stopped */
   try {
     const r = await env.DB.prepare("SELECT v FROM meta WHERE k='slpull'").first();
     const at = r ? (JSON.parse(r.v).at || 0) : 0;
@@ -1665,7 +1668,7 @@ async function zRelayWatch(env) {
   } catch (e) { }
 }
 export default {
-  async scheduled(ev, env, ctx) { await init(env); ctx.waitUntil(zRelayWatch(env)); ctx.waitUntil(slPull(env)); ctx.waitUntil(ppTick(env)); ctx.waitUntil(gemSelf(env)); ctx.waitUntil(gwTick(env)); ctx.waitUntil(oldCopy(env)); },
+  async scheduled(ev, env, ctx) { await init(env); ctx.waitUntil(zRelayWatch(env)); /* owner 1 Dec: Smart Life auto-pull stopped (the ledger/POS is used now) */ ctx.waitUntil(ppTick(env)); ctx.waitUntil(gemSelf(env)); ctx.waitUntil(gwTick(env)); ctx.waitUntil(oldCopy(env)); },
   async fetch(req, env, ctx) {
     if (req.method === "OPTIONS") return new Response(null, { headers: cors });
     const u = new URL(req.url), p = u.pathname, q = u.searchParams;
