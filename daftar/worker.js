@@ -1100,6 +1100,17 @@ async function posApi(env, req, me, p, q) {
     for (const x of lrows) { const d = JSON.parse(x.data); if (d.at < Date.now() - 12 * 36e5) continue; if (d.inv && !me.owner) continue; locs.push({ id: x.id, at: d.at, t: d.t, d: d.d, lv: d.lv, fee0: d.fee0, fee1: d.fee1, lat: d.lat, lng: d.lng, free: !d.inv }); }
     list.sort((a, b) => b.at - a.at); return json({ ok: true, now: Date.now(), locs, strict: await posStrict(env), stale: list.filter(x => x.free && x.at < Date.now() - 72e5).length, list: me.owner ? list.slice(0, 40) : list.filter(x => x.free && x.at > Date.now() - 12 * 36e5) });
   }
+  /* owner 2 Dec: the owner deletes a transfer receipt that is not tied to an invoice (wrong or duplicate); it is logged in the red alerts counter */
+  if (p === "/api/pos/xfdel" && req.method === "POST") {
+    if (!me.owner) return json({ ok: false, err: "owner" }, 403);
+    const o = await req.json().catch(() => ({})), id = String(o.id || ""); if (!/^x[a-f0-9]{20}$/.test(id)) return json({ ok: false, err: "id" }, 400);
+    const rw = await env.DB.prepare("SELECT data FROM docs WHERE col='postr' AND id=?").bind(id).first(); if (!rw) return json({ ok: false, err: "none" });
+    const d = JSON.parse(rw.data); if (d.inv) return json({ ok: false, err: "used" });
+    const at = Date.now();
+    await env.DB.batch([env.DB.prepare("DELETE FROM docs WHERE col='postr' AND id=?").bind(id), env.DB.prepare("INSERT OR REPLACE INTO dels (col,id,at) VALUES (?,?,?)").bind("postr", id, at)]);
+    try { await writeDoc(env, "posvoid", ("xd" + id.slice(1, 15) + at.toString(36)).slice(0, 40), { kind: "del", lines: [["", "تحويل محذوف " + (d.amt || 0).toFixed(2) + (d.sender ? " · " + d.sender : "") + (d.t ? " · " + String(d.t).slice(0, 5) : ""), posR2(+d.amt || 0), 1]], amt: posR2(+d.amt || 0), n: 1, u: await posNm(env, me), by: me.email, br: d.br || "shop", day: posDay(at), t: posTime(at), at, seen: false }); } catch (e) { }
+    return json({ ok: true });
+  }
   if (p === "/api/pos/xfimg") { const id = String(q.get("id") || ""); if (!/^x[a-f0-9]{20}$/.test(id)) return json({ ok: false }, 400); const r = await getAsset(env, "xf:" + id); return r || json({ ok: false }, 404); }
   if (p === "/api/pos/day") {
     const day = /^\d{4}-\d{2}-\d{2}$/.test(q.get("d") || "") ? q.get("d") : posDay();
@@ -1984,16 +1995,17 @@ export default {
           if (f.size > 8e6) return pg(false, "الصورة كبيرة", "صوّرها بحجم أصغر.");
           const buf = await f.arrayBuffer(), id = "x" + hex(await crypto.subtle.digest("SHA-256", buf)).slice(0, 20), mime = /^image\//.test(f.type) ? f.type : "image/jpeg";
           const ex = await env.DB.prepare("SELECT data FROM docs WHERE col='postr' AND id=?").bind(id).first();
-          if (ex) { const d0 = JSON.parse(ex.data); if (!d0.inv && !d0.cust) return pg(true, "سبق تسجيل هذا الإيصال", "مبلغ " + d0.amt + " ر.س" + xfShopBtn(id, p, d0) + await posPickHtml(env, "xid", id, "حفظ عميل جديد لهذا التحويل")); return pg(true, "سبق تسجيل هذا الإيصال", "مبلغ " + d0.amt + " ر.س" + (d0.inv ? " — واستُخدم في فاتورة" : " — ينتظر في شاشة نقاط البيع") + xfShopBtn(id, p, d0)); }
+          if (ex) { const d0 = JSON.parse(ex.data); if (!d0.inv && !d0.cust) return pg(false, "إيصال مكرر — لا تضيفه مرة ثانية", "انتبه: هذا الإيصال مسجّل من قبل، لا تحسبه لفاتورة ثانية.<br>" + "مبلغ " + d0.amt + " ر.س" + xfShopBtn(id, p, d0) + await posPickHtml(env, "xid", id, "حفظ عميل جديد لهذا التحويل")); return pg(false, "إيصال مكرر — لا تضيفه مرة ثانية", "انتبه: هذا الإيصال مسجّل من قبل، لا تحسبه لفاتورة ثانية.<br>" + "مبلغ " + d0.amt + " ر.س" + (d0.inv ? " — واستُخدم في فاتورة" : " — ينتظر في شاشة نقاط البيع") + xfShopBtn(id, p, d0)); }
           const u8 = new Uint8Array(buf); let bin = ""; for (let i = 0; i < u8.length; i += 8192) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 8192));
           const PR = 'هذه صورة إيصال/إشعار تحويل بنكي (تطبيق بنك أو STC Pay أو غيره) مرسلة من عميل لمحل «أسواق طيبة». اقرأ الأرقام بدقة ولا تخمّن.\nأعد JSON فقط: {"isTransfer":true|false,"amount":0.00,"dateISO":"YYYY-MM-DD","time":"HH:MM","sender":"اسم المحوّل إن ظهر","bank":"اسم البنك إن ظهر","ref":"رقم المرجع/العملية إن ظهر"}\nإذا لم تكن الصورة إيصال تحويل فاجعل isTransfer=false.';
           let r = null, err = "";
           for (let i = 0; i < 2 && !(r && +r.amount > 0); i++) { try { const g = await gemRead(env, PR, [{ b64: btoa(bin), mime }], true); r = g && (g.json || g.data || g); await gemStat(env, true); } catch (e) { err = String(e && e.message || e); try { await gemStat(env, false, err); } catch (e2) { } } }
           if (!r || r.isTransfer === false || !(+r.amount > 0)) return pg(false, "ما قدرت أقرأ الإيصال", "تأكد أنها صورة إيصال تحويل واضحة وشاركها مرة ثانية.");
           const amt = Math.round(+r.amount * 100) / 100, now = Date.now();
-          { const rf = String(r.ref || "").slice(0, 40); if (rf.replace(/\D/g, "").length >= 6) { const dp = await env.DB.prepare("SELECT data FROM docs WHERE col='postr' AND json_extract(data,'$.ref')=? AND at>? ORDER BY at DESC LIMIT 1").bind(rf, now - 30 * 864e5).first(); if (dp) { const d0 = JSON.parse(dp.data); if (Math.abs((+d0.amt || 0) - amt) < 0.01) return pg(true, "سبق تسجيل هذا الإيصال", "مبلغ " + d0.amt + " ر.س" + (d0.inv ? " — واستُخدم في فاتورة" : " — ينتظر في شاشة نقاط البيع")); } } }
+          { const rf = String(r.ref || "").slice(0, 40); if (rf.replace(/\D/g, "").length >= 6) { const dp = await env.DB.prepare("SELECT data FROM docs WHERE col='postr' AND json_extract(data,'$.ref')=? AND at>? ORDER BY at DESC LIMIT 1").bind(rf, now - 30 * 864e5).first(); if (dp) { const d0 = JSON.parse(dp.data); if (Math.abs((+d0.amt || 0) - amt) < 0.01) return pg(false, "إيصال مكرر — لا تضيفه مرة ثانية", "انتبه: هذا الإيصال مسجّل من قبل، لا تحسبه لفاتورة ثانية.<br>" + "مبلغ " + d0.amt + " ر.س" + (d0.inv ? " — واستُخدم في فاتورة" : " — ينتظر في شاشة نقاط البيع")); } } }
+          { const rd = /^\d{4}-\d{2}-\d{2}$/.test(String(r.dateISO || "")) ? r.dateISO : "", rt = /^\d{1,2}:\d{2}/.test(String(r.time || "")) ? String(r.time).slice(0, 5) : "", sn = String(r.sender || "").slice(0, 60); if (rd && rt && sn) { const dq = await env.DB.prepare("SELECT data FROM docs WHERE col='postr' AND json_extract(data,'$.amt')=? AND json_extract(data,'$.dateISO')=? AND json_extract(data,'$.rt')=? AND json_extract(data,'$.sender')=? AND at>? LIMIT 1").bind(amt, rd, rt, sn, now - 30 * 864e5).first(); if (dq) { const d0 = JSON.parse(dq.data); return pg(false, "إيصال مكرر — لا تضيفه مرة ثانية", "انتبه: هذا الإيصال مسجّل من قبل، لا تحسبه لفاتورة ثانية.<br>" + "مبلغ " + d0.amt + " ر.س" + (d0.inv ? " — واستُخدم في فاتورة" : " — ينتظر في شاشة نقاط البيع")); } } }
           await putAsset(env, "xf:" + id, buf, mime);
-          await writeDoc(env, "postr", id, { at: now, day: posDay(now), t: posTime(now), amt, sender: String(r.sender || "").slice(0, 60), bank: String(r.bank || "").slice(0, 40), ref: String(r.ref || "").slice(0, 40), dateISO: /^\d{4}-\d{2}-\d{2}$/.test(String(r.dateISO || "")) ? r.dateISO : null, inv: null });
+          await writeDoc(env, "postr", id, { at: now, day: posDay(now), t: posTime(now), amt, sender: String(r.sender || "").slice(0, 60), bank: String(r.bank || "").slice(0, 40), ref: String(r.ref || "").slice(0, 40), rt: /^\d{1,2}:\d{2}/.test(String(r.time || "")) ? String(r.time).slice(0, 5) : "", dateISO: /^\d{4}-\d{2}-\d{2}$/.test(String(r.dateISO || "")) ? r.dateISO : null, inv: null });
           return pg(true, "تم تسجيل التحويل", "مبلغ " + amt + " ر.س" + xfShopBtn(id, p, null) + await posPickHtml(env, "xid", id, "حفظ عميل جديد لهذا التحويل"));
         } catch (e) { return pg(false, "تعذّر التسجيل", String(e && e.message || e).slice(0, 120)); }
       }
