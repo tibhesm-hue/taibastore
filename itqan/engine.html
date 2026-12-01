@@ -2320,7 +2320,7 @@ function vPubRw(only){
     R.sort(function(a,b){return b.v-a.v||(a.x.name||"").localeCompare(b.x.name||"","ar")});
     h+='<div class="card" style="margin-top:12px"><h2>'+secName(sec)+'</h2>';
     R.forEach(function(o,i){var e=ann&&res.stud&&res.stud[o.x.id];
-      h+='<div class="row"><span>'+(i+1)+'. '+esc(o.x.name)+(wdIn(o.x,cyc)?' <span class="muted">منسحب</span>':(lvOf(o.x)?' <span class="muted">'+esc(lvName(lvOf(o.x).k))+'</span>':''))+(e&&e.prize?' <span class="ok">+ جائزة '+SAR(e.prize)+'</span>':'')+(wk<0?paidTag(cyc,o.x.id,Math.floor(o.v)+((e&&+e.prize)||0),o.x.name):'')+'</span><b>'+SAR(wk<0?Math.floor(o.v):R2(o.v))+'</b></div>'});
+      h+='<div class="row"><span>'+(i+1)+'. '+esc(o.x.name)+(wdIn(o.x,cyc)?' <span class="muted">منسحب</span>':(lvOf(o.x)?' <span class="muted">'+esc(lvName(lvOf(o.x).k))+'</span>':''))+(e&&e.prize?' <span class="ok">+ جائزة '+SAR(e.prize)+'</span>':'')+(wk<0?paidTag(cyc,o.x.id,Math.floor(o.v)+((e&&+e.prize)||0),o.x.name):'')+'</span><b>'+(wk<0?'<span dir="ltr" style="white-space:nowrap">'+Math.floor(o.v)+'/'+FM(o.x)+'</span>':SAR(R2(o.v)))+'</b></div>'});
     h+='</div>';
   });
   return h+'<p class="muted" style="text-align:center">يُصرف في نهاية الدورة بمضاعفات '+(cfg.pStep||5)+'</p>';
