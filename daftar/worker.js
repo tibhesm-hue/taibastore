@@ -597,6 +597,8 @@ async function appPage(env) {
   for (const [x, y] of [["'العجوزات'+(c.cardDiff!=null?' (الحقيقي)':'')+': '+dTxt(d),'السبب: '", "(S.owner?'العجوزات'+(c.cardDiff!=null?' (الحقيقي)':'')+': '+dTxt(d):''),'السبب: '"]]) html = html.replace(x, () => y);
   /* owner 1 Dec: no «السحب الآلي» line in the closings list */
   html = html.replace("+l1+l2+", () => "+l2+");
+  /* owner 1 Dec: سطر المرتجعات يظهر أيضاً في رسالة الموازنة (واتساب وملفها) — كان في شاشة النتيجة وتفاصيل الموازنة فقط */
+  html = html.replace("'الفواتير النقدية: '+fmt(c.invoices)+(c.invoiceCount?' ('+c.invoiceCount+')':''),", () => "'الفواتير النقدية: '+fmt(c.invoices)+(c.invoiceCount?' ('+c.invoiceCount+')':''),(c.pos&&c.pos.exp&&+c.pos.exp.rn>0?'المرتجعات ('+c.pos.exp.rn+'): '+fmt(Math.abs(+c.pos.exp.ret||0)):''),");
   /* owner 1 Dec: the product photo a cashier took (valid for a year) is shown to the cashier too on the photo-confirm screen, not only to the owner */
   html = html.replace("function cphHTML(c){try{if(typeof S!=='undefined'&&!S.owner)return ''}catch(e){}return '<span", () => "function cphHTML(c){return '<span");
   /* owner 1 Dec: the PIN is checked on the server (the stored hash never reaches the phone); after a correct PIN the employee's own payouts are reloaded */
