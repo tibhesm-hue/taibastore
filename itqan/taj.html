@@ -16,7 +16,7 @@ h1{font-size:19px;font-weight:600;margin:4px 0 12px;text-align:center}
 .wk{display:flex;align-items:center;background:#fff;border:1px solid #e2dfd6;border-radius:10px;padding:10px 12px;margin-bottom:8px;cursor:pointer}
 .wk .nm{flex:1;font-weight:600;font-size:16px}
 .dt{width:18px;height:18px;border-radius:50%;margin:0 3px;display:inline-block;box-sizing:border-box}
-.d-ok{background:#1D9E75}.d-late{background:#BA7517}.d-redo{background:#378ADD}.d-rdn{background:#B5D4F4;border:2px solid #378ADD}.d-mk{background:#7F77DD}.d-no{background:#D3D1C7}.d-fut{border:1.5px solid #B4B2A9}
+.d-ok{background:#1D9E75}.d-late{background:#BA7517}.d-redo{background:#B5D4F4;border:2px solid #378ADD}.d-rdn{background:#378ADD}.d-mk{background:#7F77DD}.d-no{background:#D3D1C7}.d-fut{border:1.5px solid #B4B2A9}
 .pts{width:62px;text-align:left;font-weight:600;color:#3C3489}
 .lgd{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;font-size:12px;color:#666;margin-top:6px}
 .lgd i{width:10px;height:10px;border-radius:50%;display:inline-block;margin-left:4px;vertical-align:-1px}
@@ -2247,7 +2247,7 @@ function vPubSec(sec){
     }
   });
   h+='<div class="lgd"><span><i class="d-ok"></i>سليمة</span><span><i class="d-late"></i>متأخر</span><span><i class="d-redo"></i>عليه إعادة</span><span><i class="d-rdn"></i>أعاد</span>'+(PUBLIC?'':'<span><i class="d-mk"></i>عُوِّض</span>')+'<span><i class="d-no"></i>لم يُرسل</span></div>';
-  if((!PUBLIC||EDITOR||window.__shareOK||(window.ITQ&&window.__tjD)||(window.TCH&&TCH.length))&&R.length){var IC={ok:"✅",late:"🟠",redo:"🔵",rdn:"🔷",mk:"🟣",no:"⚪",fut:"▫️"},T=["*🏆 "+(F?"نقاط المتنافسات":"نقاط المتنافسين")+"*","*الأسبوع "+(ORD[wn]||wn+1)+" من الدورة "+(cyc+1)+"*","من "+fmt(ws)+" إلى "+fmt(addDays(ws,4)),""];
+  if((!PUBLIC||EDITOR||window.__shareOK||(window.ITQ&&window.__tjD)||(window.TCH&&TCH.length))&&R.length){var IC={ok:"✅",late:"🟠",redo:"🔷",rdn:"🔵",mk:"🟣",no:"⚪",fut:"▫️"},T=["*🏆 "+(F?"نقاط المتنافسات":"نقاط المتنافسين")+"*","*الأسبوع "+(ORD[wn]||wn+1)+" من الدورة "+(cyc+1)+"*","من "+fmt(ws)+" إلى "+fmt(addDays(ws,4)),""];
     R.forEach(function(o,i){T.push((i+1)+". *"+o.x.name+"*: "+o.w+" من 30");T.push("    "+D.map(function(d){return IC[dotCls(o.x.id,d,td)]||"▫️"}).join(" "))});
     T.push("");T.push("✅ سليمة  🟠 متأخر  🔵 عليه إعادة  🔷 أعاد  ⚪ لم يُرسل");
     h+='<button type="button" class="btn" data-gimg="'+sec+'|'+ws+'" style="margin-top:12px;background:#3C3489;font-size:17px;padding:13px">🖼️ اعرض درجات الأسبوع '+(ORD[wn]||wn+1)+' للتصوير</button><div id="gprev"></div><a class="btn sec" target="_blank" rel="noopener" href="https://wa.me/?text='+encodeURIComponent(T.join("\n"))+'" style="margin-top:8px;font-size:15px">📤 أو أرسلها نصاً في الواتساب</a>'}
