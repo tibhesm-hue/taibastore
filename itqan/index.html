@@ -1961,7 +1961,7 @@ function reportText(sec,d,word){
 }
 function rrect(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
 function redoDone(sid,d){var l=logs.filter(function(y){return y.sid===sid&&y.date===d})[0];if(!l)return false;var a=!l.rep,b=l.rrep===false&&!l.rno;return (a||b)&&!(a&&!l.rd)&&!(b&&!l.rrd)}
-function dayState(sid,d){var l=logs.filter(function(y){return y.sid===sid&&y.date===d})[0];return (!l||lapsed(l))?"no":(lPts(l)===4?"ok":(!lT(l)?"late":"redo"))}
+function dayState(sid,d){var l=logs.filter(function(y){return y.sid===sid&&y.date===d})[0];return (!l||lapsed(l))?"no":(grZero(l)?(!lT(l)?"late":"redo"):(lPts(l)===4?"ok":(!lT(l)?"late":"redo")))}
 var RC={ok:["#E1F5EE","#085041","#1D9E75"],late:["#FAEEDA","#633806","#BA7517"],redo:["#E6F1FB","#0C447C","#378ADD"],no:["#FCEBEB","#791F1F","#E24B4A"]};
 function drawReport(sec,d){
   var F=sec==="f",cyc=cycOf(d),cs=cycStart(cyc),wk=Math.max(0,Math.min(cfg.weeks-1,weekOf(cs,d))),ws=addDays(cs,wk*7);
@@ -2342,7 +2342,9 @@ function saveSum(){var V=visibleStudents(),c={s:0,n:0,late:0,redo:0,rlate:0,rred
 
 function ptsDay(l){if(!l||lapsed(l))return 0;var G=dayGr({id:l.sid},l.date);if(!G)return 0;var p=G.pt||{},dl=G.old?0:(l.time===false?1:0),dr=G.old?0:((l.rtime===false&&!l.rno)?1:0);if(p.p==null&&p.r==null){var T0=G.tot;return (T0&&T0.n>0&&!T0.p&&!T0.z)?Math.max(0,Math.round(T0.s/(T0.n*3)*6)-dl-dr):0}return Math.max(0,(+p.p||0)-dl)+Math.max(0,(+p.r||0)-dr)}
 function dotCls(sid,d,upto){var lg=logs.filter(function(y){return y.sid===sid&&y.date===d})[0];if(lapsed(lg)&&d<=upto)return "no";var k0=dotCls0(sid,d,upto);return k0==="redo"&&redoDone(sid,d)?"rdn":k0}
-function dotCls0(sid,d,upto){if(d>upto)return "fut";var l=logs.filter(function(y){return y.sid===sid&&y.date===d})[0];if(!l)return (d===upto||(cfg.trackFrom&&d<cfg.trackFrom))?"fut":"no";if(l.mk)return "mk";return lPts(l)===4?"ok":(!lT(l)?"late":"redo")}
+function dotCls0(sid,d,upto){if(d>upto)return "fut";var l=logs.filter(function(y){return y.sid===sid&&y.date===d})[0];if(!l)return (d===upto||(cfg.trackFrom&&d<cfg.trackFrom))?"fut":"no";if(l.mk)return "mk";if(grZero(l))return !lT(l)?"late":"redo";return lPts(l)===4?"ok":(!lT(l)?"late":"redo")}
+/* 2 Dec owner: تقييم «غير مجتاز» (0) من المعلمة يعني إعادة، فيظهر أزرق لا أخضر */
+function grZero(l){try{var G=dayGr({id:l.sid},l.date);return !!(G&&!G.old&&G.pt&&(G.pt.p===0||G.pt.r===0))}catch(e){return false}}
 function vPubCyc(sec){
   var td=todayStr(),cyc=selCyc(),cs=cycStart(cyc),F=sec==="f",W=+cfg.weeks||5;
   var L=students.filter(function(x){return secOf(x)===sec&&!goneBefore(x,cyc)});
