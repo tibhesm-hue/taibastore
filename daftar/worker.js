@@ -1320,7 +1320,7 @@ async function posRange(env, me, q) {
   for (const x of r) {
     const d = JSON.parse(x.data); if (!d || !d.day || d.day < f || d.day > t) continue;
     for (const s of [all, br[d.br] || (br[d.br] = z()), us[d.u] || (us[d.u] = z()), days[d.day] || (days[d.day] = z()), dbr[d.day + "|" + d.br] || (dbr[d.day + "|" + d.br] = z())]) {
-      if (d.kind === "ret") { s.rn++; s.ret = posR2(s.ret + d.total); } else s.n++;
+      if (d.kind === "ret") { s.rn++; s.ret = posR2(s.ret + d.total); } else { s.n++; if (d.dlv && +d.dlv.fee > 0) { s.f = posR2((s.f || 0) + (+d.dlv.fee)); s.fn = (s.fn || 0) + 1; } }
       s.total = posR2(s.total + d.total); s.cash = posR2(s.cash + d.cash); s.card = posR2(s.card + d.card); s.tr = posR2((s.tr || 0) + (d.tr || 0)); s.aj = posR2((s.aj || 0) + (d.aj || 0)); s.vat = posR2(s.vat + (d.vat || 0));
     }
   }

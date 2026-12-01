@@ -113,7 +113,7 @@
     var X = { s: { t: 0, n: 0 }, d: { t: 0, n: 0 }, any: false, day: {} }; try {
       var SG = (typeof S !== "undefined" && S.sgDays) || {}, SL = (typeof S !== "undefined" && S.sgLast) || null; Object.keys(SG).forEach(function (k) {
         if (!/^\d{4}-\d\d-\d\d$/.test(k) || k < R.f || k > R.t) return; var x = SG[k] || {}, dbr = (j && j.dbr) || {};
-        [["s", "shop"], ["d", "del"]].forEach(function (p) { var v = x[p[0]]; if (!Array.isArray(v) || dbr[k + "|" + p[1]]) return; var lv = SL && SL[p[0]] ? String(SL[p[0]]).slice(0, 10) : ""; if (!lv || k > lv || Math.abs(+v[0] || 0) > 60000) return; var t = (+v[0] || 0) + (+v[1] || 0), n = +v[3] || 0; if (!t && !n) return; X[p[0]].t += t; X[p[0]].n += n; X.any = true; var D = X.day[k] || (X.day[k] = { s: 0, d: 0 }); D[p[0]] += t; });
+        [["s", "shop"], ["d", "del"]].forEach(function (p) { var v = x[p[0]]; if (!Array.isArray(v) || dbr[k + "|" + p[1]]) return; var lv = SL && SL[p[0]] ? String(SL[p[0]]).slice(0, 10) : ""; if (!lv || k > lv || Math.abs(+v[0] || 0) > 60000) return; var t = (+v[0] || 0) + (+v[1] || 0), n = +v[3] || 0; if (!t && !n) return; X[p[0]].t += t; X[p[0]].n += n; if (p[0] === "d") { X.d.f = (X.d.f || 0) + (+x.f || 0); X.d.fn = (X.d.fn || 0) + (+x.fn || 0); } X.any = true; var D = X.day[k] || (X.day[k] = { s: 0, d: 0 }); D[p[0]] += t; });
       });
     } catch (e) { } return X;
   }
@@ -121,14 +121,14 @@
     var pb = document.getElementById("posBr"); if (!pb) return; var j = SV.data, A = svAcc(), R = svRange(), one = R.f === R.t, td = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);
     if (!j) { if (!pb.__h) pb.innerHTML = '<p class="empty">⏳ يحمّل…</p>'; return; }
     var z = { n: 0, total: 0, cash: 0, card: 0, rn: 0, ret: 0 }, a = A === "all" ? j.all : (j.br[A] || z), sh = j.br.shop || z, dl = j.br.del || z;
-    var XS = svSmart(j, R); if (XS.any) { sh = Object.assign({}, sh, { total: (sh.total || 0) + XS.s.t, n: (sh.n || 0) + XS.s.n }); dl = Object.assign({}, dl, { total: (dl.total || 0) + XS.d.t, n: (dl.n || 0) + XS.d.n }); a = A === "all" ? Object.assign({}, j.all, { total: (j.all.total || 0) + XS.s.t + XS.d.t, n: (j.all.n || 0) + XS.s.n + XS.d.n }) : (A === "shop" ? sh : dl); }
+    var XS = svSmart(j, R); if (XS.any) { sh = Object.assign({}, sh, { total: (sh.total || 0) + XS.s.t, n: (sh.n || 0) + XS.s.n }); dl = Object.assign({}, dl, { total: (dl.total || 0) + XS.d.t, n: (dl.n || 0) + XS.d.n, f: (dl.f || 0) + (XS.d.f || 0), fn: (dl.fn || 0) + (XS.d.fn || 0) }); a = A === "all" ? Object.assign({}, j.all, { total: (j.all.total || 0) + XS.s.t + XS.d.t, n: (j.all.n || 0) + XS.s.n + XS.d.n }) : (A === "shop" ? sh : dl); }
     var dys = Math.max(1, Math.floor((Date.parse(R.t < td ? R.t : td) - Date.parse(R.f)) / 864e5) + 1), dA = function (o) { return one ? "" : "<br>متوسط يومي " + f2((o.total || 0) / dys) + " · " + Math.round((o.n || 0) / dys) + " فاتورة"; };
     var lbl = one ? (R.f === td ? "مبيعات اليوم" : "مبيعات " + svDm(R.f)) : "المبيعات";
     var h = '<div class="small muted" style="margin:0 0 6px">' + svDm(R.f) + (one ? "" : " – " + svDm(R.t)) + (XS.any ? " · يشمل سمارت لايف قبل التحويل" : "") + ' · محدّث ' + (function (t) { var d = new Date(t), h = d.getHours(); return (h % 12 || 12) + ":" + String(d.getMinutes()).padStart(2, "0") + ":" + String(d.getSeconds()).padStart(2, "0") + (h < 12 ? " ص" : " م"); })(SV.got || Date.now()) + '</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'
       + svBox(lbl, f2(a.total), "نقدي " + f2(a.cash) + "<br>شبكة " + f2(a.card) + (a.tr ? "<br>تحويل " + f2(a.tr) : "") + (a.aj ? "<br>آجل " + f2(a.aj) : "") + (one ? "" : "<br>متوسط يومي " + f2((a.total || 0) / dys)))
       + svBox("عدد الفواتير", (a.n || 0).toLocaleString("en-US"), (a.n ? "متوسط الفاتورة " + f2((a.total) / a.n) : "") + (one ? "" : "<br>متوسط يومي " + Math.round((a.n || 0) / dys) + " فاتورة"))
       + svBox(BRN.shop, f2(sh.total), (sh.n || 0) + " فاتورة" + (sh.rn ? " · " + sh.rn + " مرتجع" : "") + dA(sh), "shop", A === "shop")
-      + svBox(BRN.del, f2(dl.total), (dl.n || 0) + " فاتورة" + (dl.rn ? " · " + dl.rn + " مرتجع" : "") + dA(dl), "del", A === "del")
+      + svBox(BRN.del, f2(dl.total), (dl.n || 0) + " فاتورة" + (dl.rn ? " · " + dl.rn + " مرتجع" : "") + dA(dl) + (dl.f > 0 ? '<div style="margin-top:6px;padding-top:6px;border-top:1px solid #d8d5ca;font-weight:700;color:#8a5a00">رسوم التوصيل ' + f2(dl.f) + " · " + (dl.fn || 0) + ' طلب</div><div>(ضمن مبيعات التوصيل)</div>' : ""), "del", A === "del")
       + '</div><a class="btn sm ghost" href="/pos/" style="display:block;margin-top:8px;text-align:center">فتح نقاط البيع</a>';
     if (pb.__h !== h) { pb.innerHTML = h; pb.__h = h; }
     svChart();
