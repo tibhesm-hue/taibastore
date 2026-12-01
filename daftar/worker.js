@@ -722,6 +722,9 @@ document.addEventListener('click',function(e){try{var t=e.target;if(!t||!t.close
   P.push(["x.cat!=='مبلغ مسلَّم'&&!x.pdel&&!x.salaf", "x.cat!=='مبلغ مسلَّم'&&!x.ownerHand&&!x.pdel&&!x.salaf"]);
   P.push(["if(S.cw==='oc'){M.innerHTML=window.ocWz?window.ocWz():'';return}", "if(S.cw==='ib'){M.innerHTML=window.ibWz?window.ibWz():'';return}if(S.cw==='oc'){M.innerHTML=window.ocWz?window.ocWz():'';return}"]);
   P.push(["#tab-close[data-cw=\"oc\"]>#cwMenu{display:block!important}", "#tab-close[data-cw=\"oc\"]>#cwMenu,#tab-close[data-cw=\"ib\"]>#cwMenu{display:block!important}"]);
+  /* owner 1 Dec: «تسليم نقد للمالك» is a tile like the others (half width, beside موازنة الإقفال), not a full-width bar */
+  P.push(["#cwMenu>[data-cwsh],#cwMenu>[data-cwgo=\"pay\"],#cwMenu>[data-cwgo=\"rec\"],#cwMenu>[data-cwgo=\"close\"],#cwMenu>[data-cwsl]{grid-column:auto;", "#cwMenu>[data-cwsh],#cwMenu>[data-cwgo=\"pay\"],#cwMenu>[data-cwgo=\"rec\"],#cwMenu>[data-cwgo=\"oc\"],#cwMenu>[data-cwgo=\"close\"],#cwMenu>[data-cwsl]{grid-column:auto;"]);
+  P.push(["#cwMenu>[data-cwgo=\"close\"]{background:#e6f0fb!important;color:#1d4ed8!important;border-color:#a9c7ee!important}", "#cwMenu>[data-cwgo=\"close\"]{background:#e6f0fb!important;color:#1d4ed8!important;border-color:#a9c7ee!important}#cwMenu>[data-cwgo=\"oc\"]{background:#fff3e0!important;color:#b45309!important;border:0.5px solid #f1cf9a!important}"]);
   P.push(["l.push(['sk','المخزون'+(w?' ('+w+')':'')]);", "l.push(['sk','المخزون'+(w?' ('+w+')':'')]);l.push(['ib','باركود داخلي']);"]);
   P.push(["if(/^(xp|sk|as)$/.test(k)){cwGo(k);return}", "if(/^(xp|sk|as|ib)$/.test(k)){cwGo(k);return}"]);
   P.push(["else if(cw==='xp'||cw==='sk'||cw==='as'){", "else if(cw==='xp'||cw==='sk'||cw==='as'||cw==='ib'){"]);
