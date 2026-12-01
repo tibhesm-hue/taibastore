@@ -608,6 +608,8 @@ async function appPage(env) {
     ["if(ph.length&&S.downloads){$('waGo').textContent='٢- '+$('waGo').textContent;$('waSub').textContent+=' ثم أرفق الصورة من 📎 ← المعرض قبل الإرسال.'}", "if(ph.length){$('waGo').textContent+=' (صورة ومعها الرسالة)';$('waSub').textContent='إرسال الفاتورة إلزامي. تنفتح مشاركة الجوال بالصورة ومعها الرسالة؛ اختر الواتساب ثم القروب واضغط إرسال.'}"],
     ["const x=curPend;if(x&&x.kind==='close'&&window.clShareImg){ev.preventDefault();if(!(await window.clShareImg(x.c)))return}", "const x=curPend;if(x&&x.kind==='close'&&window.clShareImg){ev.preventDefault();if(!(await window.clShareImg(x.c)))return}\n  else if(x&&x.kind==='inv'){const ph=Array.isArray(x.photo)?x.photo:(x.photo?[x.photo]:[]);if(ph.length){ev.preventDefault();let fs=x.__fs||[];if(!fs.length){try{fs=await Promise.all(ph.map(async(id,i)=>{const r=await fetch('/_blob/'+id,{credentials:'same-origin'});if(!r.ok)throw 0;const b=await r.blob();const ty=b.type||'image/jpeg';return new File([b],'invoice'+(i+1)+'.'+(ty.indexOf('pdf')>=0?'pdf':ty.indexOf('png')>=0?'png':'jpg'),{type:ty})}));x.__fs=fs}catch(e){toast('ما قدرت أجهّز صورة الفاتورة، جرّب مرة ثانية');return}}if(navigator.canShare&&navigator.canShare({files:fs})){try{await navigator.share({files:fs,text:x.text})}catch(e2){if(!(e2&&e2.name==='AbortError'))toast('اضغط الإرسال مرة ثانية');return}}else{try{window.open($('waGo').href,'_blank')}catch(e3){}}}}"]
   ]) html = html.replace(x, () => y);
+  /* owner 1 Dec («ابنه»): «إعادة عد النقد» — الكاشير يعيد عدّ النقد المتروك فقط عند عجز النقد، خلال 12 ساعة من الإقفال؛ الفايض والمطابق مقفل (يتم في /api/recount) */
+  for (const [x, y] of [["clRsG(rec,'cash')+'<hr", "clRsG(rec,'cash')+clRcBox(rec,S.lastClose&&S.lastClose.id)+'<hr"], ["function clRsSty(on){", "function clRcBox(c,id){try{if(S.owner||!c||c.cashDiff==null||+c.cashDiff>-0.01||c.slPending)return '';id=id||c.id;if(!id)return '';if(Date.now()-(+c.at||Date.now())>43200000)return '';return '<div class=\"rcbox\" data-rcid=\"'+esc(id)+'\" style=\"width:100%;margin:6px 0\"><button type=\"button\" class=\"btn sm ghost\" data-rcopen=\"1\">إعادة عد النقد</button><div class=\"rcf\" hidden style=\"margin-top:6px\"><div class=\"small muted\" style=\"margin-bottom:4px\">عدّ النقد اللي تركته في الدرج مرة ثانية واكتب المبلغ</div><div style=\"display:flex;gap:6px\"><input type=\"text\" inputmode=\"decimal\" class=\"rcv\" placeholder=\"النقد بعد العد\" style=\"flex:1\"><button type=\"button\" class=\"btn sm\" data-rcsave=\"1\">حفظ العد</button></div><div class=\"small rcm\" style=\"margin-top:4px\"></div></div></div>'}catch(e){return ''}}\ndocument.addEventListener('click',async e=>{const t=e.target.closest&&e.target.closest('[data-rcopen],[data-rcsave]');if(!t)return;const bx=t.closest('.rcbox');if(!bx)return;if(t.dataset.rcopen){const f=bx.querySelector('.rcf');f.hidden=!f.hidden;return}\nconst inp=bx.querySelector('.rcv'),m=bx.querySelector('.rcm'),v=toNum(inp.value);if(inp.value.trim()===''||!(v>=0)){m.textContent='اكتب المبلغ بعد العد';return}t.disabled=true;\ntry{const r=await fetch('/api/recount',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:bx.dataset.rcid,counted:v})});const j=await r.json().catch(()=>({}));\nif(j.ok){toast('✓ انحفظ العد الجديد');if(j.locked){bx.innerHTML='<div class=\"small\" style=\"font-weight:800;color:var(--good)\">✓ انحفظ العد الجديد</div>'}else{m.innerHTML='✓ انحفظ العد · فرق النقد الآن '+diffPill(j.cashDiff);inp.value='';t.disabled=false}}\nelse{t.disabled=false;m.textContent=j.err==='locked'?'ما عاد يمكن إعادة العد':j.err==='late'?'انتهت مهلة إعادة العد (12 ساعة)':j.err==='same'?'نفس العدد السابق':'ما انحفظ — حاول مرة ثانية'}}catch(x){t.disabled=false;m.textContent='ما انحفظ — تأكد من الاتصال'}});\nfunction clRsSty(on){"], ["+R('المحاسب',esc(c.cashier)+(c.shift?' ('+esc(c.shift)+')':''))", "+clRcBox(c,c.id)+R('المحاسب',esc(c.cashier)+(c.shift?' ('+esc(c.shift)+')':''))"]]) html = html.replace(x, () => y);
   html = html.replace("async function readMada(){\n  if(NO_SLIP_READ)return madaReset();", "async function readMada(){\n  if(false)return madaReset();").replace("🤖 Claude يقرأ إيصال موازنة المدى…", "يقرأ إيصال الشبكة…");
   const tag = MEM_TAB + '<script src="/shim.js?v=' + Math.floor(Date.now() / 600e3) + '"></script>' + CAP_SAMPLE + CAP_LOGOUT + CAP_VIEWAS + CAP_PIN + '<script src="/posl.js?v=' + Math.floor(Date.now() / 600e3) + '" defer></script>' + '<script>if("serviceWorker"in navigator)navigator.serviceWorker.register("/sw.js").catch(function(){})</script>' + '<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#0e5a3c"><link rel="apple-touch-icon" href="/i192.png">';
   html = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, m => m + tag) : tag + html;
@@ -1984,6 +1986,40 @@ export default {
         }
         const r = (await env.DB.prepare("SELECT email,uid,name,at FROM users ORDER BY at").all()).results || [];
         return json({ ok: true, users: r });
+      }
+      /* owner 1 Dec («ابنه»): the cashier recounts the cash he left, only while his cash difference is a DEFICIT, within 12 hours of the closing; a surplus/balanced result is locked. Every count is kept in the closing and an alert goes to the owner. */
+      if (p === "/api/recount" && req.method === "POST") {
+        if (!me) return json({ ok: false }, 401);
+        if (me.owner && !me.viewAs) return json({ ok: false, err: "owner" }, 403);
+        if (me.viewAs) return json({ ok: false, err: "view" }, 403);
+        const o = await req.json().catch(() => ({})), id = String(o.id || "").slice(0, 60), nc = r2(+o.counted);
+        if (!id || !(nc >= 0) || nc > 1e6) return json({ ok: false, err: "bad" }, 400);
+        const row = await env.DB.prepare("SELECT col,data FROM docs WHERE id=? AND col LIKE 'months/%/closings'").bind(id).first(); if (!row || !/^months\/\d{4}-\d{2}\/closings$/.test(row.col)) return json({ ok: false, err: "none" }, 404);
+        const c = JSON.parse(row.data), now = Date.now();
+        if (!(c.pos && c.pos.shift) || c.cashDiff == null) return json({ ok: false, err: "na" }, 409);
+        if (!(+c.cashDiff <= -0.01)) return json({ ok: false, err: "locked" }, 409);
+        if (now - (+c.at || 0) > 12 * 3600e3) return json({ ok: false, err: "late" }, 409);
+        const oc = +c.counted || 0, delta = r2(nc - oc); if (Math.abs(delta) < 0.005) return json({ ok: false, err: "same" }, 409);
+        const u = Object.assign({}, c), nd = r2((+c.cashDiff || 0) + delta);
+        u.counted = nc; u.leave = Math.max(0, r2((+c.leave || 0) + delta)); u.cashDiff = nd; u.diff = r2((+c.diff || 0) + delta);
+        if (c.slDone && c.slDone.calc && c.slDone.calc.diff != null) u.slDone = Object.assign({}, c.slDone, { calc: Object.assign({}, c.slDone.calc, { diff: r2((+c.slDone.calc.diff || 0) + delta) }) });
+        if (Math.abs(nd) < 0.01 && c.needReason && Math.abs(u.diff) < 0.01) u.needReason = null;
+        const rcs = Array.isArray(c.recounts) ? c.recounts.slice() : []; if (!rcs.length) rcs.push({ at: +c.at || 0, counted: oc, cashDiff: +c.cashDiff, first: 1 });
+        rcs.push({ at: now, counted: nc, cashDiff: nd, by: me.email || null }); u.recounts = rcs;
+        const stmts = [];
+        let rcv = null;
+        if (c.leaveTaken) {
+          const rr = await env.DB.prepare("SELECT col,id,data FROM docs WHERE id=? AND col LIKE 'months/%/closings'").bind(String(c.leaveTaken)).first();
+          if (rr) { const r = JSON.parse(rr.data); r.float = r2((+r.float || 0) + delta); if (r.incl) r.cashSales = r2((+r.cashSales || 0) + delta); else { r.cashDiff = r.cashDiff != null ? r2(r.cashDiff - delta) : r.cashDiff; r.diff = r2((+r.diff || 0) - delta); } if (r.incl && r.cashDiff != null) { r.cashDiff = r2(r.cashDiff - delta); r.diff = r2((+r.diff || 0) - delta); } r.floatAdj = (r.floatAdj || []).concat([{ at: now, from: c.id, delta }]); rcv = { col: rr.col, id: rr.id, data: r }; }
+        }
+        await writeDoc(env, row.col, id, u);
+        if (rcv) await writeDoc(env, rcv.col, rcv.id, rcv.data);
+        try {
+          const ad = await env.DB.prepare("SELECT data FROM docs WHERE col='diag' AND id='alerts'").first(); let d = {}; try { if (ad) d = JSON.parse(ad.data); } catch (e) { }
+          const items = (d.items || []).slice(); items.unshift({ at: now, t: "🔁 إعادة عدّ النقد: " + (c.cashier || "") + " " + (c.shift || "") + " (" + (c.date || "") + ") غيّر النقد المتروك من " + oc + " إلى " + nc + " — فرق النقد صار " + nd + (rcv ? " — وتغيّرت عهدة المستلم تبعاً لذلك" : "") });
+          d.items = items.slice(0, 200); await writeDoc(env, "diag", "alerts", d);
+        } catch (e) { }
+        return json({ ok: true, cashDiff: nd, locked: nd > -0.01, received: !!rcv });
       }
       if ((p === "/api/rewcheck" || p === "/api/rewold") && req.method === "POST") {
         /* owner 1 Dec: server-side PIN check (the stored hash never leaves the server); wrong tries are limited per employee */
