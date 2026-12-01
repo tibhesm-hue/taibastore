@@ -616,7 +616,7 @@ function cdTick(){var el=document.getElementById("cd");if(!el)return;
     else{var red=left<3600000;S[i].style.background=red?"#FCEBEB":"#FAEEDA";S[i].style.color=red?"#791F1F":"#633806";S[i].innerHTML='باقي لك لترسل درسك في الوقت<div dir="ltr" style="font-size:30px;font-weight:700;letter-spacing:1px;margin-top:2px">'+hms(left)+'</div>'+(red?'أسرع، بقي أقل من ساعة':'كلما بدأت مبكراً كان أفضل')}}
   el.innerHTML='<div style="background:'+C[0]+';color:'+C[1]+';border-radius:10px;padding:10px 12px;text-align:center;font-size:15px;margin-bottom:10px">'+txt+'</div>'}
 setInterval(cdTick,1000);setTimeout(cdTick,0);
-function stuTop(s,td,TL){
+function stuTop(s,td,TL){mApplyId(s.id);
   if(TL.done||isRest(td)||td!==todayStr())return "";
   var l=logs.filter(function(y){return y.sid===s.id&&y.date===td})[0],rv=!!lget(rkey(s.id,td))||!reviewFor(s,td),ls=listenState(s.id,td).st==="done",rp=!!lget(pdkey(s.id,td)),snt=!!l;
   if(snt)rv=ls=rp=true;
@@ -626,7 +626,7 @@ function stuTop(s,td,TL){
   if(!snt)h+='<div class="scd" style="border-radius:10px;padding:10px;text-align:center;margin-bottom:10px"></div>';
   else h+='<div style="background:#E1F5EE;color:#085041;border-radius:10px;padding:10px;text-align:center;margin-bottom:10px;font-weight:600">ما شاء الله، أنجزت درس اليوم</div>';
   return h}
-function waText(s,td,K,xk,TL,RV2,rdw,rvS,rvE,lm,ls,le){var B="• ",L=[],dd=xk||td,ptl=lget(ptk("l",s.id,K)),ptp=lget(ptk("p",s.id,K)),rp=repDur(s.id,K),pt=0;["r","l","p"].forEach(function(ph){pt+=lget(ptk(ph,s.id,K))});
+function waText(s,td,K,xk,TL,RV2,rdw,rvS,rvE,lm,ls,le){mApplyId(s.id);var B="• ",L=[],dd=xk||td,ptl=lget(ptk("l",s.id,K)),ptp=lget(ptk("p",s.id,K)),rp=repDur(s.id,K),pt=0;["r","l","p"].forEach(function(ph){pt+=lget(ptk(ph,s.id,K))});
   L.push("*🏆 إنجاز "+s.name+"*");
   L.push("*مسابقة تاج الوقار، درس يوم "+DAYN[dow(dd)]+" "+fmt(dd)+"*"+(xk&&xk>td?" (مقدّماً)":""));
   L.push("");
@@ -638,7 +638,7 @@ function waText(s,td,K,xk,TL,RV2,rdw,rvS,rvE,lm,ls,le){var B="• ",L=[],dd=xk||
   if(ex.length){L.push("");ex.forEach(function(x){L.push(x)})}
   return L.join("\n")}
 
-function startMsg(s,K,xk,stage,what,t0){var f=s.section==="f";
+function startMsg(s,K,xk,stage,what,t0){mApplyId(s.id);var f=s.section==="f";
   var V={r:["📖",f?"بدأت المراجعة":"بدأ المراجعة","المراجعة"],l:["🎧",f?"بدأت الاستماع":"بدأ الاستماع","الاستماع"],p:["📖",f?"بدأت تكرار الدرس":"بدأ تكرار الدرس","التكرار"]}[stage];
   var B={r:"بسم الله، أبدأ المراجعة",l:"بسم الله، أبدأ الاستماع",p:"بسم الله، أبدأ التكرار"}[stage];var t=stage==="r"?V[0]+" *"+B+"*\n*"+s.name+(xk?" (درس "+DAYN[dow(xk)]+" مقدّماً)":"")+" · "+DAYN[dow(todayStr())]+" "+fmt(todayStr())+"*\n• "+V[2]+": "+what+"\n• بدأ"+(f?"ت":"")+": "+hm(t0||Date.now()):V[0]+" *"+s.name+" "+V[1]+"*"+(xk?" (درس "+DAYN[dow(xk)]+" مقدّماً)":"")+"\n• "+V[2]+": "+what+"\n• الوقت: "+hm(t0||Date.now());
   return '<a class="btn sec"'+(stage==="r"?' data-card="'+(f?"f":"m")+'" data-emo="'+V[0]+'"':'')+' target="_blank" rel="noopener" href="https://wa.me/?text='+encodeURIComponent(t)+'" style="margin-top:10px;font-size:15px;border-color:#1D9E75;color:#085041">🟢 '+(f?'أخبري المشرفة: ':'أخبر المشرفة: ')+V[1].replace(/^بدأت? /,f?"بدأت ":"بدأت ")+'</a>'}
@@ -666,8 +666,8 @@ function pendBox(s){var L=savesList().filter(function(kk){return kk.indexOf(s.id
     return '<div class="card" style="background:#E1F5EE;border:1px solid #5DCAA5;margin:0 0 12px;text-align:center"><div style="font-weight:600;color:#085041">💾 عندك مقاطع '+w+' محفوظة من '+(p[1]===addDays(tdy,-1)?'أمس':DAYN[dow(p[1])]+' '+fmt(p[1]))+'</div><a class="btn" target="_blank" rel="noopener" href="'+esc(u)+'" style="margin-top:8px;font-size:18px;background:#1D9E75">📤 أرسل مقاطع '+w+' المحفوظة</a><button class="btn sec" data-ssent="'+esc(kk)+'" style="margin-top:8px;font-size:16px">✓ أرسلتها للواتساب</button></div>'}).join("")}
 /* owner 23 Nov: الخطوات تتبع حساب الطالبة: إن كانت مراجعتها مكتملة على السيرفر (من جوال آخر) تُعتبر منجزة هنا */
 var _lcI=lessonCard;lessonCard=function(s,td){var h=_lcI.apply(this,arguments);try{if(h&&s&&s.id&&!s.pt)h+=injBox(s,td)}catch(e){}return h};
-function injList(s,td){var out=[];if(!(tjOn(s.id)||(window.__EMB&&window.__TSID===s.id)))return out;var lo=addDays(td,-3);if(s.lvFrom&&lo<s.lvFrom)lo=s.lvFrom;logs.forEach(function(l){if(l.sid===s.id&&l.rep===true&&l.time===false&&l.date<td&&l.date>=lo&&!isRest(l.date)&&!lget("qinj|"+s.id+"|"+l.date))out.push(l)});out.sort(function(a,b){return a.date<b.date?1:-1});return out.slice(0,3)}
-function injText(s,l){var d=l.date,F=s.section==="f",TL=null;try{TL=todayLesson(s,d)}catch(e){}var B="• ",R=[];R.push("*🏆 إنجاز "+s.name+"*");R.push("*مسابقة تاج الوقار، درس يوم "+DAYN[dow(d)]+" "+fmt(d)+"*");R.push("*⏰ إنجاز متأخر عن موعده*");R.push("");
+function injList(s,td){mApplyId(s.id);var out=[];if(!(tjOn(s.id)||(window.__EMB&&window.__TSID===s.id)))return out;var lo=addDays(td,-3);if(s.lvFrom&&lo<s.lvFrom)lo=s.lvFrom;logs.forEach(function(l){if(l.sid===s.id&&l.rep===true&&l.time===false&&l.date<td&&l.date>=lo&&!isRest(l.date)&&!lget("qinj|"+s.id+"|"+l.date))out.push(l)});out.sort(function(a,b){return a.date<b.date?1:-1});return out.slice(0,3)}
+function injText(s,l){mApplyId(s.id);var d=l.date,F=s.section==="f",TL=null;try{TL=todayLesson(s,d)}catch(e){}var B="• ",R=[];R.push("*🏆 إنجاز "+s.name+"*");R.push("*مسابقة تاج الوقار، درس يوم "+DAYN[dow(d)]+" "+fmt(d)+"*");R.push("*⏰ إنجاز متأخر عن موعده*");R.push("");
   var reps=+cfg.listenReps||5,heard=lget(arkey(s.id,d))>=reps||!!lget("qld|"+s.id+"|"+d);
   if(heard)R.push("*✅ الاستماع:* "+reps+" مرات");
   R.push("*✅ التكرار:* "+timesW(+cfg.lesReps||35)+(l.time===false?" (بعد الموعد)":""));
@@ -681,7 +681,7 @@ function lsPull(sid,d){var k="pull|"+sid+"|"+d;if(SRVC[k])return;SRVC[k]=1;dcall
 function lsPush(sid,d){var k="qld|"+sid+"|"+d;if(lget(k)||SRVC["ld"+k])return;SRVC["ld"+k]=1;var mj=new TextEncoder().encode(JSON.stringify({tk:"",sid:sid,d:d,t:"p",op:"ld"})),hd=new Uint8Array(4);new DataView(hd.buffer).setUint32(0,mj.length);fetch("https://itqan.w-f-almateq.workers.dev/?it=tjdr&k=taj-48132d5dec65",{method:"POST",body:new Blob([hd,mj])}).then(function(r){return r.json()}).then(function(r){if(r&&r.ok)lset(k,1);else delete SRVC["ld"+k]}).catch(function(){delete SRVC["ld"+k]})}
 function srvSync(sid,d){var k=sid+"|"+d;if(SRVC[k])return;var needR=!lget(rkey(sid,d)),needL=!(lget(arkey(sid,d))>=(+cfg.listenReps||5));if(!needR&&!needL)return;SRVC[k]=1;var ls=function(t){var mj=new TextEncoder().encode(JSON.stringify({tk:"",sid:sid,d:d,t:t,op:"list"})),hd=new Uint8Array(4);new DataView(hd.buffer).setUint32(0,mj.length);return fetch("https://itqan.w-f-almateq.workers.dev/?it=tjdr&k=taj-48132d5dec65",{method:"POST",body:new Blob([hd,mj])}).then(function(r){return r.json()}).then(function(r){return r&&r.ok?r.items||[]:null})};
   try{Promise.all([ls("r"),ls("p")]).then(function(A){var R=A[0],P=A[1];if(R===null||P===null){SRVC[k]=0;return}var ch=false;if(needR&&R.length){var n=(R[0].m&&R[0].m.n)||0;if(n&&R.length>=n){lset(rkey(sid,d),String(Date.now()));ch=true}}if(needL&&P.length){lset(arkey(sid,d),String(+cfg.listenReps||5));if(!lget(lkey(sid,d)))lset(lkey(sid,d),String(Date.now()-3600000));ch=true}if(ch)render()}).catch(function(){SRVC[k]=0})}catch(e){SRVC[k]=0}}
-function flowBody(s,td,TL,K,xk){var h=pendBox(s);try{srvSync(s.id,K)}catch(e){}pzFix(s.id,K);
+function flowBody(s,td,TL,K,xk){mApplyId(s.id);var h=pendBox(s);try{srvSync(s.id,K)}catch(e){}pzFix(s.id,K);
       if(TL.free)h+='<div>تقرأ مع أمك، بدون منهج</div>'+(TL.ok?'<div class="ok" style="margin-top:6px">تم درس اليوم</div>':'<div class="muted" style="margin-top:6px">ترسل أمك «تم» في الجروب بعد القراءة</div>');
       else if(TL.done)h+='<div class="ok">ما شاء الله، أتممت المنهج</div>';
 else if(!TL.ok&&reviewFor(s,td)&&!lget(rkey(s.id,K))){
@@ -817,6 +817,10 @@ var PTCF=["cn","days","dir","parts","pl","tb","tr","tl","reps","lr","rv","rs","r
 function ptDefDays(){return [6,0,1,2,3,4,5].filter(function(d){return REST.indexOf(d)<0})}
 function ptDef(){return {name:"",pin:"",g:"m",key:"",cn:"",days:ptDefDays(),dir:"d",ss:114,sa:1,parts:"2",pl:"",tb:"1",tr:"0",tl:"0",reps:"35",lr:"5",rv:"0",rs:114,re:78,rr:"5",rl:"0",qf:"Ghamadi_40kbps",hm:"rec",tm:"rec",rm:"rec",tw:"",cw:"4"}}
 function ptMig(p){if(!p.courses){var c={cid:p.id,cn:"دورتي",ss:p.ss,sa:p.sa,from:p.from};PTCF.forEach(function(k){if(p[k]!=null&&k!=="cn")c[k]=p[k]});if(!c.days)c.days=ptDefDays();p.courses=[c];p.cur=p.id}if(!p.cur||!p.courses.some(function(c){return c.cid===p.cur}))p.cur=p.courses[0].cid;return p}
+/* 1 Dec: منهجية كل جمعية (تكرار الدرس/الاستماع/المراجعة) تُطبَّق على الطالب حسب جمعيته ومجمعه وحلقته */
+function mApplyId(id){try{if(window.__MBc!==cfg){window.__MBc=cfg;if(+cfg.lesReps===15)cfg.lesReps=35;window.__MB={l:cfg.lesReps,i:cfg.listenReps,r:cfg.revReps}}var m=(window.METHS||{})[id]||{};cfg.lesReps=m.les!=null?m.les:window.__MB.l;cfg.listenReps=m.lis!=null?m.lis:window.__MB.i;cfg.revReps=m.rev!=null?m.rev:window.__MB.r}catch(e){}}
+function methLoad(){try{if(window.__mlb||Date.now()-(window.__mlt||0)<60000)return;window.__mlb=1;window.__mlt=Date.now();itCall("methall",{}).then(function(r){window.__mlb=0;if(r&&r.ok){var j=JSON.stringify(r.m||{});if(j!==window.__MJ){window.__MJ=j;window.METHS=r.m||{};render()}}}).catch(function(){window.__mlb=0})}catch(e){window.__mlb=0}}
+setTimeout(function(){try{var R4=render;render=function(){var r=R4.apply(this,arguments);setTimeout(methLoad,0);return r};methLoad()}catch(e){}},0);
 function ptM(p){p=ptMig(JSON.parse(JSON.stringify(p)));var c=p.courses.filter(function(x){return x.cid===p.cur})[0]||p.courses[0];/* 1 Dec owner: تكرار الدرس 35 افتراضياً لكل المتنافسين، والمالك وحده يغيّره من الإعدادات فيسري على الجميع */var o35=Object.assign({},p,c,{id:c.cid,pid:p.id});o35.reps=String(+cfg.lesReps||35);return o35}
 function ptDays(){var DY=(PTS.f.days||[]).map(Number);return '<div style="display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 4px">'+[6,0,1,2,3,4,5].map(function(d){var on=DY.indexOf(d)>=0;return '<button class="btn'+(on?'':' sec')+'" data-pt="dy|'+d+'" style="width:auto;margin:0;padding:8px 10px;font-size:15px'+(on?';background:#0F6E56':'')+'">'+DAYN[d]+'</button>'}).join('')+'</div><div class="muted" style="font-size:13px;margin-bottom:10px">'+DY.length+' أيام في الأسبوع، والباقي راحة ما يتقدم فيها الدرس</div>'}
 function ptDate(d){var g=parts(d),h=fmt(d);return DAYN[dow(d)]+' '+h+(/هـ/.test(h)?' · '+g[2]+'/'+g[1]+'/'+g[0]+'م':'')}

@@ -48,4 +48,21 @@ if(["okids","okdel","operm","otree","oplanall","oren","olb","ope","odel","ocp"].
  if(a==="otree"){const kids=kO?await all("SELECT o,n,own,onm,perm,at,pe FROM ito WHERE par=? ORDER BY at",O.o):[];const M=await all("SELECT itm.e e,itm.g g,itm.sid sid,itm.nm nm,itm.s s,itm.at at,itm.nt nt,itm.mk mk,itm.hs hs FROM itm WHERE g IN (SELECT g FROM itg WHERE par=? OR par IN (SELECT o FROM ito WHERE par=?))",O.o,O.o);const F=await all("SELECT g,nm FROM itf WHERE g IN (SELECT g FROM itg WHERE par=? OR par IN (SELECT o FROM ito WHERE par=?))",O.o,O.o);
   return json({ok:true,org:{o:O.o,k:O.k,n:O.n,sub:O.sub,p:O.p,perm:pj(O.perm),pn:C.PA?C.PA.n:"",onm:O.onm||"",root:C.PA?C.PA.o:O.o,lb:pj(C.PA?C.PA.lb:O.lb)},r,dH:dH(C),cp:(await cpOf(O.o)||{}).cp||null,kids:kids.map(x=>({o:x.o,n:x.n,own:x.own?1:0,onm:x.onm||"",perm:pj(x.perm),pe:x.pe||""})),groups:await pack(GS,e),members:M,files:F})}}
 
+/* 1 Dec owner: إعداد المنهجية لكل جمعية (تكرار الدرس/الاستماع/المراجعة)، ويمكن للجمعية أن تسمح للمجمعات والحلقات بتعديلها */
+if(a==="mget"||a==="mset"){const mV=async id=>pj((await one("SELECT v FROM itmeta WHERE k=?","meth|"+id)||{}).v),mg=(v,x)=>{for(const k of ["les","lis","rev"])if(x&&x[k]!=null)v[k]=x[k];return v};
+  const chain=async(root,K,G)=>{const R=await mV(root.o),v=mg({},R);if(R.aK&&K)mg(v,await mV(K.o));if(R.aH&&G)mg(v,await mV(G.g));return {R,v}};
+  const t=o.t==="g"?"g":"o",id=String(o.id||"").toUpperCase();let root=null,K=null,G=null,rk=0,lvl="a";
+  if(t==="o"){const C=await ctxO(id);if(!C)return json({ok:false,err:"org"});root=C.PA||C.O;K=C.PA?C.O:null;rk=rankO(C,e);lvl=C.PA?"k":"a"}
+  else{const C2=await ctxG(id);if(!C2||!C2.P1)return json({ok:false,err:"grp"});root=C2.P2||C2.P1;K=C2.P2?C2.P1:null;G=C2.G;rk=rankG(C2,e);lvl="g"}
+  if(rk<1)return json({ok:false,err:"perm"});
+  const ch=await chain(root,K,G),R=ch.R,can=lvl==="a"?rk>=3:lvl==="k"?(rk>=3||(rk===2&&!!R.aK)):(rk>=3||(rk===2&&!!(R.aK||R.aH))||(rk===1&&!!R.aH));
+  if(a==="mget"){const own=await mV(id);return json({ok:true,lvl,can:can?1:0,flags:lvl==="a"&&rk>=3?1:0,aK:R.aK?1:0,aH:R.aH?1:0,own:{les:own.les!=null?own.les:null,lis:own.lis!=null?own.lis:null,rev:own.rev!=null?own.rev:null},eff:{les:ch.v.les!=null?ch.v.les:null,lis:ch.v.lis!=null?ch.v.lis:null,rev:ch.v.rev!=null?ch.v.rev:null}})}
+  if(!can)return json({ok:false,err:"perm"});
+  const N=(x,lo,hi)=>{if(x===""||x==null)return null;const n=Math.floor(+x);return Number.isFinite(n)&&n>=lo&&n<=hi?n:undefined},les=N(o.les,1,100),lis=N(o.lis,0,30),rev=N(o.rev,1,50);
+  if(les===undefined||lis===undefined||rev===undefined)return json({ok:false,err:"range"});
+  const V={};if(les!=null)V.les=les;if(lis!=null)V.lis=lis;if(rev!=null)V.rev=rev;if(lvl==="a"&&rk>=3){V.aK=o.aK?1:0;V.aH=o.aH?1:0}
+  if(o.clear&&lvl!=="a")await run("DELETE FROM itmeta WHERE k=?","meth|"+id);else await run("INSERT OR REPLACE INTO itmeta (k,v) VALUES (?,?)","meth|"+id,JSON.stringify(V));
+  return json({ok:true})}
+
+
 return null}
