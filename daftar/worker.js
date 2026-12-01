@@ -659,6 +659,42 @@ document.addEventListener('click',function(e){try{var t=e.target;if(!t||!t.close
 try{var _ew2=expWhat;expWhat=function(e){try{if(e&&e.ownerHand)return 'تسليم نقد للمالك'}catch(x){}return _ew2.apply(this,arguments)}}catch(e){}
 window.ocWz=function(){return '<h2 style="margin:0 0 6px;font-size:1.35em">تسليم نقد للمالك</h2><input id="ocAmt" inputmode="decimal" placeholder="المبلغ" style="width:100%;box-sizing:border-box;font-size:1.4em;text-align:center;padding:12px;border-radius:12px"><div class="small muted" style="margin:8px 0 12px">يُخصم من نقد درجك ويروح لعهدة المالك، ولا يُحسب عجزاً.</div><button class="btn" type="button" id="ocOk" style="display:block;width:100%;padding:16px 12px;font-size:1.15em;font-weight:800;border-radius:14px">تأكيد التسليم</button><div class="row-actions" style="margin-top:8px"><button class="btn sm ghost" type="button" data-cwgo="menu" style="flex:1">↩️ رجوع للقائمة</button></div>'};
 setInterval(ocTick,2500);setTimeout(ocTick,800);
+/* internal barcode */
+var IB={st:'form',code:'',name:'',price:'',err:'',busy:0,lb:0};
+function ibSvg(c){var L=['0001101','0011001','0010011','0111101','0100011','0110001','0101111','0111011','0110111','0001011'],G=['0100111','0110011','0011011','0100001','0011101','0111001','0000101','0010001','0001001','0010111'],R=['1110010','1100110','1101100','1000010','1011100','1001110','1010000','1000100','1001000','1110100'],P=['LLLLLL','LLGLGG','LLGGLG','LLGGGL','LGLLGG','LGGLLG','LGGGLL','LGLGLG','LGLGGL','LGGLGL'];
+  var d=String(c).split('').map(Number),p=P[d[0]],b='101',i;for(i=1;i<7;i++)b+=(p.charAt(i-1)==='L'?L:G)[d[i]];b+='01010';for(i=7;i<13;i++)b+=R[d[i]];b+='101';
+  var s='';for(i=0;i<b.length;i++)if(b.charAt(i)==='1')s+='<rect x="'+(i+9)+'" y="0" width="1" height="64"/>';
+  return '<svg viewBox="0 0 113 64" preserveAspectRatio="none" shape-rendering="crispEdges" style="width:100%;height:84px;display:block;fill:#000;background:#fff;border-radius:8px">'+s+'</svg>'}
+window.ibWz=function(){
+  var back='<div class="row-actions" style="margin-top:8px"><button class="btn sm ghost" type="button" data-cwgo="menu" style="width:100%">رجوع للقائمة</button></div>';
+  if(IB.st==='done'){return '<div style="background:var(--good-soft,#e2f3e8);color:var(--good,#1d7a46);border-radius:12px;padding:10px 12px;font-weight:800;margin:0 0 10px">تم تسجيل الصنف في الكتالوج ونقاط البيع</div>'
+    +'<div style="font-size:1.2em;font-weight:800">'+esc(IB.name)+'</div><div class="small muted" style="margin:2px 0 10px">السعر '+F(IB.price)+' ريال</div>'
+    +'<div style="background:#fff;border-radius:12px;padding:10px;border:1px solid var(--line)">'+ibSvg(IB.code)+'<div dir="ltr" style="text-align:center;font-weight:800;letter-spacing:2px;margin-top:6px;color:#000">'+esc(IB.code)+'</div></div>'
+    +'<button class="btn" type="button" id="ibLb" '+(IB.lb?'disabled ':'')+'style="display:block;width:100%;padding:14px 12px;font-weight:800;border-radius:14px;margin-top:10px">'+(IB.lb?'أُضيف الملصق للطباعة':'أضف الملصق للطباعة')+'</button>'
+    +'<button class="btn ghost" type="button" id="ibAgain" style="display:block;width:100%;padding:12px;border-radius:14px;margin-top:8px">صنف آخر</button>'+back}
+  return '<h2 style="margin:0 0 6px;font-size:1.35em">باركود داخلي</h2><div class="small muted" style="margin:0 0 10px">لصنف ما له باركود أو يشاركه صنف ثاني. الدفتر يولّد الرقم ويسجّله في نقاط البيع.</div>'
+   +'<input id="ibNm" placeholder="اسم الصنف" value="'+esc(IB.name)+'" style="width:100%;box-sizing:border-box;font-size:1.1em;padding:12px;border-radius:12px;margin:0 0 8px">'
+   +'<input id="ibPr" inputmode="decimal" placeholder="سعر البيع" value="'+esc(IB.price)+'" style="width:100%;box-sizing:border-box;font-size:1.1em;padding:12px;border-radius:12px;margin:0 0 8px">'
+   +(IB.err?'<div style="color:var(--bad,#b42318);font-weight:700;margin:4px 0 8px">'+esc(IB.err)+'</div>':'')
+   +'<button class="btn" type="button" id="ibOk" style="display:block;width:100%;padding:16px 12px;font-size:1.15em;font-weight:800;border-radius:14px">اصنع الباركود</button>'+back};
+function ibDraw(){try{cwRender()}catch(e){try{cwGo('ib')}catch(x){}}}
+async function ibMake(b){
+  if(IB.busy)return;var nm=String((document.getElementById('ibNm')||{}).value||'').replace(/\s+/g,' ').trim(),pv=(document.getElementById('ibPr')||{}).value||'',pr=r2(toNum(pv));
+  IB.name=nm;IB.price=pv;IB.err='';
+  if(nm.length<2){IB.err='اكتب اسم الصنف';ibDraw();return}
+  if(!(pr>0&&pr<=5000)){IB.err='اكتب سعر البيع';ibDraw();return}
+  IB.busy=1;try{b.disabled=true}catch(e){}
+  try{var r=await fetch('/api/ibnew',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({name:nm,price:pr,who:T(function(){return curCashier()},'')})}),j=await r.json().catch(function(){return {}});
+    if(j&&j.ok){IB.st='done';IB.code=j.code;IB.name=nm;IB.price=pr;IB.lb=0;IB.err=''}
+    else if(j&&j.err==='dup')IB.err='فيه صنف مثله: '+(j.name||'')+' — باركوده '+(j.code||'')+'. استخدمه ولا تسجّل صنفاً مكرراً.';
+    else IB.err='ما انحفظ، جرّب مرة ثانية'}
+  catch(e){IB.err='ما انحفظ، جرّب مرة ثانية'}
+  IB.busy=0;ibDraw()}
+document.addEventListener('click',function(e){try{var t=e.target;if(!t||!t.closest)return;var b;
+  if(b=t.closest('#ibOk')){ibMake(b);return}
+  if(b=t.closest('#ibLb')){if(!IB.lb){IB.lb=1;lbAdd({code:IB.code,name:IB.name,price:+IB.price});ibDraw()}return}
+  if(t.closest('#ibAgain')){IB={st:'form',code:'',name:'',price:'',err:'',busy:0,lb:0};ibDraw();return}
+}catch(x){}});
 `;
   const P = [];
   P.push(["if(S.cw==='as'){M.innerHTML=asHTML();return}", "if(S.cw==='oc'){M.innerHTML=window.ocWz?window.ocWz():'';return}if(S.cw==='as'){M.innerHTML=asHTML();return}"]);
@@ -677,6 +713,14 @@ setInterval(ocTick,2500);setTimeout(ocTick,800);
   P.push(["].filter(e=>S.owner||e.cat!==SAL).sort(", "].filter(e=>(S.owner||e.cat!==SAL)&&!e.ownerHand).sort("]);
   P.push([".exp||[])).filter(e=>S.owner||e.cat!==SAL)", ".exp||[])).filter(e=>(S.owner||e.cat!==SAL)&&!e.ownerHand)"]);
   P.push(["x.cat!=='مبلغ مسلَّم'&&!x.pdel&&!x.salaf", "x.cat!=='مبلغ مسلَّم'&&!x.ownerHand&&!x.pdel&&!x.salaf"]);
+  P.push(["if(S.cw==='oc'){M.innerHTML=window.ocWz?window.ocWz():'';return}", "if(S.cw==='ib'){M.innerHTML=window.ibWz?window.ibWz():'';return}if(S.cw==='oc'){M.innerHTML=window.ocWz?window.ocWz():'';return}"]);
+  P.push(["#tab-close[data-cw=\"oc\"]>#cwMenu{display:block!important}", "#tab-close[data-cw=\"oc\"]>#cwMenu,#tab-close[data-cw=\"ib\"]>#cwMenu{display:block!important}"]);
+  P.push(["l.push(['sk','المخزون'+(w?' ('+w+')':'')]);", "l.push(['sk','المخزون'+(w?' ('+w+')':'')]);l.push(['ib','باركود داخلي']);"]);
+  P.push(["if(/^(xp|sk|as)$/.test(k)){cwGo(k);return}", "if(/^(xp|sk|as|ib)$/.test(k)){cwGo(k);return}"]);
+  P.push(["else if(cw==='xp'||cw==='sk'||cw==='as'){", "else if(cw==='xp'||cw==='sk'||cw==='as'||cw==='ib'){"]);
+  P.push(["as:1,exp:1", "as:1,ib:1,exp:1"]);
+  P.push(["['t','exp','المصروفات'],['c','sk','المخزون'],", "['t','exp','المصروفات'],['c','sk','المخزون'],['c','ib','باركود داخلي'],"]);
+  P.push(["#sxV [data-sxv=\"c|sk\"]{order:8}", "#sxV [data-sxv=\"c|sk\"]{order:8}#sxV [data-sxv=\"c|ib\"]{order:8}"]);
   for (const [x, y] of P) html = html.replace(x, () => y);
 }
   html = html.replace("async function readMada(){\n  if(NO_SLIP_READ)return madaReset();", "async function readMada(){\n  if(false)return madaReset();").replace("🤖 Claude يقرأ إيصال موازنة المدى…", "يقرأ إيصال الشبكة…");
@@ -894,7 +938,7 @@ async function posDcSave(env, nm, ph, lrow, lid, by) {
 }
 /* owner 27 Nov: after sharing a location or a transfer, the worker picks the customer himself (no guessing) */
 /* owner 29 Nov: a shared transfer goes to delivery only; the red «أرسل للمبيعات» button moves it to the sales POS */
-function xfShopBtn(id, p, d) { if (d && d.inv) return ""; if (d && d.br === "shop") return '<div style="margin-top:12px;color:#b3261e;font-weight:700">مُرسل للمبيعات</div>'; return '<form method="post" action="' + p + '" style="margin:14px 0 4px"><input type="hidden" name="xid" value="' + id + '"><input type="hidden" name="toshop" value="1"><button style="width:100%;padding:13px;border:0;border-radius:12px;background:#b3261e;color:#fff;font-size:17px;font-weight:700;font-family:inherit">أرسل للمبيعات</button></form>'; }
+function xfShopBtn(id, p, d) { if (d && d.inv) return ""; if (d && d.br === "shop") return '<div style="margin-top:12px;color:#b3261e;font-weight:700">مُرسل للمبيعات</div>'; return '<form method="post" action="' + p + '" onsubmit="return confirm(\'هل أنت متأكد؟ التحويل يظهر في المبيعات والتوصيل معاً.\')" style="margin:14px 0 4px"><input type="hidden" name="xid" value="' + id + '"><input type="hidden" name="toshop" value="1"><button style="width:100%;padding:13px;border:0;border-radius:12px;background:#b3261e;color:#fff;font-size:17px;font-weight:700;font-family:inherit">أرسل للمبيعات</button></form>'; }
 async function posPickHtml(env, kn, kv, btn) {
   const rows = (await env.DB.prepare("SELECT id,data FROM docs WHERE col='pocust' ORDER BY at DESC LIMIT 3000").all()).results || [], L = [];
   for (const x of rows) { const d = JSON.parse(x.data); if (d.del) continue; L.push([x.id, d.name || "", d.phone || "", d.lat != null ? 1 : 0]); }
@@ -1041,7 +1085,7 @@ async function posApi(env, req, me, p, q) {
     for (const x of rows) { const d = JSON.parse(x.data); if (!(d.at > since)) continue; if (d.inv && !me.owner) continue; list.push({ id: x.id, amt: d.amt, at: d.at, t: d.t, sender: d.sender, bank: d.bank, ref: d.ref, free: !d.inv, inv: d.inv ? d.inv.no : null, mis: d.mis ? 1 : 0, cn: d.cn || "", br: d.br || "" }); }
     const lrows = (await env.DB.prepare("SELECT id,data FROM docs WHERE col='poloc' ORDER BY at DESC LIMIT 60").all()).results || [], locs = [];
     for (const x of lrows) { const d = JSON.parse(x.data); if (d.at < Date.now() - 12 * 36e5) continue; if (d.inv && !me.owner) continue; locs.push({ id: x.id, at: d.at, t: d.t, d: d.d, lv: d.lv, fee0: d.fee0, fee1: d.fee1, lat: d.lat, lng: d.lng, free: !d.inv }); }
-    list.sort((a, b) => b.at - a.at); return json({ ok: true, now: Date.now(), locs, strict: await posStrict(env), stale: list.filter(x => x.free && x.at < Date.now() - 72e5).length, list: me.owner ? list.slice(0, 40) : list.filter(x => x.free && x.at > Date.now() - 12 * 36e5 && ((x.br === "shop") === (br === "shop"))) });
+    list.sort((a, b) => b.at - a.at); return json({ ok: true, now: Date.now(), locs, strict: await posStrict(env), stale: list.filter(x => x.free && x.at < Date.now() - 72e5).length, list: me.owner ? list.slice(0, 40) : list.filter(x => x.free && x.at > Date.now() - 12 * 36e5) });
   }
   if (p === "/api/pos/xfimg") { const id = String(q.get("id") || ""); if (!/^x[a-f0-9]{20}$/.test(id)) return json({ ok: false }, 400); const r = await getAsset(env, "xf:" + id); return r || json({ ok: false }, 404); }
   if (p === "/api/pos/day") {
@@ -1827,6 +1871,26 @@ export default {
       if (/^\/p\/b\/[\w-]+$/.test(p)) { const r = await getAsset(env, "pp:b:" + p.slice(5)); if (!r) return new Response("not found", { status: 404 }); r.headers.set("Cache-Control", "public, max-age=31536000, immutable"); return r; }
       if (/^\/p\/[sz]\/\d+\.jpg$/.test(p)) { const r = await getAsset(env, "pp:" + p.slice(3)); if (!r) return new Response("not found", { status: 404 }); r.headers.set("Cache-Control", "public, max-age=31536000, immutable"); return r; }
       const me = await who(req, env);
+      /* owner 1 Dec («ابنه»): باركود داخلي — لصنف بلا باركود أو يشاركه غيره: الدفتر يولّد رقماً فريداً (20 + تسلسل + خانة فحص EAN-13) ويسجّل الصنف في نقاط البيع، ويصل المالك عدّاد الأصناف الجديدة */
+      if (p === "/api/ibnew" && req.method === "POST") {
+        if (!me || me.viewAs) return json({ ok: false, err: "auth" }, 403);
+        const o = await req.json().catch(() => ({})), nm = String(o.name || "").replace(/\s+/g, " ").trim().slice(0, 80), pr = posR2(+o.price);
+        if (nm.length < 2) return json({ ok: false, err: "name" }, 400);
+        if (!(pr > 0 && pr <= 5000)) return json({ ok: false, err: "price" }, 400);
+        const c = await posCat(env), key = posUnNorm(nm);
+        for (const w of c.by.values()) if (posUnNorm(w[1]) === key) return json({ ok: false, err: "dup", code: String(w[0]), name: String(w[1]) });
+        let code = "";
+        for (let i = 0; i < 6 && !code; i++) {
+          const r = await env.DB.prepare("INSERT INTO meta(k,v) VALUES('ibseq','1') ON CONFLICT(k) DO UPDATE SET v=CAST(v AS INTEGER)+1 RETURNING v").first(), b = "20" + String(+r.v).padStart(10, "0");
+          let sm = 0; for (let j = 0; j < 12; j++) sm += (+b[j]) * (j % 2 ? 3 : 1);
+          const cd = b + ((10 - sm % 10) % 10); if (!c.by.has(cd)) code = cd;
+        }
+        if (!code) return json({ ok: false, err: "seq" }, 500);
+        const now = Date.now(), nr = await env.DB.prepare("SELECT data FROM docs WHERE col='posnm' AND id='main'").first(); let no = { m: {} }; try { if (nr) no = JSON.parse(nr.data); } catch (e) { } no.m = no.m || {}; no.p = no.p || {}; no.n = no.n || {}; no.pb = no.pb || {};
+        no.n[code] = [code, nm, pr, 0, 0, 0, pr]; no.at = now; await writeDoc(env, "posnm", "main", no); POSCAT = null;
+        await writeDoc(env, "positem", "e" + now.toString(36) + "ib" + Math.random().toString(36).slice(2, 5), { code, u: String(o.who || me.name || me.email || "").slice(0, 40), by: me.email, br: "shop", day: posDay(now), t: posTime(now), at: now, seen: false, k: "new", n1: nm, p1: pr, ib: 1 });
+        return json({ ok: true, code, name: nm, price: pr });
+      }
       if (p === "/api/viewas" && req.method === "POST") {
         if (!me || !(me.owner || me.realOwner)) return json({ ok: false }, 403);
         const o = await req.json().catch(() => ({})), tk = cookie(req, "dsid");
@@ -1857,7 +1921,7 @@ export default {
           const fd = await req.formData(); const f = fd.get("img");
           { const lidP = String(fd.get("lid") || ""), xidP = String(fd.get("xid") || ""), pk = String(fd.get("pick") || "");
             const enP = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-            if (/^x[a-f0-9]{20}$/.test(xidP) && fd.get("toshop")) { const xw = await env.DB.prepare("SELECT data FROM docs WHERE col='postr' AND id=?").bind(xidP).first(); if (!xw) return pg(false, "التحويل غير موجود", "شارك الإيصال من جديد."); const d = JSON.parse(xw.data); if (d.inv) return pg(false, "التحويل مستخدم", "هذا التحويل استُخدم في فاتورة."); d.br = "shop"; await writeDoc(env, "postr", xidP, d); return pg(true, "أُرسل للمبيعات", "مبلغ " + d.amt + " ر.س<br>يظهر الآن في نقاط البيع عند المبيعات فقط."); }
+            if (/^x[a-f0-9]{20}$/.test(xidP) && fd.get("toshop")) { const xw = await env.DB.prepare("SELECT data FROM docs WHERE col='postr' AND id=?").bind(xidP).first(); if (!xw) return pg(false, "التحويل غير موجود", "شارك الإيصال من جديد."); const d = JSON.parse(xw.data); if (d.inv) return pg(false, "التحويل مستخدم", "هذا التحويل استُخدم في فاتورة."); d.br = "shop"; await writeDoc(env, "postr", xidP, d); return pg(true, "أُرسل للمبيعات", "مبلغ " + d.amt + " ر.س<br>يظهر الآن في نقاط البيع عند المبيعات والتوصيل معاً."); }
             if (/^x[a-f0-9]{20}$/.test(xidP) && (pk || fd.get("cphone") != null)) {
               const xw = await env.DB.prepare("SELECT data FROM docs WHERE col='postr' AND id=?").bind(xidP).first(); if (!xw) return pg(false, "التحويل غير موجود", "شارك الإيصال من جديد.");
               let cid = "", cn = "";
