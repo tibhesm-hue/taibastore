@@ -13,13 +13,13 @@ const cVis=async e=>{const own=SUP.includes(e)?(await all("SELECT o,par FROM ito
     const top=role===3?1:0;/* 2 Dec: صاحب الجمعية وحده يرى مكافآت المشرفات */
     if(!role){for(const g of gs){const G=await one("SELECT t,par FROM itg WHERE g=?",g);if(!G)continue;if(G.t===e){role=2;break}if(G.par&&ownO.has(G.par)){role=3;break}if(G.par){const P=await one("SELECT ito.par par FROM itg JOIN ito ON ito.o=itg.par WHERE itg.g=?",g);if(P&&P.par&&ownO.has(P.par)){role=3;break}}}}
     if(!role&&me){if(d.t==="h"?gs.includes(me.g):!!(d.st||{})[me.g+"|"+me.sid])role=1}
-    if(role)out.push({r,d,gs,role,top,ed:(await scCan(r.sc,e))?1:0})}
+    if(role)out.push({r,d,gs,role,top,mk:[...ownO],ed:(await scCan(r.sc,e))?1:0})}
   return {out,me}};
 const cPack=async(V,e)=>{const res=[];for(const x of V.out){const d=JSON.parse(JSON.stringify(x.d));let gs=x.gs;const self=x.role===1&&no(d.vr);if(self&&V.me){if(d.t!=="h"){const k=V.me.g+"|"+V.me.sid,o={};o[k]=d.st[k];d.st=o}gs=[V.me.g]}
    const groups=[],members=[],kids={};for(const g of gs){const G=await one("SELECT g,n,par,tn,nl FROM itg WHERE g=?",g);if(!G)continue;groups.push({g:G.g,n:G.n,par:G.par||"",tn:G.tn||"",nl:JSON.stringify(pj2(G.nl).map(y=>({i:y.i,n:y.n})))});if(G.par&&!kids[G.par]){const K=await one("SELECT o,n,par FROM ito WHERE o=?",G.par);if(K&&K.par)kids[K.o]=K.n}
      for(const m of await all("SELECT g,sid,nm,hs,mk FROM itm WHERE g=?",g)){if(self&&V.me&&m.sid!==V.me.sid&&d.t!=="h")continue;members.push(m)}}
    let scn="";if(x.r.sc.startsWith("o:")){const O=await one("SELECT n FROM ito WHERE o=?",x.r.sc.slice(2));scn=O?O.n:""}else{const T=await one("SELECT tn FROM itg WHERE t=? LIMIT 1",x.r.sc.slice(2));scn=T?T.tn:""}
-   res.push({c:x.r.c,sc:x.r.sc.startsWith("o:")?x.r.sc:"t",scn,role:x.role,top:x.top||0,ed:x.ed,d,groups,members,kids:Object.keys(kids).map(k=>({o:k,n:kids[k]})),me:V.me?V.me.g+"|"+V.me.sid:""})}return res};
+   res.push({c:x.r.c,sc:x.r.sc.startsWith("o:")?x.r.sc:"t",scn,role:x.role,top:x.top||0,mk:x.mk||[],ed:x.ed,d,groups,members,kids:Object.keys(kids).map(k=>({o:k,n:kids[k]})),me:V.me?V.me.g+"|"+V.me.sid:""})}return res};
 if(a==="clist"){const V=await cVis(e);const L=await cPack(V,e);const so=String(o.sc||"");const can=so?(await scCan(so==="t"?"t:"+e:so,e)?1:0):0;return json({ok:true,list:L,can})}
 if(a==="cset"){let sc=String(o.sc||"");if(sc==="t")sc="t:"+e;const d=o.d||{};const v=JSON.stringify(d);if(v.length>60000)return json({ok:false,err:"big"});let c=String(o.c||"").toUpperCase();
   if(c){const r=await one("SELECT sc FROM itc WHERE c=?",c);if(!r)return json({ok:false,err:"nocmp"});sc=r.sc}
