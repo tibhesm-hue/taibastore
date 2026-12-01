@@ -429,7 +429,8 @@ function encCalc(cyc){var cd=Math.max(1,+cfg.cycleDays||25),td=repDay(),full=0,d
   G.forEach(function(sec){if(miss[sec].length)ded.push(["أيام بدون تشجيع في جروب "+(sec==="f"?"المتنافسات":"المتنافسين")+" ("+miss[sec].length+")",R2(per*miss[sec].length)])});
   L.forEach(function(s){if(wdIn(s,cyc))ded.push(["انسحاب "+esc(s.name),R2(+cfg.eWd||0)])});
   var tot=0;ded.forEach(function(d){tot+=d[1]});return{full:R2(full),ded:ded,left:R2(Math.max(0,full-tot))}}
-function dedHtml(C,lbl){var h='<div class="row"><span>'+lbl+'</span><span class="ok">'+C.full+' ريال</span></div>';if(!C.ded.length)h+='<div class="row"><span class="ok">✓ ما انخصم شيء</span><span></span></div>';C.ded.forEach(function(d){h+='<div class="row"><span>'+d[0]+'</span><span class="no">− '+R2(d[1])+'</span></div>'});return h+'<div class="row"><b>الباقي</b><b>'+C.left+' ريال</b></div>'}
+/* 2 Dec owner: بلا تكرار ولا «ريال»؛ الرقم فوق (الباقي/الكامل) وتحته النقص فقط إن وُجد */
+function dedHtml(C,lbl){var h='';C.ded.forEach(function(d){h+='<div class="row"><span>'+d[0]+'</span><span class="no" dir="ltr">−'+R2(d[1])+'</span></div>'});return h}
 function encBreak(E,cyc){var dn=function(sec){var ed={};encs.forEach(function(e){if(encSec(e)===sec&&cycOf(e.date)===cyc)ed[e.date]=1});return Object.keys(ed).length},h='<div class="row"><span>التشجيع <span class="muted">(المتنافسين '+dn("m")+' يوم، المتنافسات '+dn("f")+' يوم)</span></span><span class="ok">+ '+R2(E.pay)+'</span></div>';E.wd.forEach(function(s){h+='<div class="row"><span>خصم انسحاب '+esc(s.name)+'</span><span class="no">− '+R2(+cfg.eWd||0)+'</span></div>'});h+='<div class="row"><b>الصافي</b><b>'+R2(E.net)+' ريال</b></div>';if(E.loss>E.pay)h+='<div class="lost" style="padding:8px;margin-top:6px">باقي '+R2(E.loss-E.pay)+' ريال من التشجيع يغطي الخصم، وبعدها يبدأ يزيد المبلغ</div>';return h}
 function encLossTxt(E){return E.wd.length?' خصم الانسحاب '+SAR(E.loss)+' ('+E.wd.map(function(s){return esc(s.name)}).join("، ")+').':''}
 function encPay(s,st){if(!st.enc)return 0;var f=s.mode==="mom"?cfg.eNo:cfg.eRec,cd=Math.max(1,+cfg.cycleDays||25);return R2(f*Math.min(st.enc,cd)/cd)}
@@ -2457,7 +2458,7 @@ function vPubRw(only){
 function vPubMo(){
   var td=todayStr(),cyc=selCyc(),res=results["c"+cyc],ann=res&&res.announced,h='';
   h+='<div class="hero" style="margin-top:0;background:#3C3489;color:#EEEDFE"><b style="font-size:18px">مكافآت الأمهات</b><small style="display:block;color:#CECBF6">الدورة '+(cyc+1)+'، '+cycTo(cyc)+'</small></div>';
-  motherNames().forEach(function(k){var C=moCalc(k,cyc),m=C.m;if(!m.rows.length)return;h+='<div class="card" style="margin-top:12px"><div style="display:flex;justify-content:space-between;font-size:18px;font-weight:600"><span>'+esc(k)+'</span><span style="color:#0F6E56">'+SAR(Math.floor(C.left))+' <span class="muted" style="font-size:12px;font-weight:400">من '+C.full+'</span></span></div>'+paidTag(cyc,"m:"+k,Math.floor(C.left),"أم "+m.rows.map(function(o){return o.s.name}).join(" و")+" ("+k+")")+'<div class="muted">'+m.rows.map(function(o){return esc(o.s.name)}).join("، ")+'</div>'+dedHtml(C,'المكافأة كاملة (مع جائزة التميّز)')+'</div>'});if(0)motherNames().forEach(function(k){var m=motherInfo(k,cyc);if(!m.rows.length)return;
+  motherNames().forEach(function(k){var C=moCalc(k,cyc),m=C.m;if(!m.rows.length)return;h+='<div class="card" style="margin-top:12px"><div style="display:flex;justify-content:space-between;font-size:18px;font-weight:600"><span>'+esc(k)+'</span><span style="color:#0F6E56"><span dir="ltr" style="white-space:nowrap">'+Math.floor(C.left)+'/'+C.full+'</span></span></div>'+paidTag(cyc,"m:"+k,Math.floor(C.left),"أم "+m.rows.map(function(o){return o.s.name}).join(" و")+" ("+k+")")+'<div class="muted">'+m.rows.map(function(o){return esc(o.s.name)}).join("، ")+'</div>'+dedHtml(C,'المكافأة كاملة (مع جائزة التميّز)')+'</div>'});if(0)motherNames().forEach(function(k){var m=motherInfo(k,cyc);if(!m.rows.length)return;
     var tot=m.base,dist;
     if(ann){var ok=res.mothers&&res.mothers[k];if(ok)tot+=cfg.mDist;dist=ok?'<div class="hero" style="padding:8px;margin-top:8px">جائزة التميّز '+SAR(cfg.mDist)+': حصلتِ عليها</div>':'<div class="lost" style="padding:8px;margin-top:8px">جائزة التميّز: لم تحصلي عليها هذه الدورة</div>'}
     else if(m.late.length||m.wdn.length)dist='<div class="lost" style="padding:8px;margin-top:8px">جائزة التميّز '+SAR(cfg.mDist)+': ضاعت هذه الدورة</div>';
@@ -2480,7 +2481,7 @@ function vPubSv(){
   var td=todayStr(),cyc=selCyc(),h='<div class="hero" style="margin-top:0;background:#3C3489;color:#EEEDFE"><b style="font-size:18px">مكافأة المشرفة</b><small style="display:block;color:#CECBF6">الدورة '+(cyc+1)+'، '+cycTo(cyc)+'</small></div>';
   var gs={};students.forEach(function(s){var g=s.halaqa||"المشرفة";(gs[g]=gs[g]||[]).push(s)});
   Object.keys(gs).forEach(function(g){var P=svPay(gs[g],cyc);
-    h+='<div class="card" style="margin-top:12px"><div style="display:flex;justify-content:space-between;font-size:18px;font-weight:600"><span>'+esc(g)+'</span><span style="color:#0F6E56">'+SAR(P.net)+'</span></div><div class="muted">'+svTxt(P)+'</div></div>'});
+    h+='<div class="card" style="margin-top:12px"><div style="display:flex;justify-content:space-between;font-size:18px;font-weight:600"><span>'+esc(g)+'</span><span style="color:#0F6E56">'+Math.floor(P.net)+'</span></div><div class="muted">'+svTxt(P)+'</div></div>'});
   return h;
 }
 function vPubEn(){
