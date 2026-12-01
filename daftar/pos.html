@@ -462,10 +462,10 @@ function confirmClr(){if(confirmClr.t&&Date.now()-confirmClr.t<2500){confirmClr.
 
 /* owner 24 Nov: «آجل» (credit) — sales branch only; the cashier picks an existing customer (no new customers from the cashier) */
 const AJ={list:[],cust:"",bal:0};
-async function ajLoad(){try{const j=await api("/api/pos/custs");if(j.ok){AJ.list=j.list||[];ajDraw()}}catch(e){$("ajList").innerHTML='<div class="small2">ما قدرنا نجيب العملاء، تأكد من النت</div>'}}
+async function ajLoad(){try{const j=await api("/api/pos/custs");if(j.ok){AJ.list=j.list||[];{const bc=AJ.list.find(x=>x[0]===AJ.cust);if(bc&&bc[1])AJ.cust=""}ajDraw()}}catch(e){$("ajList").innerHTML='<div class="small2">ما قدرنا نجيب العملاء، تأكد من النت</div>'}}
 function ajNorm(x){return String(x||"").replace(/\s+/g,"").replace(/[أإآ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه")}
 function ajDraw(){const q=ajNorm($("ajQ").value),L=AJ.list.filter(c=>!q||ajNorm(c[0]).includes(q)).slice(0,40);
- $("ajList").innerHTML=L.map(c=>`<div data-aj="${esc(c[0])}" style="display:flex;justify-content:space-between;padding:9px 6px;border-bottom:1px solid #eef1f4;cursor:pointer;${AJ.cust===c[0]?"background:#e7f0ff;border-radius:8px;font-weight:600":""}"><span>${esc(c[0])}${AJ.cust===c[0]?" ✓":""}</span></div>`).join("")||'<div class="small2">ما فيه عميل بهذا الاسم</div>';
+ $("ajList").innerHTML=L.map(c=>c[1]?`<div style="padding:9px 6px;border-bottom:1px solid #eef1f4;color:#9aa5b1;cursor:not-allowed"><div>${esc(c[0])}</div><div style="font-size:12px;color:#b91c1c;margin-top:2px">تجاوز حد الدين المسموح به</div></div>`:`<div data-aj="${esc(c[0])}" style="display:flex;justify-content:space-between;padding:9px 6px;border-bottom:1px solid #eef1f4;cursor:pointer;${AJ.cust===c[0]?"background:#e7f0ff;border-radius:8px;font-weight:600":""}"><span>${esc(c[0])}${AJ.cust===c[0]?" ✓":""}</span></div>`).join("")||'<div class="small2">ما فيه عميل بهذا الاسم</div>';
  const c=AJ.list.find(x=>x[0]===AJ.cust);$("ajSel").innerHTML=c?`آجل على: <b>${esc(c[0])}</b>`:"";ajTopDraw()}
 function ajTopDraw(){const b=$("ajTop"),c=AJ.list.find(x=>x[0]===AJ.cust);if(mode==="aj"&&c){b.textContent="آجل على: "+c[0];b.style.display="block"}else b.style.display="none"}
 document.addEventListener("click",e=>{const r=e.target.closest&&e.target.closest("[data-aj]");if(r){AJ.cust=r.dataset.aj;ajDraw();setTimeout(()=>{try{$("q").focus()}catch(x){}},0)}});
