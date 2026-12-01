@@ -623,14 +623,15 @@ async function appPage(env) {
 var OC={list:[],ok:false,busy:0,at:0};
 function ocPays(){var a=[];try{for(var k in (REW.pays||{})){var p=REW.pays[k];if(p&&p.viaCustody)a.push(p)}}catch(e){}return a}
 function ocSum(l,f){var t=0;l.forEach(function(x){t+=+f(x)||0});return r2(t)}
-function ocBal(){return r2(ocSum(OC.list,function(x){return x.amount})-ocSum(ocPays(),function(p){return T(function(){return rewPaySR(p).tot},+p.amount||0)}))}
+function ocRcv(){return OC.list.filter(function(x){return x.st!=='wait'})}
+function ocBal(){return r2(ocSum(ocRcv(),function(x){return x.amount})-ocSum(ocPays(),function(p){return T(function(){return rewPaySR(p).tot},+p.amount||0)}))}
 async function ocLoad(force){try{if(!S.owner||!S.db)return;if(!force&&OC.ok&&Date.now()-OC.at<15000){ocDraw();return}var sn=await S.db.collection('ocin').get();OC.list=sn.docs.map(function(d){return Object.assign({id:d.id},d.data())}).filter(function(x){return !x.deleted});OC.ok=true;OC.at=Date.now()}catch(e){}ocDraw()}
 function ocDraw(){try{if(!S.owner)return;var host=document.getElementById('ocCard');if(!host){var f=document.getElementById('fPay');if(!f||!f.parentNode)return;host=document.createElement('div');host.id='ocCard';f.parentNode.insertBefore(host,f)}
   if(!OC.ok){host.innerHTML='';return}
-  var pays=ocPays(),inn=ocSum(OC.list,function(x){return x.amount}),out=ocSum(pays,function(p){return T(function(){return rewPaySR(p).tot},+p.amount||0)}),bal=r2(inn-out);
-  var mv=OC.list.map(function(x){return {at:+x.at||0,t:'استلام من '+esc(x.cashier||''),a:+x.amount||0,in:1}}).concat(pays.map(function(p){return {at:+p.at||0,t:'راتب '+esc(p.emp||'')+(p.ym?' '+esc(monthLabel(p.ym)):''),a:T(function(){return rewPaySR(p).tot},+p.amount||0),in:0}})).sort(function(a,b){return b.at-a.at}).slice(0,8);
-  var st='background:var(--brand-soft,#e5efe9);border-radius:12px;padding:10px 12px';
-  host.innerHTML='<div style="border:1px solid var(--line);border-radius:16px;padding:14px;margin:10px 0;background:var(--surface,#fff)"><div style="font-weight:800;font-size:1.1em;margin-bottom:8px">عهدتي</div>'
+  var pays=ocPays(),inn=ocSum(ocRcv(),function(x){return x.amount}),out=ocSum(pays,function(p){return T(function(){return rewPaySR(p).tot},+p.amount||0)}),bal=r2(inn-out);
+  var mv=ocRcv().map(function(x){return {at:+x.at||0,t:'استلام من '+esc(x.cashier||''),a:+x.amount||0,in:1}}).concat(pays.map(function(p){return {at:+p.at||0,t:'راتب '+esc(p.emp||'')+(p.ym?' '+esc(monthLabel(p.ym)):''),a:T(function(){return rewPaySR(p).tot},+p.amount||0),in:0}})).sort(function(a,b){return b.at-a.at}).slice(0,8);
+  var st='background:var(--brand-soft,#e5efe9);border-radius:12px;padding:10px 12px';var pwH=OC.list.filter(function(x){return x.st==='wait'}).map(function(x){return '<div style="background:#fff3e0;color:#b45309;border-radius:12px;padding:10px 12px;margin-bottom:8px;font-weight:700">بانتظار استلامك<div class="small" style="font-weight:400;color:#7a5200">'+esc(x.cashier||'')+' سلّمك '+F(x.amount)+' ريال — '+esc(dmy(x.at))+'</div><button class="btn" type="button" data-ocrcv="'+esc(x.id)+'" style="display:block;width:100%;margin-top:8px;padding:12px;font-weight:800;border-radius:12px">استلمت '+F(x.amount)+' ريال</button></div>'}).join('');
+  host.innerHTML='<div style="border:1px solid var(--line);border-radius:16px;padding:14px;margin:10px 0;background:var(--surface,#fff)"><div style="font-weight:800;font-size:1.1em;margin-bottom:8px">عهدتي</div>'+pwH
    +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px"><div style="'+st+'"><div class="small muted">المستلَم</div><b style="font-size:1.25em">'+F(inn)+'</b></div><div style="'+st+'"><div class="small muted">المدفوع رواتب</div><b style="font-size:1.25em">'+F(out)+'</b></div></div>'
    +'<div style="background:var(--good-soft,#e2f3e8);color:var(--good,#1d7a46);border-radius:12px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;font-weight:700"><span>الباقي في عهدتك</span><b style="font-size:1.25em">'+F(bal)+'</b></div>'
    +(mv.length?'<div class="small muted" style="margin:10px 0 2px">آخر الحركات</div>'+mv.map(function(m){return '<div style="display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-top:1px solid var(--line);font-size:.92em"><span>'+m.t+' <span class="muted small">'+esc(dmy(m.at))+'</span></span><b style="color:'+(m.in?'var(--good,#1d7a46)':'var(--bad,#b42318)')+'">'+(m.in?'+':'−')+F(m.a)+'</b></div>'}).join(''):'')
@@ -645,21 +646,24 @@ async function ocHand(b){
     OC.busy=1;b.disabled=true;
     var dt=T(function(){return $('cDate').value},'');if(!dt||dt.length!==10)dt=bizDayISO();
     var ns=T(function(){return typeof NS==='function'?NS():{}},{});
-    var r=await addTo('months/'+dt.slice(0,7)+'/expenses',Object.assign({shift:sh,date:dt,amount:a,cat:'تسليم للمالك',emp:'المالك',method:'نقد',pay:'نقد',note:'تسليم نقد للمالك',drawer:true,cashier:cur,photo:null,ownerHand:true},ns,{needSend:false}));
+    var r=await addTo('months/'+dt.slice(0,7)+'/expenses',Object.assign({shift:sh,date:dt,amount:a,cat:'تسليم للمالك',emp:'المالك',method:'نقد',pay:'نقد',note:'تسليم نقد للمالك',drawer:true,cashier:cur,photo:null,ownerHand:true,ownerSt:'wait'},ns,{needSend:false}));
     var ref='months/'+dt.slice(0,7)+'/expenses/'+r.id,now=Date.now();
-    try{await S.db.doc('ocin/h'+now.toString(36)+Math.random().toString(36).slice(2,5)).set({amount:a,cashier:cur,shift:sh,date:dt,at:now,expRef:ref})}
+    try{await S.db.doc('ocin/h'+now.toString(36)+Math.random().toString(36).slice(2,5)).set({amount:a,cashier:cur,shift:sh,date:dt,at:now,expRef:ref,st:'wait'})}
     catch(e){try{await S.db.doc(ref).delete()}catch(y){}toast('ما انحفظ التسليم، جرّب مرة ثانية');return}
-    try{await S.db.doc('rewlog/'+now+'_'+Math.random().toString(36).slice(2,6)).set({t:'سلّم المالك '+F(a)+' ريال نقداً',emp:cur,at:now,seen:false})}catch(e){}
-    toast('سُجّل التسليم للمالك: '+F(a)+' ريال');if(inp)inp.value='';var fm=document.getElementById('ocForm');if(fm)fm.remove();if(S.cw==='oc'){try{cwGo('menu')}catch(e){}}
+    try{await S.db.doc('rewlog/'+now+'_'+Math.random().toString(36).slice(2,6)).set({t:'سلّم المالك '+F(a)+' ريال نقداً — بانتظار استلامك',emp:cur,at:now,seen:false})}catch(e){}
+    toast('سُجّل التسليم: '+F(a)+' ريال، في انتظار استلام المالك');if(inp)inp.value='';var fm=document.getElementById('ocForm');if(fm)fm.remove();if(S.cw==='oc'){try{cwGo('menu')}catch(e){}}
     try{await load()}catch(e){}try{render()}catch(e){}
   }catch(x){toast('ما انحفظ التسليم، جرّب مرة ثانية')}
   finally{OC.busy=0;try{b.disabled=false}catch(e){}}}
+async function ocRcvGo(b){try{if(!S.owner||OC.busy)return;var id=b.getAttribute('data-ocrcv'),x=OC.list.filter(function(y){return y.id===id})[0];if(!x||x.st!=='wait')return;OC.busy=1;b.disabled=true;await S.db.doc('ocin/'+id).update({st:'ok',rcvAt:Date.now()});if(x.expRef){try{await S.db.doc(x.expRef).update({ownerSt:'ok'})}catch(e){}}toast('تم استلام '+F(x.amount)+' ريال');await ocLoad(true);try{await load()}catch(e){}}catch(e){toast('ما انحفظ الاستلام، جرّب مرة ثانية')}finally{OC.busy=0;try{b.disabled=false}catch(e){}}}
 function ocTick(){try{if(S.owner)ocLoad()}catch(e){}}
 document.addEventListener('click',function(e){try{var t=e.target;if(!t||!t.closest)return;var b;
   if(b=t.closest('#ocOk')){ocHand(b);return}
+  if(b=t.closest('[data-ocrcv]')){ocRcvGo(b);return}
 }catch(x){}});
-try{var _ew2=expWhat;expWhat=function(e){try{if(e&&e.ownerHand)return 'تسليم نقد للمالك'}catch(x){}return _ew2.apply(this,arguments)}}catch(e){}
-window.ocWz=function(){return '<h2 style="margin:0 0 6px;font-size:1.35em">تسليم نقد للمالك</h2><input id="ocAmt" inputmode="decimal" placeholder="المبلغ" style="width:100%;box-sizing:border-box;font-size:1.4em;text-align:center;padding:12px;border-radius:12px"><div class="small muted" style="margin:8px 0 12px">يُخصم من نقد درجك ويروح لعهدة المالك، ولا يُحسب عجزاً.</div><button class="btn" type="button" id="ocOk" style="display:block;width:100%;padding:16px 12px;font-size:1.15em;font-weight:800;border-radius:14px">تأكيد التسليم</button><div class="row-actions" style="margin-top:8px"><button class="btn sm ghost" type="button" data-cwgo="menu" style="flex:1">↩️ رجوع للقائمة</button></div>'};
+try{var _ew2=expWhat;expWhat=function(e){try{if(e&&e.ownerHand)return 'تسليم نقد للمالك'+(e.ownerSt==='wait'?' — في انتظار استلام المالك':'')}catch(x){}return _ew2.apply(this,arguments)}}catch(e){}
+function ocWaitH(){try{var cur=T(function(){return curCashier()},'');return (S.expenses||[]).filter(function(e){return e&&e.ownerHand&&e.ownerSt==='wait'&&e.cashier===cur}).map(function(e){return '<div style="background:#fff3e0;color:#b45309;border-radius:12px;padding:10px 12px;margin-bottom:8px;font-weight:700">في انتظار استلام المالك<div class="small" style="font-weight:400;color:#7a5200">سلّمت '+F(e.amount)+' ريال</div></div>'}).join('')}catch(x){return ''}}
+window.ocWz=function(){return '<h2 style="margin:0 0 6px;font-size:1.35em">تسليم نقد للمالك</h2>'+ocWaitH()+'<input id="ocAmt" inputmode="decimal" placeholder="المبلغ" style="width:100%;box-sizing:border-box;font-size:1.4em;text-align:center;padding:12px;border-radius:12px"><div class="small muted" style="margin:8px 0 12px">يُخصم من نقد درجك الآن، ويثبت في عهدة المالك عندما يؤكد استلامه.</div><button class="btn" type="button" id="ocOk" style="display:block;width:100%;padding:16px 12px;font-size:1.15em;font-weight:800;border-radius:14px">تأكيد التسليم</button><div class="row-actions" style="margin-top:8px"><button class="btn sm ghost" type="button" data-cwgo="menu" style="flex:1">↩️ رجوع للقائمة</button></div>'};
 setInterval(ocTick,2500);setTimeout(ocTick,800);
 /* internal barcode */
 var IB={st:'form',code:'',name:'',price:'',err:'',busy:0,lb:0};
