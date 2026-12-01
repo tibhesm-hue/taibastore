@@ -401,7 +401,7 @@ async function gemStat(env, ok, err) {
     await env.DB.prepare("INSERT OR REPLACE INTO meta (k,v) VALUES (?,?)").bind(k, JSON.stringify(o)).run();
   } catch (e) {}
 }
-async function gemRead(env, prompt, images, wantJson) {
+async function gemRead(env, prompt, images, wantJson, fast) {
   const kr = await env.DB.prepare("SELECT v FROM meta WHERE k='gem_keys'").first();
   const keys = kr ? JSON.parse(kr.v) : []; if (!keys.length) throw Object.assign(new Error("no_keys"), { code: "unavailable" });
   const mr = await env.DB.prepare("SELECT v FROM meta WHERE k='gem_model'").first();
@@ -410,13 +410,16 @@ async function gemRead(env, prompt, images, wantJson) {
   for (const im of (images || []).slice(0, 12)) if (im && im.b64) parts.push({ inline_data: { mime_type: im.mime || "image/jpeg", data: im.b64 } });
   const body = { contents: [{ parts }], generationConfig: { temperature: 0, maxOutputTokens: 16384 } };
   if (wantJson) body.generationConfig.responseMimeType = "application/json";
+  /* 2 Dec: «خله سريع» — a slip read does not need long reasoning; low thinking (the model list rejects it -> that call is retried without it) */
+  if (fast) body.generationConfig.thinkingConfig = { thinkingLevel: "low" };
   let lastErr = "", rate = false, start = Math.floor(Math.random() * keys.length);
   for (let mi = 0; mi < models.length; mi++) {
     for (let ki = 0; ki < keys.length; ki++) {
       const key = keys[(start + ki) % keys.length];
       try {
-        const r = await fetch(GEM_G + "/models/" + models[mi] + ":generateContent", { method: "POST", headers: { "x-goog-api-key": key, "Content-Type": "application/json" }, body: JSON.stringify(body) });
-        const t = await r.text();
+        let r = await fetch(GEM_G + "/models/" + models[mi] + ":generateContent", { method: "POST", headers: { "x-goog-api-key": key, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+        let t = await r.text();
+        if (r.status === 400 && body.generationConfig.thinkingConfig && /thinking/i.test(t)) { delete body.generationConfig.thinkingConfig; r = await fetch(GEM_G + "/models/" + models[mi] + ":generateContent", { method: "POST", headers: { "x-goog-api-key": key, "Content-Type": "application/json" }, body: JSON.stringify(body) }); t = await r.text(); }
         if (!r.ok) { lastErr = r.status + " " + t.slice(0, 120); if (r.status === 429) rate = true; if ((r.status === 400 && !/API key|API_KEY/i.test(t)) || r.status === 413) throw Object.assign(new Error("bad_request " + lastErr), { code: "invalid_argument", stop: true }); continue; }
         const j = JSON.parse(t), pr = (((j.candidates || [])[0] || {}).content || {}).parts || [];
         const txt = pr.map(x => x.text || "").join("");
@@ -2086,7 +2089,7 @@ export default {
         const chk = r => { const sc = Array.isArray(r && r.schemes) ? r.schemes : []; const sum = sc.reduce((a, y) => a + (num(y.amount) || 0), 0); return num(r && r.total) != null && (!sc.length || Math.abs(sum - (num(r.refunds) || 0) - num(r.total)) <= 0.06); };
         let r = null, ok = false, err = "";
         for (let i = 0; i < 3 && !ok; i++) {
-          try { const g = await gemRead(env, PR + PRP + (i ? "\nقراءتك السابقة لم تتطابق مجاميعها؛ أعد القراءة بعناية." : ""), IMGS, true); r = g && (g.json || g.data || g); ok = !!(r && r.isTerminal !== false && chk(r)); await gemStat(env, true); if (r && r.isTerminal === false) break; } catch (e) { err = String(e && e.message || e).slice(0, 100); await gemStat(env, false, err); if (e && e.stop) break; }
+          try { const g = await gemRead(env, PR + PRP + (i ? "\nقراءتك السابقة لم تتطابق مجاميعها؛ أعد القراءة بعناية." : ""), IMGS, true, true); r = g && (g.json || g.data || g); ok = !!(r && r.isTerminal !== false && chk(r)); await gemStat(env, true); if (r && r.isTerminal === false) break; } catch (e) { err = String(e && e.message || e).slice(0, 100); await gemStat(env, false, err); if (e && e.stop) break; }
         }
         /* the read is compared (server only — the cashier never sees it) with the shift's card sales; a read well under them is redone section by section and the fuller valid read is kept */
         if (r && r.isTerminal !== false && num(r.total) != null && o.sh) {
@@ -2096,7 +2099,7 @@ export default {
             if (ex > 0 && num(r.total) < ex * 0.99 - 1) {
               const PR2 = PR + PRP + "\nتنبيه مهم: كثيراً ما يُغفَل قسم في أعلى الإيصال (ماستركارد، أمريكان إكسبريس، ديسكفر) أو في آخره (فيزا، يونيون باي). امشِ على الإيصال من أوله إلى آخره قسماً قسماً، واذكر في schemes كل قسم مجموعه غير صفر باسمه ومبلغه وعدده، وإن كان في الصور أكثر من إيصال فاذكر أقسام كل إيصال.";
               for (let i = 0; i < 2; i++) {
-                try { const g = await gemRead(env, PR2, IMGS, true); const r2 = g && (g.json || g.data || g); await gemStat(env, true); if (r2 && r2.isTerminal !== false && chk(r2) && num(r2.total) > num(r.total) + 0.004) { r = r2; ok = true; } if (num(r.total) >= ex * 0.99 - 1) break; } catch (e) { await gemStat(env, false, String(e && e.message || e).slice(0, 100)); if (e && e.stop) break; }
+                try { const g = await gemRead(env, PR2, IMGS, true, true); const r2 = g && (g.json || g.data || g); await gemStat(env, true); if (r2 && r2.isTerminal !== false && chk(r2) && num(r2.total) > num(r.total) + 0.004) { r = r2; ok = true; } if (num(r.total) >= ex * 0.99 - 1) break; } catch (e) { await gemStat(env, false, String(e && e.message || e).slice(0, 100)); if (e && e.stop) break; }
               }
             }
           } catch (e) { }
