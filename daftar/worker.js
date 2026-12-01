@@ -648,20 +648,22 @@ async function ocHand(b){
     try{await S.db.doc('ocin/h'+now.toString(36)+Math.random().toString(36).slice(2,5)).set({amount:a,cashier:cur,shift:sh,date:dt,at:now,expRef:ref})}
     catch(e){try{await S.db.doc(ref).delete()}catch(y){}toast('ما انحفظ التسليم، جرّب مرة ثانية');return}
     try{await S.db.doc('rewlog/'+now+'_'+Math.random().toString(36).slice(2,6)).set({t:'سلّم المالك '+F(a)+' ريال نقداً',emp:cur,at:now,seen:false})}catch(e){}
-    toast('سُجّل التسليم للمالك: '+F(a)+' ريال');if(inp)inp.value='';var fm=document.getElementById('ocForm');if(fm)fm.remove();
+    toast('سُجّل التسليم للمالك: '+F(a)+' ريال');if(inp)inp.value='';var fm=document.getElementById('ocForm');if(fm)fm.remove();if(S.cw==='oc'){try{cwGo('menu')}catch(e){}}
     try{await load()}catch(e){}try{render()}catch(e){}
   }catch(x){toast('ما انحفظ التسليم، جرّب مرة ثانية')}
   finally{OC.busy=0;try{b.disabled=false}catch(e){}}}
-function ocTick(){try{var bt=document.getElementById('ocBtn');if(bt)bt.hidden=!!S.owner||!T(function(){return curCashier()},'');if(S.owner)ocLoad()}catch(e){}}
+function ocTick(){try{if(S.owner)ocLoad()}catch(e){}}
 document.addEventListener('click',function(e){try{var t=e.target;if(!t||!t.closest)return;var b;
-  if(b=t.closest('#ocBtn')){var f=document.getElementById('ocForm');if(f){f.remove();return}var fp=document.getElementById('fPay');if(!fp||!fp.parentNode)return;f=document.createElement('div');f.id='ocForm';f.style.cssText='border:1px solid var(--line);border-radius:16px;padding:14px;margin:10px 0;background:var(--surface,#fff)';f.innerHTML='<div style="font-weight:800;margin-bottom:6px">تسليم نقد للمالك</div><input id="ocAmt" inputmode="decimal" placeholder="المبلغ" style="width:100%;box-sizing:border-box;font-size:1.3em;text-align:center;padding:10px;border-radius:12px"><div class="small muted" style="margin:6px 0 10px">يُخصم من نقد درجك ويروح لعهدة المالك، ولا يُحسب عجزاً.</div><button class="btn" type="button" id="ocOk" style="width:100%">تأكيد التسليم</button>';fp.parentNode.insertBefore(f,fp);return}
   if(b=t.closest('#ocOk')){ocHand(b);return}
 }catch(x){}});
 try{var _ew2=expWhat;expWhat=function(e){try{if(e&&e.ownerHand)return 'تسليم نقد للمالك'}catch(x){}return _ew2.apply(this,arguments)}}catch(e){}
+window.ocWz=function(){return '<h2 style="margin:0 0 6px;font-size:1.35em">تسليم نقد للمالك</h2><input id="ocAmt" inputmode="decimal" placeholder="المبلغ" style="width:100%;box-sizing:border-box;font-size:1.4em;text-align:center;padding:12px;border-radius:12px"><div class="small muted" style="margin:8px 0 12px">يُخصم من نقد درجك ويروح لعهدة المالك، ولا يُحسب عجزاً.</div><button class="btn" type="button" id="ocOk" style="display:block;width:100%;padding:16px 12px;font-size:1.15em;font-weight:800;border-radius:14px">تأكيد التسليم</button><div class="row-actions" style="margin-top:8px"><button class="btn sm ghost" type="button" data-cwgo="menu" style="flex:1">↩️ رجوع للقائمة</button></div>'};
 setInterval(ocTick,2500);setTimeout(ocTick,800);
 `;
   const P = [];
-  P.push(["<button class=\"btn sm green\" type=\"button\" id=\"rOpen\">💵 نقد مضاف</button>", "<button class=\"btn sm green\" type=\"button\" id=\"rOpen\">💵 نقد مضاف</button><button class=\"btn sm\" type=\"button\" id=\"ocBtn\" hidden>تسليم للمالك</button>"]);
+  P.push(["if(S.cw==='as'){M.innerHTML=asHTML();return}", "if(S.cw==='oc'){M.innerHTML=window.ocWz?window.ocWz():'';return}if(S.cw==='as'){M.innerHTML=asHTML();return}"]);
+  P.push(["wzBtn('💵 نقد دخل الدرج','data-cwgo=\"rec\"','f'):'')", "wzBtn('💵 نقد دخل الدرج','data-cwgo=\"rec\"','f'):'')+(can('rec')?wzBtn('📤 تسليم نقد للمالك','data-cwgo=\"oc\"','o'):'')"]);
+  P.push(["#tab-close[data-cw=\"as\"]>#cwMenu{display:block!important}", "#tab-close[data-cw=\"as\"]>#cwMenu,#tab-close[data-cw=\"oc\"]>#cwMenu{display:block!important}"]);
   P.push(["function redraw(){try{ensure(true)}catch(e){}", OCJS + "function redraw(){try{ensure(true)}catch(e){}try{ocLoad()}catch(e){}"]);
   P.push(["<option value=''>اختر الكاشير</option>\"+cs.map(", "<option value=''>اختر الكاشير</option><option value='__OWNER__'\"+(SF.pdSel[key]==='__OWNER__'?' selected':'')+\">المالك — من عهدتي</option>\"+cs.map("]);
   P.push(["'، يسلّمه الكاشير «'+cash+'» من درجه.'", "(cash==='__OWNER__'?'، يُصرف من عهدتك.':'، يسلّمه الكاشير «'+cash+'» من درجه.')"]);
