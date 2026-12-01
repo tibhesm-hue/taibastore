@@ -11,7 +11,7 @@ const STAFF_EMAIL = "tibh.esm1@gmail.com";
 const PUB = "https://tibhesm-hue.github.io/taibastore/daftar";
 const SES_DAYS = 399;
 // db access rules, same as the ledger's declared rules on Claude
-const OWNER_READ = ["oledger", "omonths", "snap", "posinv", "posshift", "posord"];
+const OWNER_READ = ["ocin", "oledger", "omonths", "snap", "posinv", "posshift", "posord"];
 const OWNER_WRITE = ["settings", "sales", "slqok", "slcat", "stockq", "slsales", "slday", "slrecent", "slcust", "pgoff", "appver", "notify", "oledger", "omonths", "rewards", "snap", "posinv", "posshift", "posord", "posnm", "posvoid", "postr", "pocust", "poloc", "positem"];
 
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS", "Access-Control-Allow-Headers": "Content-Type, X-Key" };
@@ -614,6 +614,68 @@ async function appPage(env) {
   for (const [x, y] of [["function slSetBc(x,code,part,silent){", "function slSimItem(x){try{const tk=s=>String(s||'').toLowerCase().replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/[ً-ٟ]/g,'').replace(/[^؀-ۿa-z0-9 ]/g,' ').split(/\\s+/).filter(w=>w.length>1&&!/^\\d+$/.test(w));const a=tk((typeof slInvName==='function'?slInvName(x):'')||x.newName||'');if(a.length<2)return null;let best=null,bs=0;for(const p of (S.cat||[])){const b=tk(p.name);if(b.length<2)continue;const c=a.filter(w=>b.includes(w)).length,sc=c/Math.min(a.length,b.length);if(c>=2&&sc>=0.75&&sc>bs){bs=sc;best=p}}return best}catch(e){return null}}\nfunction slSetBc(x,code,part,silent){"], ["try{const k=slBc(code),pa=(S.slqAll||[])", "try{if(part!=='w'){const sm=slSimItem(x);if(sm){T('⚠️ في صنف مثله: «'+sm.name+'» — إذا هو نفسه امسح باركوده بدل ما تضيفه جديد');return false}}}catch(e){}try{const k=slBc(code),pa=(S.slqAll||[])"], ["const p=hit[0];const used=(S.slp&&S.slp.items||[]).find(", "const p=hit[0];if(/^[تالف0-9 ]+$/.test(String(p.name||'').trim())&&/ت/.test(p.name)&&/ف/.test(p.name)){T('⛔ هذا صنف تالف — ما ينربط بفاتورة');return false}const used=(S.slp&&S.slp.items||[]).find("]]) html = html.replace(x, () => y);
   /* owner 1 Dec («أمنعه»): زر «نفس الباركود لنوعين» للمالك فقط؛ الكاشير لا يربط باركوداً واحداً بصنفين */
   for (const [x, y] of [["wzBtn('🔗 نفس الباركود لنوعين (مثل خبز عادي وبر) — سجّله نفس الصنف','data-wz=\"dupok\"','o')", "(S.owner?wzBtn('🔗 نفس الباركود لنوعين (مثل خبز عادي وبر) — سجّله نفس الصنف','data-wz=\"dupok\"','o'):'<div class=\"small\" style=\"color:var(--bad);font-weight:700\">امسح باركود كل صنف من عبوته — ما يصير نفس الباركود لنوعين</div>')"], ["if(a==='dupok'){/* owner's choice:", "if(a==='dupok'&&!S.owner){toast('⛔ ما يصير نفس الباركود لنوعين — امسح باركود كل صنف من عبوته');slRender();return}if(a==='dupok'){/* owner's choice:"]]) html = html.replace(x, () => y);
+/* owner 1 Dec («خلاص سوها»): الكاشير يسلّم المالك نقداً من درجه (يُخصم من إقفاله، ولا يُحسب مصروفاً)، وعند المالك «عهدتي» تجمعه، ويصرف منها الرواتب عبر خيار «المالك — من عهدتي» في صرف الدفتر الموجود */
+{
+  const OCJS = String.raw`
+/* owner custody */
+var OC={list:[],ok:false,busy:0,at:0};
+function ocPays(){var a=[];try{for(var k in (REW.pays||{})){var p=REW.pays[k];if(p&&p.viaCustody)a.push(p)}}catch(e){}return a}
+function ocSum(l,f){var t=0;l.forEach(function(x){t+=+f(x)||0});return r2(t)}
+function ocBal(){return r2(ocSum(OC.list,function(x){return x.amount})-ocSum(ocPays(),function(p){return T(function(){return rewPaySR(p).tot},+p.amount||0)}))}
+async function ocLoad(force){try{if(!S.owner||!S.db)return;if(!force&&OC.ok&&Date.now()-OC.at<15000){ocDraw();return}var sn=await S.db.collection('ocin').get();OC.list=sn.docs.map(function(d){return Object.assign({id:d.id},d.data())}).filter(function(x){return !x.deleted});OC.ok=true;OC.at=Date.now()}catch(e){}ocDraw()}
+function ocDraw(){try{if(!S.owner)return;var host=document.getElementById('ocCard');if(!host){var f=document.getElementById('fPay');if(!f||!f.parentNode)return;host=document.createElement('div');host.id='ocCard';f.parentNode.insertBefore(host,f)}
+  if(!OC.ok){host.innerHTML='';return}
+  var pays=ocPays(),inn=ocSum(OC.list,function(x){return x.amount}),out=ocSum(pays,function(p){return T(function(){return rewPaySR(p).tot},+p.amount||0)}),bal=r2(inn-out);
+  var mv=OC.list.map(function(x){return {at:+x.at||0,t:'استلام من '+esc(x.cashier||''),a:+x.amount||0,in:1}}).concat(pays.map(function(p){return {at:+p.at||0,t:'راتب '+esc(p.emp||'')+(p.ym?' '+esc(monthLabel(p.ym)):''),a:T(function(){return rewPaySR(p).tot},+p.amount||0),in:0}})).sort(function(a,b){return b.at-a.at}).slice(0,8);
+  var st='background:var(--brand-soft,#e5efe9);border-radius:12px;padding:10px 12px';
+  host.innerHTML='<div style="border:1px solid var(--line);border-radius:16px;padding:14px;margin:10px 0;background:var(--surface,#fff)"><div style="font-weight:800;font-size:1.1em;margin-bottom:8px">عهدتي</div>'
+   +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px"><div style="'+st+'"><div class="small muted">المستلَم</div><b style="font-size:1.25em">'+F(inn)+'</b></div><div style="'+st+'"><div class="small muted">المدفوع رواتب</div><b style="font-size:1.25em">'+F(out)+'</b></div></div>'
+   +'<div style="background:var(--good-soft,#e2f3e8);color:var(--good,#1d7a46);border-radius:12px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;font-weight:700"><span>الباقي في عهدتك</span><b style="font-size:1.25em">'+F(bal)+'</b></div>'
+   +(mv.length?'<div class="small muted" style="margin:10px 0 2px">آخر الحركات</div>'+mv.map(function(m){return '<div style="display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-top:1px solid var(--line);font-size:.92em"><span>'+m.t+' <span class="muted small">'+esc(dmy(m.at))+'</span></span><b style="color:'+(m.in?'var(--good,#1d7a46)':'var(--bad,#b42318)')+'">'+(m.in?'+':'−')+F(m.a)+'</b></div>'}).join(''):'')
+   +'<div class="small muted" style="margin-top:8px">الرواتب تُصرف من «المكافآت»، تختار «المالك — من عهدتي».</div></div>'}catch(e){}}
+async function ocHand(b){
+  try{
+    if(S.owner||OC.busy)return;var cur=T(function(){return curCashier()},'');if(!cur){toast('اختر الكاشير أولاً');return}
+    var sh=T(function(){return curShift()},'');if(!sh){toast('اختر الدرج (مبيعات أو توصيل) فوق أولاً');return}
+    var inp=document.getElementById('ocAmt'),a=r2(toNum(inp?inp.value:''));if(!(a>0)){toast('اكتب المبلغ');return}
+    try{if(typeof staffNow==='function'&&staffNow()){toast('جرّب مرة ثانية بعد لحظة');return}}catch(e){}
+    if(!await askYes('سلّمت المالك '+F(a)+' ريال نقداً من درجك؟ يُخصم من نقد درجك عند الإقفال.','تم التسليم','رجوع'))return;
+    OC.busy=1;b.disabled=true;
+    var dt=T(function(){return $('cDate').value},'');if(!dt||dt.length!==10)dt=bizDayISO();
+    var ns=T(function(){return typeof NS==='function'?NS():{}},{});
+    var r=await addTo('months/'+dt.slice(0,7)+'/expenses',Object.assign({shift:sh,date:dt,amount:a,cat:'تسليم للمالك',emp:'المالك',method:'نقد',pay:'نقد',note:'تسليم نقد للمالك',drawer:true,cashier:cur,photo:null,ownerHand:true},ns,{needSend:false}));
+    var ref='months/'+dt.slice(0,7)+'/expenses/'+r.id,now=Date.now();
+    try{await S.db.doc('ocin/h'+now.toString(36)+Math.random().toString(36).slice(2,5)).set({amount:a,cashier:cur,shift:sh,date:dt,at:now,expRef:ref})}
+    catch(e){try{await S.db.doc(ref).delete()}catch(y){}toast('ما انحفظ التسليم، جرّب مرة ثانية');return}
+    try{await S.db.doc('rewlog/'+now+'_'+Math.random().toString(36).slice(2,6)).set({t:'سلّم المالك '+F(a)+' ريال نقداً',emp:cur,at:now,seen:false})}catch(e){}
+    toast('سُجّل التسليم للمالك: '+F(a)+' ريال');if(inp)inp.value='';var fm=document.getElementById('ocForm');if(fm)fm.remove();
+    try{await load()}catch(e){}try{render()}catch(e){}
+  }catch(x){toast('ما انحفظ التسليم، جرّب مرة ثانية')}
+  finally{OC.busy=0;try{b.disabled=false}catch(e){}}}
+function ocTick(){try{var bt=document.getElementById('ocBtn');if(bt)bt.hidden=!!S.owner||!T(function(){return curCashier()},'');if(S.owner)ocLoad()}catch(e){}}
+document.addEventListener('click',function(e){try{var t=e.target;if(!t||!t.closest)return;var b;
+  if(b=t.closest('#ocBtn')){var f=document.getElementById('ocForm');if(f){f.remove();return}var fp=document.getElementById('fPay');if(!fp||!fp.parentNode)return;f=document.createElement('div');f.id='ocForm';f.style.cssText='border:1px solid var(--line);border-radius:16px;padding:14px;margin:10px 0;background:var(--surface,#fff)';f.innerHTML='<div style="font-weight:800;margin-bottom:6px">تسليم نقد للمالك</div><input id="ocAmt" inputmode="decimal" placeholder="المبلغ" style="width:100%;box-sizing:border-box;font-size:1.3em;text-align:center;padding:10px;border-radius:12px"><div class="small muted" style="margin:6px 0 10px">يُخصم من نقد درجك ويروح لعهدة المالك، ولا يُحسب عجزاً.</div><button class="btn" type="button" id="ocOk" style="width:100%">تأكيد التسليم</button>';fp.parentNode.insertBefore(f,fp);return}
+  if(b=t.closest('#ocOk')){ocHand(b);return}
+}catch(x){}});
+try{var _ew2=expWhat;expWhat=function(e){try{if(e&&e.ownerHand)return 'تسليم نقد للمالك'}catch(x){}return _ew2.apply(this,arguments)}}catch(e){}
+setInterval(ocTick,2500);setTimeout(ocTick,800);
+`;
+  const P = [];
+  P.push(["<button class=\"btn sm green\" type=\"button\" id=\"rOpen\">💵 نقد مضاف</button>", "<button class=\"btn sm green\" type=\"button\" id=\"rOpen\">💵 نقد مضاف</button><button class=\"btn sm\" type=\"button\" id=\"ocBtn\" hidden>تسليم للمالك</button>"]);
+  P.push(["function redraw(){try{ensure(true)}catch(e){}", OCJS + "function redraw(){try{ensure(true)}catch(e){}try{ocLoad()}catch(e){}"]);
+  P.push(["<option value=''>اختر الكاشير</option>\"+cs.map(", "<option value=''>اختر الكاشير</option><option value='__OWNER__'\"+(SF.pdSel[key]==='__OWNER__'?' selected':'')+\">المالك — من عهدتي</option>\"+cs.map("]);
+  P.push(["'، يسلّمه الكاشير «'+cash+'» من درجه.'", "(cash==='__OWNER__'?'، يُصرف من عهدتك.':'، يسلّمه الكاشير «'+cash+'» من درجه.')"]);
+  P.push(["st='confirm';b.innerHTML=lbl;", "st='confirm';b.innerHTML=lbl;if(cash==='__OWNER__'){await ocLoad(true);if(!OC.ok){fail('ما قدرت أقرأ عهدتك الآن، جرّب مرة ثانية');return}var ob=ocBal();if(amt>ob+0.004){fail('عهدتك ما تكفي — الباقي '+F(ob)+' ريال');return}}"]);
+  P.push(["await S.db.doc('paydel/'+id).set({emp:n,ym:ym,amount:amt,cashier:cash,st:'hold',at:now,payId:id});", "await S.db.doc('paydel/'+id).set(cash==='__OWNER__'?{emp:n,ym:ym,amount:amt,cashier:'المالك',st:'done',at:now,payId:id,paidAt:now,paidDate:d,paidBy:'المالك',custody:true}:{emp:n,ym:ym,amount:amt,cashier:cash,st:'hold',at:now,payId:id});"]);
+  P.push(["cashier:cash,viaDrawer:true};", "cashier:cash==='__OWNER__'?'المالك':cash,viaDrawer:cash!=='__OWNER__',viaCustody:cash==='__OWNER__'};"]);
+  P.push(["try{await S.db.doc('paydel/'+id).update({st:'wait',at:Date.now()})}catch(e){}", "if(cash!=='__OWNER__')try{await S.db.doc('paydel/'+id).update({st:'wait',at:Date.now()})}catch(e){}"]);
+  P.push(["toast('اعتُمد الصرف لـ'+n+'، وينتظر أن يسلّمه الكاشير «'+cash+'»');", "toast(cash==='__OWNER__'?'اعتُمد الصرف لـ'+n+' وخُصم من عهدتك':'اعتُمد الصرف لـ'+n+'، وينتظر أن يسلّمه الكاشير «'+cash+'»');try{ocLoad(true)}catch(e){}"]);
+  P.push(["S.expenses.forEach(e=>t.exp+=e.amount||0);", "S.expenses.forEach(e=>{if(!e.ownerHand)t.exp+=e.amount||0});"]);
+  P.push(["].filter(e=>S.owner||e.cat!==SAL).sort(", "].filter(e=>(S.owner||e.cat!==SAL)&&!e.ownerHand).sort("]);
+  P.push([".exp||[])).filter(e=>S.owner||e.cat!==SAL)", ".exp||[])).filter(e=>(S.owner||e.cat!==SAL)&&!e.ownerHand)"]);
+  P.push(["x.cat!=='مبلغ مسلَّم'&&!x.pdel&&!x.salaf", "x.cat!=='مبلغ مسلَّم'&&!x.ownerHand&&!x.pdel&&!x.salaf"]);
+  for (const [x, y] of P) html = html.replace(x, () => y);
+}
   html = html.replace("async function readMada(){\n  if(NO_SLIP_READ)return madaReset();", "async function readMada(){\n  if(false)return madaReset();").replace("🤖 Claude يقرأ إيصال موازنة المدى…", "يقرأ إيصال الشبكة…");
   const tag = '<meta name="google" content="notranslate">' + MEM_TAB + '<script src="/shim.js?v=' + Math.floor(Date.now() / 600e3) + '"></script>' + CAP_SAMPLE + CAP_LOGOUT + CAP_VIEWAS + CAP_PIN + '<script src="/posl.js?v=' + Math.floor(Date.now() / 600e3) + '" defer></script>' + '<script>if("serviceWorker"in navigator)navigator.serviceWorker.register("/sw.js").catch(function(){})</script>' + '<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#0e5a3c"><link rel="apple-touch-icon" href="/i192.png">';
   html = /<html[^>]*>/i.test(html) ? html.replace(/<html([^>]*)>/i, (m, at) => '<html' + (/\blang=/i.test(at) ? at : at + ' lang="ar"') + (/translate=/i.test(at) ? '' : ' translate="no"') + '>') : html;
