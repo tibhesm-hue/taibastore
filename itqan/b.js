@@ -65,4 +65,11 @@ if(a==="mget"||a==="mset"){const mV=async id=>pj((await one("SELECT v FROM itmet
   return json({ok:true})}
 
 
+/* 1 Dec owner: صاحب الجمعية أو المجمع يعيد الرقم السري لمعلم أو طالب في حلقة تحته إلى 1111 */
+if(a==="pwrst"){const H=async x=>[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(x)))].map(y=>y.toString(16).padStart(2,"0")).join("");const g=String(o.g||"").toUpperCase(),C2=await ctxG(g);if(!C2||!C2.P1)return json({ok:false,err:"grp"});if(rankG(C2,e)<2)return json({ok:false,err:"perm"});
+  let te="";if(o.sid){const m=await one("SELECT e FROM itm WHERE g=? AND sid=?",g,String(o.sid));te=m&&m.e||""}else te=C2.G.t||"";te=String(te).trim().toLowerCase();if(!te)return json({ok:false,err:"none"});
+  const q=await one("SELECT e FROM itq WHERE e=?",te);if(!q)return json({ok:false,err:"none"});
+  await run("UPDATE itq SET h=? WHERE e=?",await H("itq|"+await H(te+"|1111")),te);try{await run("INSERT OR REPLACE INTO itmeta (k,v) VALUES (?,?)","pwset|"+te,"1")}catch(z){}return json({ok:true})}
+
+
 return null}
