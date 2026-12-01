@@ -1102,7 +1102,6 @@ async function posApi(env, req, me, p, q) {
   }
   /* owner 2 Dec: the owner deletes a transfer receipt that is not tied to an invoice (wrong or duplicate); it is logged in the red alerts counter */
   if (p === "/api/pos/xfdel" && req.method === "POST") {
-    if (!me.owner) return json({ ok: false, err: "owner" }, 403);
     const o = await req.json().catch(() => ({})), id = String(o.id || ""); if (!/^x[a-f0-9]{20}$/.test(id)) return json({ ok: false, err: "id" }, 400);
     const rw = await env.DB.prepare("SELECT data FROM docs WHERE col='postr' AND id=?").bind(id).first(); if (!rw) return json({ ok: false, err: "none" });
     const d = JSON.parse(rw.data); if (d.inv) return json({ ok: false, err: "used" });
