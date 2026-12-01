@@ -1047,9 +1047,10 @@ async function posApi(env, req, me, p, q) {
     /* owner 28 Nov: sales-branch cash — what the customer handed over (by note) and the change */
     if ((mode === "cash" || mode === "mix") && br === "shop") { if (o.rcx) { doc.rcv = cash; doc.chg = 0; doc.rcx = 1; } else if (o.rc && typeof o.rc === "object") { const RD = [500, 200, 100, 50, 20, 10, 5, 2, 1, 0.5, 0.25, 0.05], rc = {}; let sm = 0; for (const d of RD) { const n = Math.floor(+o.rc[d] || 0); if (n > 0 && n < 1000) { rc[d] = n; sm += d * n; } } sm = posR2(sm); if (sm > 0) { doc.rc = rc; doc.rcv = sm; doc.chg = posR2(Math.max(0, sm - cash)); } } }
     if (mode === "tr") {
-      const xid = String(o.xf || ""); let xr = null;
-      if (/^x[a-f0-9]{20}$/.test(xid)) { const rw = await env.DB.prepare("SELECT data FROM docs WHERE col='postr' AND id=?").bind(xid).first(); if (rw) xr = JSON.parse(rw.data); }
-      if (xr && (!xr.inv || xr.inv.cid === cid)) { doc.xf = xid; doc.xfAmt = xr.amt; const mis = Math.abs(xr.amt - total) > 0.5; if (mis) doc.xfMis = 1; xr.inv = { day, cid, no, br, total }; if (mis) xr.mis = 1; xr.by = me.email; await writeDoc(env, "postr", xid, xr); }
+      const xids = String(o.xf || "").split(",").filter(s => /^x[a-f0-9]{20}$/.test(s)).filter((s, i, A) => A.indexOf(s) === i).slice(0, 6); const xrs = [];
+      for (const xid of xids) { const rw = await env.DB.prepare("SELECT data FROM docs WHERE col='postr' AND id=?").bind(xid).first(); if (rw) { const r0 = JSON.parse(rw.data); if (!r0.inv || r0.inv.cid === cid) xrs.push([xid, r0]); } }
+      const xr = xrs.length ? xrs[0][1] : null;
+      if (xr) { const xs = posR2(xrs.reduce((a, z) => a + z[1].amt, 0)); doc.xf = xrs[0][0]; if (xrs.length > 1) doc.xfl = xrs.map(z => z[0]); doc.xfAmt = xs; const mis = Math.abs(xs - total) > 0.5; if (mis) doc.xfMis = 1; for (const [xid, r1] of xrs) { r1.inv = { day, cid, no, br, total }; if (mis) r1.mis = 1; r1.by = me.email; await writeDoc(env, "postr", xid, r1); } }
       else doc.xfBad = me.owner ? "owner" : (xr ? "used" : "none");
     }
     if (lrow) { doc.loc = lid; if (lrow.inv) doc.locDup = 1; }

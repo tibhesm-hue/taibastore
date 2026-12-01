@@ -388,7 +388,7 @@ function heldShow(){const a=HL();$("held").style.display=a.length?"block":"none"
 function hold(){if(!cart.length){toast("السلة فارغة");return}const a=HL();a.push({at:Date.now(),lines:cart,ord:CUR_ORD,dlv:isDel()?DLV:null,mode:mode,cashIn:$("cashIn").value,cust:AJ.cust,dc:DCSEL,loc:LSEL,xsel:XSEL});setHL(a);cart=[];lastCode=null;CUR_ORD=null;ordCurDraw();if(isDel())dlvReset();$("cashIn").value="";setMode("");try{rcReset();payClose()}catch(e){}render();toast("عُلّقت الفاتورة");$("q").focus()}
 function resume(i){const a=HL();const h=a[i];if(!h)return;a.splice(i,1);if(cart.length){a.push({at:Date.now(),lines:cart,ord:CUR_ORD,dlv:isDel()?DLV:null,mode:mode,cashIn:$("cashIn").value,cust:AJ.cust,dc:DCSEL,loc:LSEL,xsel:XSEL});toast("عُلّقت الفاتورة الحالية واسترجعت المعلّقة",2500)}setHL(a);
  cart=h.lines.map(l=>{const x=BY.get(l.c);return{c:l.c,n:x?x.n:l.n,p:x?x.p:l.p,q:l.q}});lastCode=null;CUR_ORD=h.ord||null;if(isDel()&&h.dlv){DLV=Object.assign({fee:null,n:0,lv:0},h.dlv)}ordCurDraw();if(isDel()){DCSEL=(h.dc&&DC.find(x=>x.id===h.dc))?h.dc:"";LSEL=(h.loc&&LOCS.find(x=>x.id===h.loc))?h.loc:""}
- if(h.xsel&&XF.find(x=>x.id===h.xsel))XSEL=h.xsel;
+ if(h.xsel&&h.xsel.split(",").every(i=>XF.find(x=>x.id===i)))XSEL=h.xsel;
  if(h.mode){const wasAj=h.mode==="aj";setMode(h.mode);if(h.mode==="mix"||h.mode==="cash"){$("cashIn").value=h.cashIn||"";mixCalc()}if(wasAj&&mode==="aj"){AJ.cust=h.cust||"";ajLoad().then(()=>{if(AJ.cust&&!AJ.list.find(c=>c[0]===AJ.cust)){AJ.cust="";ajDraw();toast("العميل ما عاد موجود — اختر العميل للآجل",3500)}ajTopDraw()})}else if(mode!==h.mode)toast("طريقة الدفع ما رجعت — اخترها من جديد",3000)}else{setMode("");$("cashIn").value=""}
  render();$("q").focus()}
 $("holdBtn").onclick=hold;
@@ -477,7 +477,7 @@ document.addEventListener("input",e=>{if(e.target&&e.target.id==="ajQ")ajDraw()}
 let aT=[],aTm=null;
 $("ajQ").addEventListener("keydown",e=>{if(e.key.length===1&&!e.ctrlKey&&!e.altKey&&!e.metaKey){if(!$("ajQ").value)aT=[];aT.push(performance.now())}},true);
 $("ajQ").addEventListener("input",()=>{clearTimeout(aTm);aTm=setTimeout(()=>{const t=$("ajQ").value.trim();if(t.length<4||aT.length<4)return;for(let i=1;i<aT.length;i++)if(aT[i]-aT[i-1]>45)return;const x=byCode(t);if(x){$("ajQ").value="";aT=[];ajDraw();add(x)}else if(/^\d{6,}$/.test(t)){$("ajQ").value="";aT=[];ajDraw();warn(t)}},120)});
-let XF=[],XSEL="",XST=0;
+let XF=[],XSEL="",XST=0,XAUTO=0;function xsA(){return XSEL?XSEL.split(","):[]}
 
 async function dcLoad(){try{const j=await api("/api/pos/dcust");if(j&&j.ok){DC=j.list||[];custDraw()}}catch(e){}}
 function dcNorm(s){return String(s||"").replace(/[٠-٩]/g,c=>"٠١٢٣٤٥٦٧٨٩".indexOf(c)).toLowerCase()}
@@ -506,12 +506,12 @@ document.addEventListener("click",async e=>{const t=e.target;
 });
 async function xfLoad(){try{const j=await api("/api/pos/xfer");if(j&&j.ok){XF=(j.list||[]).filter(x=>x.free);LOCS=(j.locs||[]).filter(x=>x.free);STRICT=!!j.strict;if(isDel()){const t=totals();dlvDraw();custDraw()}XST=j.stale||0;xfDraw()}}catch(e){}}
 function xfDraw(){if(!ME)return;const bar=$("xfBar"),tb=document.querySelector('.pm[data-m="tr"]');if(!bar||!tb)return;let t=0;try{t=totals().t}catch(e){}
- if(XSEL&&!XF.some(x=>x.id===XSEL))XSEL="";
- if(!XSEL&&t>0){const m=XF.filter(x=>Math.abs(x.amt-t)<=0.5);if(m.length)XSEL=m[0].id}
+ if(XSEL)XSEL=xsA().filter(i=>XF.some(x=>x.id===i)).join(",");
+ if(!XSEL&&t>0&&XAUTO!==t){const m=XF.filter(x=>Math.abs(x.amt-t)<=0.5);if(m.length){XSEL=m[0].id;XAUTO=t}}
  tb.classList.toggle("lock",STRICT&&!ME.owner&&!XF.length&&!XESC);{const eb=$("escBar");const h=(STRICT&&ASKX&&!XF.length&&!XESC)?'<div class="small2" style="margin:4px 0">سبب عدم وجود إيصال:</div><div style="display:flex;flex-wrap:wrap">'+escBtns(ESC_T,"","t")+"</div>":"";if(eb.dataset.h!==h){eb.dataset.h=h;eb.innerHTML=h}}tb.classList.toggle("hot",XF.length>0);
  if(!XF.length){if(bar.innerHTML)bar.innerHTML="";bar.style.display="none";return}
- const h='<div class="xh">'+(ME.owner&&XST?"<span style=\"color:#b91c1c\">"+XST+" إيصال لم يُستخدم أكثر من ساعتين</span> · ":"")+(XF.length===1?"وصل تحويل":"وصلت "+XF.length+" تحويلات")+' · اختر إيصال هذه الفاتورة ثم «تحويل»</div><div class="xl">'+XF.map(x=>'<div class="xfc'+(x.id===XSEL?" on":"")+'" data-x="'+x.id+'"><b>'+x.amt.toFixed(2)+'</b><span>'+esc((x.t||"").slice(0,5)+(x.cn?" · العميل: "+x.cn:"")+(x.sender?" · "+x.sender:"")+(x.bank?" · "+x.bank:""))+'</span><a href="/api/pos/xfimg?id='+x.id+'" target="_blank" data-v="1">عرض</a></div>').join("")+'</div>';
- if(bar.dataset.h!==h){bar.dataset.h=h;bar.innerHTML=h;bar.querySelectorAll(".xfc").forEach(c=>c.onclick=e=>{if(e.target.dataset.v)return;XSEL=c.dataset.x;xfDraw()})}
+ const h='<div class="xh">'+(ME.owner&&XST?"<span style=\"color:#b91c1c\">"+XST+" إيصال لم يُستخدم أكثر من ساعتين</span> · ":"")+(XF.length===1?"وصل تحويل":"وصلت "+XF.length+" تحويلات")+' · اختر إيصال هذه الفاتورة (أو أكثر من إيصال إذا حوّل أكثر من مرة)</div><div class="xl">'+XF.map(x=>'<div class="xfc'+(xsA().includes(x.id)?" on":"")+'" data-x="'+x.id+'"><b>'+x.amt.toFixed(2)+'</b><span>'+esc((x.t||"").slice(0,5)+(x.cn?" · العميل: "+x.cn:"")+(x.sender?" · "+x.sender:"")+(x.bank?" · "+x.bank:""))+'</span><a href="/api/pos/xfimg?id='+x.id+'" target="_blank" data-v="1">عرض</a></div>').join("")+'</div>'+(xsA().length>1?'<div class="xh" style="margin-top:6px">مجموع المختار: '+xsA().map(i=>(XF.find(x=>x.id===i)||{amt:0}).amt.toFixed(2)).join(" + ")+" = "+xsA().reduce((a,i)=>a+((XF.find(x=>x.id===i)||{amt:0}).amt),0).toFixed(2)+(Math.abs(xsA().reduce((a,i)=>a+((XF.find(x=>x.id===i)||{amt:0}).amt),0)-t)<=0.5?" ✓ يطابق":" · الفاتورة "+t.toFixed(2))+"</div>":"");
+ if(bar.dataset.h!==h){bar.dataset.h=h;bar.innerHTML=h;bar.querySelectorAll(".xfc").forEach(c=>c.onclick=e=>{if(e.target.dataset.v)return;{const a=xsA(),i=c.dataset.x,k=a.indexOf(i);if(k<0)a.push(i);else a.splice(k,1);XSEL=a.join(",")}xfDraw()})}
  bar.style.display="block"}
 setInterval(()=>{if(ME)xfLoad()},8000);setInterval(()=>{if(ME&&isDel())dcLoad()},30000);setInterval(()=>{if(ME)xfDraw()},1500);
 function setMode(m){if(m==="aj"&&isDel())m="cash";if(m==="tr"&&ME&&!ME.owner&&STRICT&&!XF.length&&!XESC){ASKX=true;xfDraw();$("err").textContent="ما وصل إيصال: اختر السبب من القائمة أو شارك الإيصال إلى «دفتر طيبة»";beep(false);return false}if(m==="tr")$("err").textContent="";mode=m;LMODE=performance.now();document.querySelectorAll(".pm[data-m]").forEach(b=>b.classList.toggle("on",b.dataset.m===m));$("mixBox").style.display=m==="mix"?"block":"none";$("ajBox").style.display=m==="aj"?"block":"none";try{xfDraw()}catch(e){}if(m==="aj"){ajLoad();setTimeout(()=>$("ajQ").focus(),0)}else{AJ.cust=""}ajTopDraw();if(m==="mix"){$("cashIn").focus();$("cashIn").select()}mixCalc()}
@@ -568,7 +568,7 @@ async function save(){
  if(isDel()&&STRICT&&!ME.owner&&!LSEL&&!dcLoc()&&!ordOk()&&!ESCL){$("err").textContent="ما تقدر تحفظ فاتورة توصيل بلا موقع العميل: اطلب منه يرسل موقعه وشاركه إلى «دفتر طيبة»";beep(false);return}
  if(isDel()&&(DLV.fee==null||!DLV.n||(!DLV.lv&&!ordOk()))&&!save.warned){save.warned=1;$("err").textContent="انتبه: ما اخترت "+[DLV.fee==null?"رسوم التوصيل":"",!DLV.n?"المندوب":"",!DLV.lv?"المسافة":""].filter(Boolean).join(" و")+". اضغط حفظ مرة ثانية إذا تبي تحفظ كذا.";beep(false);return}save.warned=0;
  if(mode==="tr"&&!ME.owner){if(!XSEL&&XF.length===1)XSEL=XF[0].id;if(!XSEL&&STRICT&&!XESC){ASKX=true;$("err").textContent="اختر إيصال التحويل من القائمة أو سبب عدم وجوده";beep(false);xfDraw();return}}
- if(mode==="tr"&&XSEL&&!save.xw){const xr=XF.find(x=>x.id===XSEL);if(xr&&Math.abs(xr.amt-t)>0.5){save.xw=1;$("err").textContent="مبلغ الإيصال "+xr.amt.toFixed(2)+" لا يطابق الفاتورة "+t.toFixed(2)+". اضغط حفظ مرة ثانية لو هذا الإيصال الصحيح.";beep(false);return}}save.xw=0;
+ if(mode==="tr"&&XSEL&&!save.xw){const xsm=xsA().reduce((a,i)=>a+((XF.find(x=>x.id===i)||{amt:0}).amt),0);if(Math.abs(xsm-t)>0.5){save.xw=1;$("err").textContent="مبلغ الإيصال "+xsm.toFixed(2)+" لا يطابق الفاتورة "+t.toFixed(2)+". اضغط حفظ مرة ثانية لو هذا الإيصال الصحيح.";beep(false);return}}save.xw=0;
  if(rcOn()&&!RCX&&rcSum()<rcTg()-0.001){$("err").textContent=rcSum()>0?"المستلم أقل من الإجمالي. زد الفئات أو اضغط «المبلغ بالضبط»":"سجّل المبلغ الذي استلمته من العميل: اضغط الفئات أو «المبلغ بالضبط»";beep(false);return}
  const s={cid:Date.now().toString(36)+Math.random().toString(36).slice(2,10),at:Date.now(),lines:cart.map(l=>[l.c,l.q,l.p]),mode,cash};if(!isDel()&&ME&&(mode==="mix"||(mode==="cash"&&!ME.owner))){if(RCX)s.rcx=1;else{const rc={};RCD.forEach(d=>{if(RC[d])rc[d]=RC[d]});s.rc=rc}}if(mode==="tr"&&XSEL)s.xf=XSEL;else if(mode==="tr"&&XESC)s.xesc=XESC;const usedXf=s.xf;if(mode==="aj")s.cust=AJ.cust;
  if(isDel()){const dr=(ME.drivers||[]).find(x=>x.n===DLV.n);s.dlv={fee:DLV.fee||0,n:DLV.n,lv:DLV.lv,name:dr?dr.name:"",loc:dcLoc()?"":LSEL,cust:DCSEL,esc:(LSEL||dcLoc())?"":ESCL}}
@@ -579,7 +579,7 @@ async function save(){
  catch(e){let j2=null;for(let i=0;i<0&&!j2;i++){await new Promise(r=>setTimeout(r,1200));try{const x=await api("/api/pos/sale",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(s)});if(x&&x.ok)j2=x}catch(e2){}}
   if(j2){LIadd({cid:s.cid,no:j2.no,day:new Date(s.at+3*3600e3).toISOString().slice(0,10),t:new Date(s.at).toTimeString().slice(0,8),lines:snap.map(l=>({c:l.c,n:l.n,p:l.p,q:l.q,back:0})),total:t,mode});done(snap,t,cash,j2.no,j2.zqr);netState(true)}else{const rn=rvTake("s");if(rn){s.no=rn;s.dev=DEV}setQ(Q().concat([s]));LIadd({cid:s.cid,no:rn,day:new Date(s.at+3*3600e3).toISOString().slice(0,10),t:new Date(s.at).toTimeString().slice(0,8),lines:snap.map(l=>({c:l.c,n:l.n,p:l.p,q:l.q,back:0})),total:t,mode,off:1});netState(false);done(snap,t,cash,rn)}}
  saving=false;$("saveBtn").disabled=false;
- if(usedXf){XF=XF.filter(x=>x.id!==usedXf);XSEL="";xfDraw();xfLoad()}
+ if(usedXf){const ua=usedXf.split(",");XF=XF.filter(x=>!ua.includes(x.id));XSEL="";XAUTO=0;xfDraw();xfLoad()}
  ESCL="";XESC="";ASKX=false;
  if(s.dlv&&s.dlv.cust){DCSEL="";DCQ=""}
  if(s.dlv&&s.dlv.loc){LOCS=LOCS.filter(x=>x.id!==s.dlv.loc);LSEL="";try{dlvDraw()}catch(e){}xfLoad()}
