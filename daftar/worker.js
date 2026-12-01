@@ -256,6 +256,8 @@ async function ppPage(env) {
   const r = await getAsset(env, "pp:index.html"); if (!r) return null;
   let html = (await r.text()).split("/_blob/").join("/p/b/");
   /* 29 Nov: order text goes after # (not sent to GitHub) — big orders gave «URI Too Long» */ html = html.split("loc.html?v=26&s='+sub+'&m='").join("loc.html?v=30&s='+sub+'#m='").split("loc.html?v=27&pk=1&m='").join("loc.html?v=31&pk=1#m='").split("loc.html?v=27&pk=2&m='").join("loc.html?v=31&pk=2#m='").split('id="openCart" type="button" disabled>🛒 السلة</button>').join('id="openCart" type="button" style="white-space:nowrap" disabled>انتهيت؟ أكمل الطلب</button>');
+  /* 1 Dec: WhatsApp treats ~text~ as strikethrough, so the picking link was cut after the first item; the separator is now a hyphen (old ~ links still open) */
+  html = html.split(String.raw`const h=(location.hash||'').slice(1);if(!/^k~/.test(h))return;`).join(String.raw`let h=(location.hash||'').slice(1);if(/^k-/.test(h))h='k~'+h.slice(2).split('-').join('~');if(!/^k~/.test(h))return;`).split(String.raw`p.html#k~'+items.map(d=>pcode(d)+'.'+cart.get(d.k)).join('~')+(dist==='del'&&myLoc&&myLoc.tier?'~f.'+fee:dist==='pickup'?'~f.s':'')`).join(String.raw`p.html#k-'+items.map(d=>pcode(d)+'.'+cart.get(d.k)).join('-')+(dist==='del'&&myLoc&&myLoc.tier?'-f.'+fee:dist==='pickup'?'-f.s':'')`);
   const tag = '<meta name="robots" content="noindex"><script>window.claude={use:function(){return Promise.resolve(null)}};</script>' + PP_ORDER_HOOK + PP_LOC_HOOK + PP_PV_HOOK;
   html = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, m => m + tag) : tag + html;
   return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
