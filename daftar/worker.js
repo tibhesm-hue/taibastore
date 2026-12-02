@@ -185,6 +185,16 @@ async function dbOp(env, u, o) {
   }
   const d = splitDoc(o.path); if (!d) throw new Error("invalid_argument");
   if (op === "get" && !u.owner && REWK.includes(d.col)) { const r = await env.DB.prepare("SELECT data FROM docs WHERE col=? AND id=?").bind(d.col, d.id).first(); if (!r) return { exists: false }; const x = rewRedact(d.col, d.id, JSON.parse(r.data), await rewSelf(env, u)); return x ? { exists: true, data: x } : { exists: false }; }
+  /* 2 Dec: the shelf stock = last count − what is sold after it. Smart Life's day files (slday/shop-<day>, del-<day>) stopped on 23 Nov, so the POS invoices (with their lines) are served in the same shape from 24 Nov: every sale takes its items out at once, a return puts them back */
+  if (op === "get" && d.col === "slday" && /^(shop|del)-\d{4}-\d{2}-\d{2}$/.test(d.id) && d.id.slice(-10) >= "2026-11-24" && canRead(u, d.col)) {
+    const day = d.id.slice(-10), br = d.id.startsWith("del") ? "del" : "shop";
+    const r0 = await env.DB.prepare("SELECT data FROM docs WHERE col=? AND id=?").bind(d.col, d.id).first(), x = r0 ? JSON.parse(r0.data) : { sales: [], at: 0 };
+    const rs = (await env.DB.prepare("SELECT data FROM docs WHERE col=?").bind("posinv/" + day).all()).results || [];
+    x.sales = Array.isArray(x.sales) ? x.sales : [];
+    for (const row of rs) { let v; try { v = JSON.parse(row.data); } catch (e) { continue; } if ((v.br === "del" ? "del" : "shop") !== br || !Array.isArray(v.lines)) continue; const ret = v.kind === "ret", at = +v.at || 0;
+      x.sales.push({ date: day + " " + (at ? new Date(at + 3 * 3600e3).toISOString().slice(11, 23) : String(v.t || "00:00:00").slice(0, 8)), total: ret ? -Math.abs(+v.total || 0) : (+v.total || 0), items: v.lines.map(l => [String(l[1] || ""), String(l[0] || ""), Math.abs(+l[3] || 0)]), pos: 1 }); x.at = Math.max(+x.at || 0, at); }
+    return { exists: true, data: x };
+  }
   if (op === "get") { if (!canRead(u, d.col)) return { exists: false }; const r = await env.DB.prepare("SELECT data FROM docs WHERE col=? AND id=?").bind(d.col, d.id).first(); if (d.col === "slsales" && /^\d{4}-\d{2}$/.test(d.id) && d.id >= "2026-11") { const x = r ? JSON.parse(r.data) : null; const m = await posSalesMerge(env, d.id, x); return m ? { exists: true, data: m } : { exists: false }; } /* owner 24 Nov: the owner's customer balances (slcust/main) also count the POS «آجل» invoices of the sales branch (read-time merge) */ if (d.col === "slcust" && d.id === "main" && r) { const x = JSON.parse(r.data); try { const L = await posCustList(env), m = new Map(L.map(z => [z[0], z[1]])); x.shop = (x.shop || []).map(z => m.has(String(z[0]).trim()) ? [z[0], m.get(String(z[0]).trim())] : z); } catch (e) { } return { exists: true, data: x }; } if (d.col === "slday" && /^inv-\d{4}-\d{2}-\d{2}$/.test(d.id)) { const m = await posSlMerge(env, d.id.slice(4), r ? JSON.parse(r.data) : null); return m ? { exists: true, data: m } : { exists: false }; } return r ? { exists: true, data: JSON.parse(r.data) } : { exists: false }; }
   if (!canWrite(u, d.col)) throw new Error("invalid_argument");
   /* owner 26 Nov: closings are balanced per POS shift only; the old time-window form can no longer create one (cashiers); updates/edits and the owner are untouched */
