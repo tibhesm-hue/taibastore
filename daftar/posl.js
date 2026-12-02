@@ -907,7 +907,7 @@
         var stp = window.liveScan(document.getElementById("lsH"), function (code) {
           jm("lsOk"); var o2 = document.getElementById("lsOv"); if (o2) o2.remove();
           var i = document.querySelector("[data-wzbcin]"), b = document.querySelector('[data-wz^="bctype:"]');
-          if (i && b) { i.value = code; try { i.dispatchEvent(new Event("input", { bubbles: true })); } catch (x) { } b.click(); }
+          if (i && b) { i.value = code; b.click(); }
         });
         document.getElementById("lsX").onclick = function () { try { if (stp) stp(); } catch (x) { } var o3 = document.getElementById("lsOv"); if (o3) o3.remove(); };
         return;
