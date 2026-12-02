@@ -274,10 +274,17 @@
     R.forEach(function (x) { for (var u in (x.by || {})) us[u] = (us[u] || 0) + 1; });
     var open = j.cur.st === "open", dd = dm(j.cur.day || ymd(new Date(j.cur.at + 3 * 3600e3)));
     var sd = new Date(j.cur.at), sh = sd.getHours();
-    h += '<p style="margin:0 0 8px;font-weight:700;color:' + (open ? "#ea5b2b" : "#555") + '">' + (open ? "جاري الجرد" : "آخر جرد معتمد") + ' · بدأ ' + sd.getDate() + "/" + (sd.getMonth() + 1) + " " + (sh % 12 || 12) + ":" + String(sd.getMinutes()).padStart(2, "0") + (sh < 12 ? " ص" : " م") + ' · انجرد ' + cnt.length.toLocaleString("en-US") + ' صنف</p>';
-    h += '<div class="grid2">' + K("جرد " + dd + (open ? " — شغّال" : " — معتمد"), cnt.length.toLocaleString("en-US") + " / " + (j.total || 0).toLocaleString("en-US"))
+    var last = null; R.forEach(function (x) { if (x.at && (!last || x.at > last.at)) last = x; });
+    var T12 = function (a) { var d = new Date(a), hh = d.getHours(); return (hh % 12 || 12) + ":" + String(d.getMinutes()).padStart(2, "0") + (hh < 12 ? " ص" : " م"); };
+    var ago = function (ms) { var m = Math.max(0, Math.floor(ms / 60000)); if (m < 1) return "أقل من دقيقة"; if (m < 60) return m + " د"; var hr = Math.floor(m / 60); return hr < 24 ? hr + " س" : Math.floor(hr / 24) + " يوم"; };
+    var live = open && last && Date.now() - last.at < 5 * 60000;
+    h += '<div style="display:flex;justify-content:space-between;margin:4px 0;font-size:15px"><span style="color:#1d4ed8;font-weight:700">بدأ الجرد</span><b style="color:#1d4ed8">' + sd.getDate() + "/" + (sd.getMonth() + 1) + " · " + T12(j.cur.at) + '</b></div>';
+    if (open) h += '<div style="display:flex;align-items:center;gap:8px;border-radius:12px;padding:10px 12px;font-weight:700;font-size:17px;margin:6px 0;background:' + (live ? "#e6f6ec" : "#fdecec") + ';color:' + (live ? "#15803d" : "#b91c1c") + '"><span style="width:12px;height:12px;border-radius:50%;background:' + (live ? "#16a34a" : "#dc2626") + '"></span>' + (live ? "الآن يجرد" : "متوقف") + (last ? " · آخر صنف قبل " + ago(Date.now() - last.at) : "") + '</div>';
+    else h += '<div style="border-radius:12px;padding:10px 12px;font-weight:700;margin:6px 0;background:#eee;color:#555">آخر جرد معتمد</div>';
+    if (last) h += '<div style="display:flex;justify-content:space-between;margin:4px 0 8px;font-size:15px"><span>آخر صنف انجرد</span><b>' + T12(last.at) + (last.u ? " · " + esc(last.u) : "") + '</b></div>';
+    h += '<div class="grid2">' + K("جرد " + dd + (open ? " — شغّال" : " — معتمد"), cnt.length.toLocaleString("en-US") + " / " + (j.total || 0).toLocaleString("en-US"), "#15803d")
       + K("باقي ما انجرد", (j.missN || 0).toLocaleString("en-US"), "#b91c1c") + K("غير مسجلة", nw.length, "#c2410c")
-      + '<div style="background:#f4f3ee;border-radius:10px;padding:8px 10px"><div style="font-size:12px;color:#666">العمال</div><b style="display:block;font-size:14px;line-height:1.6">' + (Object.keys(us).map(function (u) { return esc(u) + " " + us[u]; }).join(" · ") || "—") + '</b></div></div>';
+      + '<div style="background:#f4f3ee;border-radius:10px;padding:8px 10px"><div style="font-size:12px;color:#666">العمال</div><b style="display:block;font-size:14px;line-height:1.6">' + (Object.keys(us).map(function (u, i) { return '<span style="color:' + ["#15803d", "#7c3aed", "#0369a1", "#c2410c", "#be185d"][i % 5] + '">' + esc(u) + " " + us[u] + '</span>'; }).join(" · ") || "—") + '</b></div></div>';
     var T = [["c", "انجرد"], ["m", "ما انجرد"], ["n", "غير مسجلة"], ["r", "أسماء معدّلة"]];
     h += '<div class="irq" style="margin:10px 0 6px">' + T.map(function (t) { return '<button type="button" data-jdt="' + t[0] + '" aria-pressed="' + (JDX.tab === t[0]) + '">' + t[1] + '</button>'; }).join("") + '</div>';
     var tm = function (a) { var d = new Date(a), hh = d.getHours(); return (hh % 12 || 12) + ":" + String(d.getMinutes()).padStart(2, "0") + (hh < 12 ? " ص" : " م"); };
