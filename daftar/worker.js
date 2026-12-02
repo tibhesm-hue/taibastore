@@ -1313,6 +1313,39 @@ async function posRetApi(env, req, me, p, q, br, B) {
     const d = s.inv;
     return json({ ok: true, inv: { cid: d.cid, no: d.no, day: d.day, t: d.t, u: d.u, total: d.total, mode: d.mode, cash: d.cash, card: d.card, fee: +(d.dlv && d.dlv.fee) || 0, feeBack: s.feeBack || 0, lines: d.lines.map(l => ({ c: l[0], n: l[1], p: l[2], q: l[3], back: s.back[l[0]] || 0 })) } });
   }
+  /* owner 2 Dec: any cashier changes how an invoice was paid (cash / card / transfer, or split) while the shift it belongs to is still open (owner: any invoice); a transfer part needs real receipts not used before whose total matches it; every change is kept on the invoice and shows to the owner in the red counter */
+  if (p === "/api/pos/invpay" && req.method === "POST") {
+    const o = await req.json().catch(() => ({})); const s = await sold(Math.floor(+o.no || 0)); if (!s) return json({ ok: false, err: "nf" });
+    const d = s.inv, cid = d.cid; delete d.cid; const col = "posinv/" + d.day;
+    if (d.mode === "aj") return json({ ok: false, err: "aj" });
+    if (Object.keys(s.back).length || s.feeBack) return json({ ok: false, err: "ret" });
+    const shc = await posShiftCur(env, me.email);
+    if (!me.owner) { const sw = d.sh ? await env.DB.prepare("SELECT data FROM docs WHERE col='posshift' AND id=?").bind(d.sh).first() : null, sd = sw ? JSON.parse(sw.data) : null; if (!sd || !["open", "joined"].includes(sd.st)) return json({ ok: false, err: "closed" }); }
+    const total = posR2(+d.total || 0), M = String(o.mode || ""), part = posR2(+o.part || 0);
+    if (!["cash", "card", "tr", "mix", "trc", "trk"].includes(M)) return json({ ok: false, err: "mode" });
+    let cash = 0, card = 0, tr = 0;
+    if (M === "cash") cash = total; else if (M === "card") card = total; else if (M === "tr") tr = total;
+    else { if (!(part > 0 && part < total)) return json({ ok: false, err: "part" }); if (M === "mix") { cash = part; card = posR2(total - part); } else { tr = part; if (M === "trc") cash = posR2(total - part); else card = posR2(total - part); } }
+    const xrs = [];
+    if (tr > 0) {
+      const xids = String(o.xf || "").split(",").filter(z => /^x[a-f0-9]{20}$/.test(z)).filter((z, i, A) => A.indexOf(z) === i).slice(0, 6);
+      for (const xid of xids) { const rw = await env.DB.prepare("SELECT data FROM docs WHERE col='postr' AND id=?").bind(xid).first(); if (!rw) return json({ ok: false, err: "xf" }); const r0 = JSON.parse(rw.data); if (r0.inv && r0.inv.cid !== cid) return json({ ok: false, err: "used" }); xrs.push([xid, r0]); }
+      if (!xrs.length && !me.owner) return json({ ok: false, err: "noxf" });
+      const xs = posR2(xrs.reduce((a, z) => a + (+z[1].amt || 0), 0)); if (xrs.length && Math.abs(xs - tr) > 0.5) return json({ ok: false, err: "xamt", xs });
+    }
+    const old = { mode: d.mode, cash: +d.cash || 0, card: +d.card || 0, tr: +d.tr || 0 }, oldX = d.xfl && d.xfl.length ? d.xfl : (d.xf ? [d.xf] : []), newX = xrs.map(z => z[0]);
+    for (const xid of oldX) if (!newX.includes(xid)) { const rw = await env.DB.prepare("SELECT data FROM docs WHERE col='postr' AND id=?").bind(xid).first(); if (rw) { const r0 = JSON.parse(rw.data); if (r0.inv && r0.inv.cid === cid) { delete r0.inv; delete r0.mis; await writeDoc(env, "postr", xid, r0); } } }
+    for (const [xid, r1] of xrs) { r1.inv = { day: d.day, cid, no: d.no, br: d.br, total }; delete r1.mis; r1.by = me.email; await writeDoc(env, "postr", xid, r1); }
+    d.mode = M; d.cash = cash; d.card = card; if (tr) d.tr = tr; else delete d.tr;
+    delete d.xf; delete d.xfl; delete d.xfAmt; delete d.xfMis; delete d.xfBad; delete d.xesc;
+    if (xrs.length) { d.xf = newX[0]; if (newX.length > 1) d.xfl = newX; d.xfAmt = posR2(xrs.reduce((a, z) => a + (+z[1].amt || 0), 0)); } else if (tr) d.xfBad = "owner";
+    if (!cash) { delete d.rc; delete d.rcv; delete d.chg; delete d.rcx; }
+    const at = Date.now(), un = (shc && shc.u) || me.name || me.email, ML = { cash: "نقدي", card: "شبكة", tr: "تحويل", mix: "نقدي + شبكة", trc: "تحويل + نقدي", trk: "تحويل + شبكة", aj: "آجل" };
+    d.payEd = (Array.isArray(d.payEd) ? d.payEd : []).concat([{ at, by: me.email, u: un, from: old, to: { mode: M, cash, card, tr } }]).slice(-10);
+    await writeDoc(env, col, cid, d);
+    try { await writeDoc(env, "posvoid", ("pe" + cid.slice(0, 12) + at.toString(36)).slice(0, 40), { kind: "pay", lines: [["", "فاتورة " + d.no + " (" + (d.u || "") + "): " + (ML[old.mode] || old.mode) + " ← " + (ML[M] || M), total, 1]], amt: total, n: 1, u: un, by: me.email, br: d.br || "shop", day: posDay(at), t: posTime(at), at, seen: false }); } catch (e) { }
+    return json({ ok: true, inv: { no: d.no, mode: M, cash, card, tr } });
+  }
   if (p === "/api/pos/ret" && req.method === "POST") {
     const o = await req.json().catch(() => ({}));
     const cid = String(o.cid || ""); if (!/^[A-Za-z0-9_-]{8,40}$/.test(cid)) return json({ ok: false, err: "cid" }, 400);
