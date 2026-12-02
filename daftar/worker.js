@@ -1121,6 +1121,7 @@ async function posApi(env, req, me, p, q) {
     const rw = await env.DB.prepare("SELECT data FROM docs WHERE col='postr' AND id=?").bind(id).first(); if (!rw) return json({ ok: false, err: "none" });
     const d = JSON.parse(rw.data); if (d.inv) return json({ ok: false, err: "used" });
     const at = Date.now();
+    try { await writeDoc(env, "postrx", id, Object.assign({}, d, { delAt: at, delBy: me.email || "" })); } catch (e) { } /* 2 Dec: a deleted receipt stays archived (image included) for the monthly bank-statement comparison */
     await env.DB.batch([env.DB.prepare("DELETE FROM docs WHERE col='postr' AND id=?").bind(id), env.DB.prepare("INSERT OR REPLACE INTO dels (col,id,at) VALUES (?,?,?)").bind("postr", id, at)]);
     try { await writeDoc(env, "posvoid", ("xd" + id.slice(1, 15) + at.toString(36)).slice(0, 40), { kind: "del", lines: [["", "تحويل محذوف " + (d.amt || 0).toFixed(2) + (d.sender ? " · " + d.sender : "") + (d.t ? " · " + String(d.t).slice(0, 5) : ""), posR2(+d.amt || 0), 1]], amt: posR2(+d.amt || 0), n: 1, u: await posNm(env, me), by: me.email, br: d.br || "shop", day: posDay(at), t: posTime(at), at, seen: false }); } catch (e) { }
     return json({ ok: true });
