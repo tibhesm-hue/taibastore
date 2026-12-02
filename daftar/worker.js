@@ -1423,7 +1423,7 @@ async function posSalesMerge(env, ym, x) {
     if (ret) T[1] = R2((+T[1] || 0) + tot); else { T[0] = R2((+T[0] || 0) + tot); T[3] = (+T[3] || 0) + 1; }
     const H = Array.isArray(D["h" + a]) ? D["h" + a] : (D["h" + a] = z()); H[h] = R2((+H[h] || 0) + tot);
     if (!ret) { const N = Array.isArray(D["hn" + a]) ? D["hn" + a] : (D["hn" + a] = z()); N[h] = (+N[h] || 0) + 1; }
-    const U = Array.isArray(D.u) ? D.u : (D.u = []), nm = String(v.u || ""); let e = U.find(o => o && o.a === a && o.name === nm);
+    const U = Array.isArray(D.u) ? D.u : (D.u = []), nm = String(v.u || "").replace(/\s+(مبيعات|توصيل)$/, ""); /* 2 Dec: the shifts are now named with the branch («عاصف توصيل»); rewards/reports key the person by his plain name */ let e = U.find(o => o && o.a === a && o.name === nm);
     if (!e) { e = { a, name: nm, t: [0, 0, 0, 0], h: z(), n: z() }; U.push(e); }
     if (ret) e.t[1] = R2((+e.t[1] || 0) + tot); else { e.t[0] = R2((+e.t[0] || 0) + tot); e.t[3] = (+e.t[3] || 0) + 1; e.n[h] = (+e.n[h] || 0) + 1; }
     e.h[h] = R2((+e.h[h] || 0) + tot);
