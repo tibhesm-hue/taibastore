@@ -2400,6 +2400,8 @@ function nextLessons(s,td,k){
 function vPubLs(){
   var td=todayStr(),sec=psub.pls,F=sec==="f";
   var L=students.filter(function(x){return secOf(x)===sec&&activeOn(x,td)});
+  /* 2 Dec owner: المعلمة الداخلة بجوالها ترى منهجيات طلاب حلقتها فقط */
+  try{if(window.TCH&&TCH.length){var MY={};TCH.forEach(function(t){MY[String(t.mo||"").trim()]=1;(t.st||[]).forEach(function(q){MY["#"+q.sid]=1})});L=L.filter(function(x){return MY[String(x.mother||"").trim()]||MY["#"+x.id]})}}catch(e){}
   var h='<p class="muted" style="text-align:center;margin:4px 0 10px">اضغط اسمك لتظهر منهجيتك</p>';
   L.forEach(function(x){
     var lv=lvOf(x),l=logs.filter(function(y){return y.sid===x.id&&y.date===td})[0];
