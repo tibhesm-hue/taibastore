@@ -2231,7 +2231,7 @@ export default {
       }
       if (p === "/api/sample" && req.method === "POST") {
         const o = await req.json().catch(() => null); if (!o || typeof o.prompt !== "string") return json({ ok: false, code: "invalid_argument", err: "prompt" }, 400);
-        try { const r = await gemRead(env, o.prompt, Array.isArray(o.images) ? o.images : [], !!o.json); await gemStat(env, true); return json({ ok: true, ...r }); }
+        try { const r = await gemRead(env, o.prompt, Array.isArray(o.images) ? o.images : [], !!o.json, true); await gemStat(env, true); return json({ ok: true, ...r }); }
         catch (e) { await gemStat(env, false, e && e.message); const c = e && e.code || "unavailable"; return json({ ok: false, code: c, err: String(e && e.message || e).slice(0, 200) }, c === "rate_limited" ? 429 : 502); }
       }
       return json({ ok: false, err: "not_found" }, 404);
