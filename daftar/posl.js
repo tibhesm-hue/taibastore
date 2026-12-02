@@ -330,12 +330,12 @@
     if (!host) return; if (host.__ls) { host.__ls(); return; }
     host.innerHTML = '<div style="position:relative;border-radius:12px;overflow:hidden;background:#000;margin:8px 0"><video playsinline muted style="width:100%;max-height:240px;object-fit:cover;display:block"></video><div style="position:absolute;left:12%;right:12%;top:50%;height:2px;background:#ef4444"></div></div><div class="small" style="font-weight:700"></div>';
     var v = host.querySelector("video"), st = host.querySelector(".small"), cam = null, done = false, rd = null, cv = null, cx = null, t0 = Date.now();
-    var stop = function () { done = true; host.__ls = null; try { if (cam) cam.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { } cam = null; host.innerHTML = ""; };
+    var stop = function () { done = true; host.__ls = null; try { if (cam) cam.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { } try { v.srcObject = null; if (cv) { cv.width = 0; cv.height = 0; } } catch (e) { } cam = null; cv = null; cx = null; host.innerHTML = ""; };
     host.__ls = stop; st.textContent = "⏳ يفتح الكاميرا…";
     navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }).then(function (s0) {
       if (done) { s0.getTracks().forEach(function (t) { t.stop(); }); return; }
       cam = s0; v.srcObject = s0; v.play();
-      try { var tr = s0.getVideoTracks()[0], cp = tr.getCapabilities ? tr.getCapabilities() : {}; if (cp.focusMode && cp.focusMode.indexOf("continuous") >= 0) tr.applyConstraints({ advanced: [{ focusMode: "continuous" }] }); } catch (e) { }
+      try { var tr = s0.getVideoTracks()[0], cp = tr.getCapabilities ? tr.getCapabilities() : {}; if (cp.focusMode && cp.focusMode.indexOf("continuous") >= 0) tr.applyConstraints({ advanced: [{ focusMode: "continuous" }] }).catch(function () { }); } catch (e) { }
       loadZX().then(function () { rd = new ZXing.MultiFormatReader(); }).catch(function () { st.textContent = "تعذّر تحميل قارئ الباركود — اكتب الرقم"; });
       st.textContent = "📷 وجّه الكاميرا على الباركود — يقرأ لوحده";
       var loop = function () {
@@ -452,7 +452,7 @@
     /* owner 29 Nov: «الباركود يكفي انه يقرا الرقم» — the live scan only reads the barcode number: the phone's own barcode reader on the video (no frame copies, no image sent to the server). The old loop (full-HD frames, ZXing ×2 and an upload every 3 s, 5 times a second) froze the new 4 GB phone. ZXing stays only for a phone without a barcode reader, on a small crop. */
     navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }).then(function (st0) {
       JC.cam = st0; jm("camOk"); v.srcObject = st0; v.play();
-      try { var tr = st0.getVideoTracks()[0], cp = tr.getCapabilities ? tr.getCapabilities() : {}; if (cp.focusMode && cp.focusMode.indexOf("continuous") >= 0) tr.applyConstraints({ advanced: [{ focusMode: "continuous" }] }); } catch (e) { }
+      try { var tr = st0.getVideoTracks()[0], cp = tr.getCapabilities ? tr.getCapabilities() : {}; if (cp.focusMode && cp.focusMode.indexOf("continuous") >= 0) tr.applyConstraints({ advanced: [{ focusMode: "continuous" }] }).catch(function () { }); } catch (e) { }
       try { var ts = st0.getVideoTracks()[0].getSettings(); jm("res" + ts.width + "x" + ts.height); } catch (e) { }
       /* 29 Nov: on the new phone (محمد اليمني) the page died inside the phone's own barcode reader (marks: camOk → det1 → dead, 13:56). A phone where that happened reads with ZXing instead */
       /* 14:03 the same death on the 8 GB phone too (det1 → hit → camStop → find → dead), both on Chrome 158: the phone reader is not used on the live video on any phone */ var noBd = true;
@@ -890,7 +890,7 @@
         document.getElementById("ccX").onclick = stop;
         document.getElementById("ccS").onclick = function () {
           var w = v.videoWidth, h = v.videoHeight; if (!w || !h) return; var k = Math.min(1, (DOC ? 1800 : 1280) / Math.max(w, h)), c = document.createElement("canvas"); c.width = Math.round(w * k); c.height = Math.round(h * k); c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
-          c.toBlob(function (b) { if (!b) return; try { var f = new File([b], "photo-" + Date.now() + ".jpg", { type: "image/jpeg" }), dt = new DataTransfer(); dt.items.add(f); inp.files = dt.files; stop(); jm("ccOk"); inp.dispatchEvent(new Event("input", { bubbles: true })); inp.dispatchEvent(new Event("change", { bubbles: true })); } catch (e) { stop(); SKIP = true; inp.click(); SKIP = false; } }, "image/jpeg", DOC ? 0.9 : 0.86);
+          c.toBlob(function (b) { try { c.width = 0; c.height = 0; v.srcObject = null; } catch (e) { } if (!b) return; try { var f = new File([b], "photo-" + Date.now() + ".jpg", { type: "image/jpeg" }), dt = new DataTransfer(); dt.items.add(f); inp.files = dt.files; stop(); jm("ccOk"); inp.dispatchEvent(new Event("input", { bubbles: true })); inp.dispatchEvent(new Event("change", { bubbles: true })); } catch (e) { stop(); SKIP = true; inp.click(); SKIP = false; } }, "image/jpeg", DOC ? 0.9 : 0.86);
         };
       }).catch(function () { stop(); SKIP = true; inp.click(); SKIP = false; });
     }
