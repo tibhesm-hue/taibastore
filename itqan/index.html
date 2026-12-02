@@ -2876,7 +2876,7 @@ function jSq(pt,ic,l,on,x,sty){return '<button class="btn'+(on?'':' sec')+'" dat
 function jTop(T){var O=OD.org,n=lgCnt(O),TJ=tjOrg();return '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 12px">'+jSq("otb|set","⚙️","إعدادات الجمعية",T==="set")+jSq("acc","👥","الحسابات",0)+jSq("otb|log","🔔","النشاط",T==="log",n)+(TJ?jSq("otb|rw","🎁","مكافآت المجمعات",T==="rw"):'')+'</div>'}
 function jIns(items,sel,panel){var i=items.findIndex(function(x){return x[0]===sel}),out=items.map(function(x){return x[1]});if(i<0)return out.join('');var e=Math.min(out.length-1,i-i%2+1);out.splice(e+1,0,'<div style="grid-column:1/-1">'+panel+'</div>');return out.join('')}
 function jGrp(G,cp){var st=oStat([G.g]),cf=PTS.tcf==="d"+G.g,rl=PTS.tcf==="r"+G.g,S=[];
-  S.push(jSq("ogrp|"+G.g,"👁️","افتح الحلقة",0));if(cp!==false)S.push(jSq("opf|g|"+G.g,"🔑","الصلاحيات",0));
+  var GT=function(t,ic,l){S.push(jSq("ogrpt|"+G.g+"|"+t,ic,l,0))};GT("s","👥","الطلاب");if(tjIs(G))GT("mn","📚","المنهجيات");GT("pts","🏆","الدرجات");GT("rw","🎁","النقاط والمكافآت");GT("inp","📝","الإدخالات");GT("set","⚙️","إعدادات الحلقة");if(cp!==false)S.push(jSq("opf|g|"+G.g,"🔑","الصلاحيات",0));
   if(OD.r>=2)S.push(jSq("opwg|"+G.g,"🔒","الأرقام السرية",PTS.pwg===G.g));
   if(!G.t&&OD.r>=2){S.push(jSq("ope|g|"+G.g,"📧",G.pe?esc(G.pe):"إيميل المعلم",0));S.push(jSq("oinv|g|"+G.g,"🔗","رابط دعوة",0))}
   if(G.t&&OD.r>=3)S.push(jSq("orel|g|"+G.g,"↩️",rl?"اضغط مرة أخرى للتأكيد":"تحرير المكان",0,0,';color:#A32D2D'));
@@ -2901,7 +2901,7 @@ function jHome(st,canAdd){var h='<div style="display:grid;grid-template-columns:
   h+='<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">'+jIns(it,sk?sk.o:null,sk?jKid(sk,canAdd):'')+'</div>';
   return h}
 OACT.jsel=function(p){PTS.jsel=PTS.jsel===p[1]?null:p[1];PTS.gsel=null;PTS.tcf=null;PTS.pwg=null;render()};
-OACT.kadd=function(p){PTS.kadd=PTS.kadd===p[1]?null:p[1];PTS.gsel=null;PTS.err="";render();setTimeout(function(){var t=document.getElementById("onl");if(t)t.focus()},50)};OACT.gsel=function(p){PTS.kadd=null;PTS.gsel=PTS.gsel===p[1]?null:p[1];PTS.tcf=null;PTS.pwg=null;render()};
+OACT.kadd=function(p){PTS.kadd=PTS.kadd===p[1]?null:p[1];PTS.gsel=null;PTS.err="";render();setTimeout(function(){var t=document.getElementById("onl");if(t)t.focus()},50)};OACT.ogrpt=function(p){PTS.ttb=p[2];OACT.ogrp([0,p[1]])};OACT.gsel=function(p){PTS.kadd=null;PTS.gsel=PTS.gsel===p[1]?null:p[1];PTS.tcf=null;PTS.pwg=null;render()};
 OACT.okjt=function(p){PTS.ocp=PTS.oc;PTS.oc=p[1];OD=null;PTS.otb=p[2];PTS.err="";render()};
 function jLog(O){var A=itAuth();if(!A)return "";if(LGL.o!==O.o||!LGL.list){if(!LGL.busy){LGL.busy=1;LGL.o=O.o;itCall("olog",{e:A.e,h:A.h,o:O.o}).then(function(r){LGL.busy=0;LGL.list=r&&r.ok?r.list:[];LGL.seen=r&&r.seen||0;LGN.n=0;render()}).catch(function(){LGL.busy=0;LGL.list=[];render()})}return '<div class="muted" style="text-align:center">⏳ لحظة…</div>'}
   var L=LGL.list;if(!L.length)return '<div class="muted" style="text-align:center;padding:10px">لا يوجد نشاط مسجّل بعد. يبدأ التسجيل من 22/11/2026</div>';
