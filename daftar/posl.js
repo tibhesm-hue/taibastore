@@ -730,12 +730,31 @@
     if (!b) { b = document.createElement("b"); b.className = "pvB"; b.style.cssText = "position:absolute;top:2px;inset-inline-end:6px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#c2410c;color:#fff;font-size:12px;line-height:20px;text-align:center"; if (getComputedStyle(el).position === "static") el.style.position = "relative"; el.appendChild(b); }
     if (b.textContent !== String(n)) b.textContent = n;
   }
+  /* owner 2 Dec: follow-up card for cashier price/name edits, same look as «متابعة الجرد» — start of today's edits, live status (now editing / stopped, 5 minutes), last edit and who, colored tiles */
+  function plHtml() {
+    var L = ((PV.e && PV.e.list) || []).filter(function (x) { return (x.k === "price" || x.k === "name") && x.at; }); if (!L.length) return "";
+    var td = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10), T = L.filter(function (x) { return x.day === td; });
+    var last = L.reduce(function (m, x) { return x.at > m.at ? x : m; }, L[0]), t12 = function (a) { var d = new Date(a + 3 * 3600e3), h = d.getUTCHours(); return (h % 12 || 12) + ":" + String(d.getUTCMinutes()).padStart(2, "0") + (h < 12 ? " ص" : " م"); };
+    var ago = function (ms) { var m = Math.floor(ms / 60000); if (m < 1) return "أقل من دقيقة"; if (m < 60) return m + " د"; var h = Math.floor(m / 60); return h < 24 ? h + " س" : Math.floor(h / 24) + " يوم"; };
+    var live = Date.now() - last.at < 5 * 60000, row = function (a, b, c) { return '<div style="display:flex;justify-content:space-between;margin:4px 0;font-size:15px"><span' + (c ? ' style="color:' + c + ';font-weight:700"' : "") + ">" + a + "</span><b" + (c ? ' style="color:' + c + '"' : "") + ">" + b + "</b></div>"; };
+    var h = '<div style="border:1px solid var(--line,#e5e7eb);border-radius:18px;padding:14px;margin:0 0 12px"><h3 style="margin:0 0 8px">💲 متابعة تعديل الأسعار</h3>';
+    if (T.length) { var st = T.reduce(function (m, x) { return x.at < m ? x.at : m; }, T[0].at), sd = new Date(st + 3 * 3600e3); h += row("بدأ تعديل الأسعار", sd.getUTCDate() + "/" + (sd.getUTCMonth() + 1) + " · " + t12(st), "#1d4ed8"); }
+    h += '<div style="display:flex;align-items:center;gap:8px;padding:6px 0;font-weight:700;font-size:17px;color:' + (live ? "#15803d" : "#b91c1c") + '"><span style="width:12px;height:12px;border-radius:50%;background:' + (live ? "#16a34a" : "#dc2626") + '"></span>' + (live ? "الآن يعدّل" : "متوقف") + " · آخر تعديل قبل " + ago(Date.now() - last.at) + "</div>";
+    h += row("آخر تعديل", t12(last.at) + " · " + esc(last.u || ""));
+    if (T.length) {
+      var np = T.filter(function (x) { return x.k === "price"; }).length, nn = T.length - np, us = {}; T.forEach(function (x) { us[x.u] = (us[x.u] || 0) + 1; });
+      var K = function (t, v, c) { return '<div style="background:#f4f3ee;border-radius:10px;padding:8px 10px"><div class="small muted">' + t + '</div><b style="font-size:20px;display:block;color:' + c + '">' + v + "</b></div>"; };
+      h += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">' + K("تعديلات اليوم", T.length, "#15803d") + K("أسعار", np, "#1d4ed8") + K("أسماء", nn, "#7c3aed")
+        + '<div style="background:#f4f3ee;border-radius:10px;padding:8px 10px"><div class="small muted">العمال</div><b style="font-size:14px;line-height:1.6;display:block">' + Object.keys(us).map(function (u, i) { return '<span style="color:' + ["#15803d", "#7c3aed", "#0369a1", "#c2410c", "#be185d"][i % 5] + '">' + esc(u) + " " + us[u] + "</span>"; }).join(" · ") + "</b></div></div>";
+    }
+    return h + "</div>";
+  }
   function pvDraw() {
     var j = PV.d; if (!j) return; var n = j.unseen || 0;
     /* owner 26 Nov («وش علاقتها بالمبيعات»): cashier item edits (price / name / new item) live in «الأسعار» with their own counter; «المبيعات» keeps only the items taken off a sale */
     pvBadge(document.getElementById("posTab"), n); pvBadge(document.querySelector('#sxV [data-sxv="h|sales"]'), n);
     pvBadge(document.querySelector('#sxV [data-sxv="h|prices"]'), (PV.e && PV.e.unseen) || 0);
-    var pz = document.getElementById("pzCard"); if (pz) { var ib = document.getElementById("ilBox"); if (!ib) { ib = document.createElement("div"); ib.id = "ilBox"; } if (ib.parentNode !== pz) pz.insertBefore(ib, pz.firstChild); var ih = ilHtml(); if (ib.__h !== ih) { ib.innerHTML = ih; ib.__h = ih; } }
+    var pz = document.getElementById("pzCard"); if (pz) { var pl = document.getElementById("plBox"); if (!pl) { pl = document.createElement("div"); pl.id = "plBox"; } if (pl.parentNode !== pz) pz.insertBefore(pl, pz.firstChild); var plh = plHtml(); if (pl.__h !== plh) { pl.innerHTML = plh; pl.__h = plh; } var ib = document.getElementById("ilBox"); if (!ib) { ib = document.createElement("div"); ib.id = "ilBox"; } if (ib.parentNode !== pz) pz.insertBefore(ib, pz.firstChild); var ih = ilHtml(); if (ib.__h !== ih) { ib.innerHTML = ih; ib.__h = ih; } }
     var card = document.getElementById("posSgCard"); if (!card) return;
     var box = document.getElementById("pvBox"); if (!box) { box = document.createElement("div"); box.id = "pvBox"; card.insertBefore(box, card.firstChild); }
     var L = (j.list || []).filter(function (x) { return !x.seen; }).slice(0, 40), K = { del: "حذف صنف من فاتورة", dec: "نقّص كمية صنف من فاتورة", clr: "حذف فاتورة", xw: "إيصال تحويل فيه ملاحظات" };
