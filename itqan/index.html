@@ -1067,9 +1067,9 @@ function itO(){var A=itAuth();if(!A)return null;try{var t=JSON.parse(localStorag
 function itOSet(e,name,orgs){try{localStorage.setItem("itqO",JSON.stringify({e:e,name:name,orgs:orgs}))}catch(x){}}
 function gCan(G){var c=G&&G.can;return c||{r:1,addS:true,plan:true,own:true,free:true,file:true,dS:"t",dP:"t",oOwn:true,oFree:true,sub:false}}
 function gWho(d,G){return ": "+(d==="a"?"تتولّاه الجمعية":d==="c"?"يتولّاه المجمع":"يتولّاه المعلم")}
-function gPermBox(K){var L=[[K.addS,"إضافة أسماء الطلاب",K.dS],[K.plan,"تحديد منهج الحلقة",K.dP]];var h='<div style="background:#fff;border:1.5px solid #AFA9EC;border-radius:12px;padding:10px 12px;margin-bottom:12px"><div style="font-weight:700;color:#3C3489;margin-bottom:4px">🔑 صلاحياتك</div>';
+function gPermBox(K){/* 2 Dec: إضافة الأسماء والمنهج الخاص ملغيان (الدعوة فقط، ومنهج الحلقة فقط) فلا يُعرضان */var L=[[K.plan,"تحديد منهج الحلقة",K.dP]];var h='<div style="background:#fff;border:1.5px solid #AFA9EC;border-radius:12px;padding:10px 12px;margin-bottom:12px"><div style="font-weight:700;color:#3C3489;margin-bottom:4px">🔑 صلاحياتك</div>';
   L.forEach(function(x){h+='<div style="font-size:14px;color:'+(x[0]?'#0F6E56':'#A32D2D')+'">'+(x[0]?'✓ ':'✗ ')+x[1]+(x[0]?'':': '+(x[2]==="a"?'تتولّاه ':'يتولّاه ')+LV[x[2]])+'</div>'});
-  h+='<div style="font-size:14px;color:'+(K.own?'#0F6E56':'#A32D2D')+'">'+(K.own?'✓ ':'✗ ')+'تخصيص طالب بمنهج خاص</div><div style="font-size:14px;color:'+(K.free?'#0F6E56':'#A32D2D')+'">'+(K.free?'✓ ':'✗ ')+'فكّ أسماء الطلاب وحذفها</div><div style="font-size:14px;color:#0F6E56">✓ متابعة طلابك وتقدّمهم كل يوم</div></div>';return h}
+  h+='<div style="font-size:14px;color:'+(K.free?'#0F6E56':'#A32D2D')+'">'+(K.free?'✓ ':'✗ ')+'فكّ أسماء الطلاب وحذفها</div><div style="font-size:14px;color:#0F6E56">✓ متابعة طلابك وتقدّمهم كل يوم</div></div>';return h}
 function oPermBox(OG){var p=OG.perm||{},L=[];if(!OG.pn)return "";var w=function(v,d){return v||d};
   L.push([w(p.addH,"c")==="c","إضافة الحلقات",LV[w(p.addH,"c")]]);
   ["addS","plan"].forEach(function(k){var v=w(p[k],"c");L.push([v!=="a",(k==="addS"?"أسماء الطلاب":"منهج الحلقات")+(v==="c"?(k==="addS"?": أنت تقرّر، أو تعطيها المعلم":": أنت تقرّر، أو تعطيه المعلم"):v==="t"?(k==="addS"?": يتولّاها المعلم، ولك أن تتولّاها معه":": يتولّاه المعلم، ولك أن تتولّاه معه"):""),"الجمعية"])});
