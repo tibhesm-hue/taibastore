@@ -881,15 +881,16 @@
     var ST = null, SKIP = false;
     function stop() { if (ST) { try { ST.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { } ST = null; } var o = document.getElementById("ccOv"); if (o) o.remove(); }
     function open(inp) {
+      /* invoices / documents keep full detail (small print); only product photos use the lighter size */ var DOC = !(inp.hasAttribute("data-asph") || inp.id === "jcPhF" || inp.id === "jdPhF");
       var o = document.createElement("div"); o.id = "ccOv"; o.style.cssText = "position:fixed;inset:0;z-index:100000;background:#000;display:flex;flex-direction:column";
       o.innerHTML = '<video id="ccV" playsinline muted autoplay style="flex:1;min-height:0;width:100%;object-fit:cover;background:#000"></video><div style="display:flex;gap:10px;padding:12px;background:#000"><button type="button" id="ccX" class="btn ghost" style="flex:1;font-size:18px">إلغاء</button><button type="button" id="ccS" class="btn" style="flex:2;font-size:20px;font-weight:800">📸 التقط</button></div>';
       document.body.appendChild(o);
-      navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }).then(function (s) {
+      navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: DOC ? 1920 : 1280 }, height: { ideal: DOC ? 1080 : 720 } }, audio: false }).then(function (s) {
         ST = s; var v = document.getElementById("ccV"); if (!v) { stop(); return; } v.srcObject = s; v.play().catch(function () { });
         document.getElementById("ccX").onclick = stop;
         document.getElementById("ccS").onclick = function () {
-          var w = v.videoWidth, h = v.videoHeight; if (!w || !h) return; var k = Math.min(1, 1280 / Math.max(w, h)), c = document.createElement("canvas"); c.width = Math.round(w * k); c.height = Math.round(h * k); c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
-          c.toBlob(function (b) { if (!b) return; try { var f = new File([b], "photo-" + Date.now() + ".jpg", { type: "image/jpeg" }), dt = new DataTransfer(); dt.items.add(f); inp.files = dt.files; stop(); jm("ccOk"); inp.dispatchEvent(new Event("input", { bubbles: true })); inp.dispatchEvent(new Event("change", { bubbles: true })); } catch (e) { stop(); SKIP = true; inp.click(); SKIP = false; } }, "image/jpeg", 0.86);
+          var w = v.videoWidth, h = v.videoHeight; if (!w || !h) return; var k = Math.min(1, (DOC ? 1800 : 1280) / Math.max(w, h)), c = document.createElement("canvas"); c.width = Math.round(w * k); c.height = Math.round(h * k); c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
+          c.toBlob(function (b) { if (!b) return; try { var f = new File([b], "photo-" + Date.now() + ".jpg", { type: "image/jpeg" }), dt = new DataTransfer(); dt.items.add(f); inp.files = dt.files; stop(); jm("ccOk"); inp.dispatchEvent(new Event("input", { bubbles: true })); inp.dispatchEvent(new Event("change", { bubbles: true })); } catch (e) { stop(); SKIP = true; inp.click(); SKIP = false; } }, "image/jpeg", DOC ? 0.9 : 0.86);
         };
       }).catch(function () { stop(); SKIP = true; inp.click(); SKIP = false; });
     }
