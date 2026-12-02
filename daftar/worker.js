@@ -1047,11 +1047,13 @@ async function posApi(env, req, me, p, q) {
       if (fee > 0) total = posR2(total + fee);
     }
     /* owner 24 Nov: «تحويل» (bank transfer) is its own payment — not cash in the drawer, not mada */
-    const mode = ["cash", "card", "mix", "tr"].includes(o.mode) || (o.mode === "aj" && br === "shop") ? o.mode : "cash";
+    const mode = ["cash", "card", "mix", "tr", "trc", "trk"].includes(o.mode) || (o.mode === "aj" && br === "shop") ? o.mode : "cash";
     /* owner 24 Nov: «آجل» — sales branch only, an existing customer (Smart Life list) */
     let ajc = ""; if (mode === "aj") { ajc = String(o.cust || "").trim().slice(0, 80); const cl = await posCustList(env); if (!cl.some(x => x[0] === ajc)) return json({ ok: false, err: "cust" }, 400); /* owner 1 Dec: monthly credit limit per customer (meta ajlim); an invoice already printed offline (reserved number) is never refused */ if (!o.no) { let lm = {}; try { const lr = await env.DB.prepare("SELECT v FROM meta WHERE k='ajlim'").first(); if (lr) lm = JSON.parse(lr.v) || {}; } catch (e) { } const lim = +lm[ajc]; if (lim > 0) { const us = await env.DB.prepare("SELECT SUM(json_extract(data,'$.aj')) s FROM docs WHERE col>=? AND col<=? AND json_extract(data,'$.cust')=?").bind("posinv/" + day.slice(0, 7) + "-01", "posinv/" + day.slice(0, 7) + "-31", ajc).first(), used = posR2(+(us && us.s) || 0); if (posR2(used + total) > lim) return json({ ok: false, err: "ajlim", cust: ajc }, 409); } } }
-    let cash = mode === "cash" ? total : (mode === "card" || mode === "tr" || mode === "aj") ? 0 : posR2(+o.cash || 0); if (!(cash >= 0 && cash <= total)) return json({ ok: false, err: "pay" }, 400);
-    const card = (mode === "tr" || mode === "aj") ? 0 : posR2(total - cash), tr = mode === "tr" ? total : 0;
+    /* owner 2 Dec: «تحويل + نقدي» (trc) / «تحويل + شبكة» (trk) — the transfer part is the receipts' total sent by the POS, the rest is cash or card */
+    let cash, card, tr = 0;
+    if (mode === "trc" || mode === "trk") { tr = posR2(+o.tr || 0); if (!(tr > 0 && tr < total)) return json({ ok: false, err: "pay" }, 400); cash = mode === "trc" ? posR2(total - tr) : 0; card = mode === "trk" ? posR2(total - tr) : 0; }
+    else { cash = mode === "cash" ? total : (mode === "card" || mode === "tr" || mode === "aj") ? 0 : posR2(+o.cash || 0); if (!(cash >= 0 && cash <= total)) return json({ ok: false, err: "pay" }, 400); card = (mode === "tr" || mode === "aj") ? 0 : posR2(total - cash); tr = mode === "tr" ? total : 0; }
     if (br === "del" && !dlv && !o.ord && !me.owner && await posStrict(env)) return json({ ok: false, err: "noloc" }, 400);
     const rno = o.no ? await posResvTake(env, me, br, "s", o.no, o.dev) : 0;
     const nr = rno ? { v: rno } : await env.DB.prepare("INSERT INTO meta (k,v) VALUES (?, '1') ON CONFLICT(k) DO UPDATE SET v=CAST(v AS INTEGER)+1 RETURNING v").bind("posno_" + br).first();
@@ -1063,18 +1065,18 @@ async function posApi(env, req, me, p, q) {
     if (dlv) doc.dlv = dlv;
     /* owner 28 Nov: sales-branch cash — what the customer handed over (by note) and the change */
     if ((mode === "cash" || mode === "mix") && br === "shop") { if (o.rcx) { doc.rcv = cash; doc.chg = 0; doc.rcx = 1; } else if (o.rc && typeof o.rc === "object") { const RD = [500, 200, 100, 50, 20, 10, 5, 2, 1, 0.5, 0.25, 0.05], rc = {}; let sm = 0; for (const d of RD) { const n = Math.floor(+o.rc[d] || 0); if (n > 0 && n < 1000) { rc[d] = n; sm += d * n; } } sm = posR2(sm); if (sm > 0) { doc.rc = rc; doc.rcv = sm; doc.chg = posR2(Math.max(0, sm - cash)); } } }
-    if (mode === "tr") {
+    if (tr > 0) {
       const xids = String(o.xf || "").split(",").filter(s => /^x[a-f0-9]{20}$/.test(s)).filter((s, i, A) => A.indexOf(s) === i).slice(0, 6); const xrs = [];
       for (const xid of xids) { const rw = await env.DB.prepare("SELECT data FROM docs WHERE col='postr' AND id=?").bind(xid).first(); if (rw) { const r0 = JSON.parse(rw.data); if (!r0.inv || r0.inv.cid === cid) xrs.push([xid, r0]); } }
       const xr = xrs.length ? xrs[0][1] : null;
-      if (xr) { const xs = posR2(xrs.reduce((a, z) => a + z[1].amt, 0)); doc.xf = xrs[0][0]; if (xrs.length > 1) doc.xfl = xrs.map(z => z[0]); doc.xfAmt = xs; const mis = Math.abs(xs - total) > 0.5; if (mis) doc.xfMis = 1; for (const [xid, r1] of xrs) { r1.inv = { day, cid, no, br, total }; if (mis) r1.mis = 1; r1.by = me.email; await writeDoc(env, "postr", xid, r1); } }
+      if (xr) { const xs = posR2(xrs.reduce((a, z) => a + z[1].amt, 0)); doc.xf = xrs[0][0]; if (xrs.length > 1) doc.xfl = xrs.map(z => z[0]); doc.xfAmt = xs; const mis = Math.abs(xs - tr) > 0.5; if (mis) doc.xfMis = 1; for (const [xid, r1] of xrs) { r1.inv = { day, cid, no, br, total }; if (mis) r1.mis = 1; r1.by = me.email; await writeDoc(env, "postr", xid, r1); } }
       else doc.xfBad = me.owner ? "owner" : (xr ? "used" : "none");
     }
     if (lrow) { doc.loc = lid; if (lrow.inv) doc.locDup = 1; }
     /* owner 27 Nov: every delivery invoice carries its customer (name + mobile) */
     if (dcAny) { doc.dc = dcId; doc.cn = String(dcAny.name || "").slice(0, 80); doc.cph = dcAny.phone; }
     if (dlv && !lrow && o.dlv && o.dlv.esc && !me.owner) doc.esc = String(o.dlv.esc).slice(0, 40);
-    if (mode === "tr" && !doc.xf && o.xesc && !me.owner) doc.xesc = String(o.xesc).slice(0, 40);
+    if (tr > 0 && !doc.xf && o.xesc && !me.owner) doc.xesc = String(o.xesc).slice(0, 40);
     if (shc) doc.sh = shc.id;
     /* owner 27 Nov («الطلبيات اللي خلصها ما تطلع»): an opened order is closed only by an invoice that resembles it; a delivery invoice typed by hand closes the matching order of the last 6 hours by itself */
     let ordId = "", ordBack = "";
