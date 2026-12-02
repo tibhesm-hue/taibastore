@@ -1293,14 +1293,14 @@ async function posRetApi(env, req, me, p, q, br, B) {
     if (!r) return null;
     const inv = JSON.parse(r.data); inv.cid = r.id;
     const rr = (await env.DB.prepare("SELECT data FROM docs WHERE col LIKE 'posinv/%' AND json_extract(data,'$.kind')='ret' AND json_extract(data,'$.ref')=?").bind(r.id).all()).results || [];
-    const back = {}; for (const x of rr) for (const l of JSON.parse(x.data).lines) back[l[0]] = Math.round(((back[l[0]] || 0) + Math.abs(l[3])) * 1000) / 1000;
-    return { inv, back };
+    const back = {}; let feeBack = 0; for (const x of rr) { const dx = JSON.parse(x.data); feeBack += +dx.fee || 0; for (const l of dx.lines) back[l[0]] = Math.round(((back[l[0]] || 0) + Math.abs(l[3])) * 1000) / 1000; }
+    return { inv, back, feeBack };
   };
   if (p === "/api/pos/inv") {
     const no = Math.floor(+q.get("no") || 0); if (!no) return json({ ok: false, err: "no" });
     const s = await sold(no); if (!s) return json({ ok: false, err: "nf" });
     const d = s.inv;
-    return json({ ok: true, inv: { cid: d.cid, no: d.no, day: d.day, t: d.t, u: d.u, total: d.total, mode: d.mode, cash: d.cash, card: d.card, lines: d.lines.map(l => ({ c: l[0], n: l[1], p: l[2], q: l[3], back: s.back[l[0]] || 0 })) } });
+    return json({ ok: true, inv: { cid: d.cid, no: d.no, day: d.day, t: d.t, u: d.u, total: d.total, mode: d.mode, cash: d.cash, card: d.card, fee: +(d.dlv && d.dlv.fee) || 0, feeBack: s.feeBack || 0, lines: d.lines.map(l => ({ c: l[0], n: l[1], p: l[2], q: l[3], back: s.back[l[0]] || 0 })) } });
   }
   if (p === "/api/pos/ret" && req.method === "POST") {
     const o = await req.json().catch(() => ({}));
@@ -1321,15 +1321,17 @@ async function posRetApi(env, req, me, p, q, br, B) {
       lines.push([code, L[1], L[2], -qty, -a, L[5] || 0]);
     }
     if (!lines.length) return json({ ok: false, err: "empty" });
+    /* 2 Dec (owner): returning the WHOLE invoice also returns its delivery fee (once); a partial return never does. The server decides it, the cashier only sees it. */
+    let fee = 0; { const fe = +(s.inv.dlv && s.inv.dlv.fee) || 0; if (fe > 0 && !(s.feeBack > 0)) { const codes = [...new Set(s.inv.lines.map(x => x[0]))]; const all = codes.every(c => { const sq = s.inv.lines.reduce((t, x) => x[0] === c ? t + (+x[3] || 0) : t, 0); return sq - (s.back[c] || 0) - (rq[c] || 0) < 1e-6; }); if (all) { fee = posR2(fe); amt = posR2(amt + fee); } } }
     const how = s.inv.mode === "aj" ? "aj" : o.how === "card" ? "card" : "cash";
     const rrn = o.rno ? await posResvTake(env, me, br, "r", o.rno, o.dev) : 0;
     const nr = rrn ? { v: rrn } : await env.DB.prepare("INSERT INTO meta (k,v) VALUES (?, '1') ON CONFLICT(k) DO UPDATE SET v=CAST(v AS INTEGER)+1 RETURNING v").bind("posret_" + br).first();
     const total = -amt, vat = B.vat ? -posR2(amt * 15 / 115) : 0;
-    const doc = { kind: "ret", ref: s.inv.cid, refNo: s.inv.no, no: +nr.v, br, by: me.email, u: me.name || me.email, day, t: posTime(at0), at: at0, lines, total, vat, cash: how === "cash" ? total : 0, card: how === "card" ? total : 0, mode: how }; if (how === "aj") { doc.aj = total; doc.cust = s.inv.cust || ""; }
+    const doc = { kind: "ret", ref: s.inv.cid, refNo: s.inv.no, no: +nr.v, br, by: me.email, u: me.name || me.email, day, t: posTime(at0), at: at0, lines, total, vat, fee, cash: how === "cash" ? total : 0, card: how === "card" ? total : 0, mode: how }; if (how === "aj") { doc.aj = total; doc.cust = s.inv.cust || ""; }
     { const shc = await posShiftCur(env, me.email); if (shc) { doc.sh = shc.id; if (shc.u) doc.u = shc.u; } }
     await writeDoc(env, col, cid, doc);
     let zqr = ""; try { const zr = await posZ(env, col, cid, doc); if (zr) zqr = zr.qr; } catch (e) { }
-    return json({ ok: true, no: doc.no, total, zqr });
+    return json({ ok: true, no: doc.no, total, fee, zqr });
   }
   return null;
 }
@@ -1342,7 +1344,7 @@ async function posRange(env, me, q) {
   for (const x of r) {
     const d = JSON.parse(x.data); if (!d || !d.day || d.day < f || d.day > t) continue;
     for (const s of [all, br[d.br] || (br[d.br] = z()), us[d.u] || (us[d.u] = z()), days[d.day] || (days[d.day] = z()), dbr[d.day + "|" + d.br] || (dbr[d.day + "|" + d.br] = z())]) {
-      if (d.kind === "ret") { s.rn++; s.ret = posR2(s.ret + d.total); } else { s.n++; if (d.dlv && +d.dlv.fee > 0) { s.f = posR2((s.f || 0) + (+d.dlv.fee)); s.fn = (s.fn || 0) + 1; } }
+      if (d.kind === "ret") { s.rn++; s.ret = posR2(s.ret + d.total); if (+d.fee > 0) s.f = posR2((s.f || 0) - (+d.fee)); } else { s.n++; if (d.dlv && +d.dlv.fee > 0) { s.f = posR2((s.f || 0) + (+d.dlv.fee)); s.fn = (s.fn || 0) + 1; } }
       s.total = posR2(s.total + d.total); s.cash = posR2(s.cash + d.cash); s.card = posR2(s.card + d.card); s.tr = posR2((s.tr || 0) + (d.tr || 0)); s.aj = posR2((s.aj || 0) + (d.aj || 0)); s.vat = posR2(s.vat + (d.vat || 0));
     }
   }
@@ -1428,6 +1430,7 @@ async function posSalesMerge(env, ym, x) {
     if (ret) e.t[1] = R2((+e.t[1] || 0) + tot); else { e.t[0] = R2((+e.t[0] || 0) + tot); e.t[3] = (+e.t[3] || 0) + 1; e.n[h] = (+e.n[h] || 0) + 1; }
     e.h[h] = R2((+e.h[h] || 0) + tot);
     if (!ret && v.dlv && +v.dlv.fee > 0) { D.f = R2((+D.f || 0) + (+v.dlv.fee)); D.fn = (+D.fn || 0) + 1; }
+    if (ret && +v.fee > 0) D.f = R2((+D.f || 0) - (+v.fee)); /* 2 Dec: a returned delivery fee leaves the fee total (the driver's delivery count stays) */
     D.pos = 1;
   }
   return x;
