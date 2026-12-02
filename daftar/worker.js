@@ -1133,11 +1133,20 @@ async function posApi(env, req, me, p, q) {
     const day = /^\d{4}-\d{2}-\d{2}$/.test(q.get("d") || "") ? q.get("d") : posDay();
     const r = (await env.DB.prepare("SELECT data FROM docs WHERE col=?").bind("posinv/" + day).all()).results || [];
     let L = r.map(x => JSON.parse(x.data)); if (!me.owner) L = L.filter(d => d.by === me.email);
+    /* owner 3 Dec: the invoice list is never cut at midnight — invoices of a shift that is still open (opened on an earlier day) stay in the list; the day totals above stay the calendar day's */
+    let LX = L;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(q.get("d") || "")) { try {
+      let ids = [], lo = Infinity;
+      if (me.owner) { const sr = (await env.DB.prepare("SELECT id,data FROM docs WHERE col='posshift' AND json_extract(data,'$.st')='open'").all()).results || []; for (const x of sr) { ids.push(x.id); lo = Math.min(lo, +JSON.parse(x.data).openAt || Infinity); } }
+      else { const sc = await posShiftCur(env, me.email); if (sc) { ids.push(sc.id); lo = +sc.openAt || Infinity; } }
+      if (ids.length && isFinite(lo)) { lo = Math.max(lo, Date.now() - 3 * 864e5); const lod = posDay(lo);
+        if (lod < day) { const xr = (await env.DB.prepare("SELECT data FROM docs WHERE col>=? AND col<? AND json_extract(data,'$.sh') IN (" + ids.map(() => "?").join(",") + ")").bind("posinv/" + lod, "posinv/" + day, ...ids).all()).results || []; let ex = xr.map(x => JSON.parse(x.data)); if (!me.owner) ex = ex.filter(d => d.by === me.email); LX = L.concat(ex); } }
+    } catch (e) { } }
     const sum = {}; for (const k of Object.keys(POS_BR)) sum[k] = { n: 0, total: 0, cash: 0, card: 0, vat: 0 };
     for (const d of L) { const s = sum[d.br] || (sum[d.br] = { n: 0, total: 0, cash: 0, card: 0, vat: 0 }); if (d.kind === "ret") s.rn = (s.rn || 0) + 1; else s.n++; s.total = posR2(s.total + d.total); s.cash = posR2(s.cash + d.cash); s.card = posR2(s.card + d.card); s.tr = posR2((s.tr || 0) + (d.tr || 0)); s.aj = posR2((s.aj || 0) + (d.aj || 0)); s.vat = posR2(s.vat + (d.vat || 0)); }
-    L.sort((a, b) => b.at - a.at);
+    LX.sort((a, b) => b.at - a.at);
     const full = q.get("full") === "1";
-    return json({ ok: true, day, sum, inv: L.slice(0, full ? 500 : 30).map(d => full ? d : { kind: d.kind, refNo: d.refNo, no: d.no, br: d.br, u: d.u, t: d.t, total: d.total, cash: d.cash, card: d.card, tr: d.tr || 0, aj: d.aj || 0, cust: d.cust || "", mode: d.mode, lines: d.lines.map(l => [l[1], l[2], l[3], l[4]]), vat: d.vat }) });
+    return json({ ok: true, day, sum, inv: LX.slice(0, full ? 500 : 30).map(d => full ? d : { kind: d.kind, refNo: d.refNo, no: d.no, br: d.br, u: d.u, t: d.t, total: d.total, cash: d.cash, card: d.card, tr: d.tr || 0, aj: d.aj || 0, cust: d.cust || "", mode: d.mode, lines: d.lines.map(l => [l[1], l[2], l[3], l[4]]), vat: d.vat }) });
   }
   if (p === "/api/pos/custs") { if (br !== "shop") return json({ ok: false }, 403); let lm = {}; try { const lr = await env.DB.prepare("SELECT v FROM meta WHERE k='ajlim'").first(); if (lr) lm = JSON.parse(lr.v) || {}; } catch (e) { } const ym = posDay(Date.now()).slice(0, 7), ov = {}, rm = {}; for (const k of Object.keys(lm)) { if (!(+lm[k] > 0)) continue; const us = await env.DB.prepare("SELECT SUM(json_extract(data,'$.aj')) s FROM docs WHERE col>=? AND col<=? AND json_extract(data,'$.cust')=?").bind("posinv/" + ym + "-01", "posinv/" + ym + "-31", k).first(); const u2 = posR2(+(us && us.s) || 0); if (u2 >= +lm[k]) ov[k] = 1; else rm[k] = posR2(+lm[k] - u2); } return json({ ok: true, list: (await posCustList(env)).map(x => ov[x[0]] ? [x[0], 1] : rm[x[0]] != null ? [x[0], 0, rm[x[0]]] : [x[0]]) }); }
   if (p === "/api/pos/users") return await posUsersApi(env, req, me);
