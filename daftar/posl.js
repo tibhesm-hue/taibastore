@@ -884,19 +884,34 @@
       var o = document.createElement("div"); o.id = "ccOv"; o.style.cssText = "position:fixed;inset:0;z-index:100000;background:#000;display:flex;flex-direction:column";
       o.innerHTML = '<video id="ccV" playsinline muted autoplay style="flex:1;min-height:0;width:100%;object-fit:cover;background:#000"></video><div style="display:flex;gap:10px;padding:12px;background:#000"><button type="button" id="ccX" class="btn ghost" style="flex:1;font-size:18px">إلغاء</button><button type="button" id="ccS" class="btn" style="flex:2;font-size:20px;font-weight:800">📸 التقط</button></div>';
       document.body.appendChild(o);
-      navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false }).then(function (s) {
+      navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }).then(function (s) {
         ST = s; var v = document.getElementById("ccV"); if (!v) { stop(); return; } v.srcObject = s; v.play().catch(function () { });
         document.getElementById("ccX").onclick = stop;
         document.getElementById("ccS").onclick = function () {
-          var w = v.videoWidth, h = v.videoHeight; if (!w || !h) return; var k = Math.min(1, 1600 / Math.max(w, h)), c = document.createElement("canvas"); c.width = Math.round(w * k); c.height = Math.round(h * k); c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
-          c.toBlob(function (b) { if (!b) return; try { var f = new File([b], "photo-" + Date.now() + ".jpg", { type: "image/jpeg" }), dt = new DataTransfer(); dt.items.add(f); inp.files = dt.files; stop(); inp.dispatchEvent(new Event("input", { bubbles: true })); inp.dispatchEvent(new Event("change", { bubbles: true })); } catch (e) { stop(); SKIP = true; inp.click(); SKIP = false; } }, "image/jpeg", 0.86);
+          var w = v.videoWidth, h = v.videoHeight; if (!w || !h) return; var k = Math.min(1, 1280 / Math.max(w, h)), c = document.createElement("canvas"); c.width = Math.round(w * k); c.height = Math.round(h * k); c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
+          c.toBlob(function (b) { if (!b) return; try { var f = new File([b], "photo-" + Date.now() + ".jpg", { type: "image/jpeg" }), dt = new DataTransfer(); dt.items.add(f); inp.files = dt.files; stop(); jm("ccOk"); inp.dispatchEvent(new Event("input", { bubbles: true })); inp.dispatchEvent(new Event("change", { bubbles: true })); } catch (e) { stop(); SKIP = true; inp.click(); SKIP = false; } }, "image/jpeg", 0.86);
         };
       }).catch(function () { stop(); SKIP = true; inp.click(); SKIP = false; });
     }
     document.addEventListener("click", function (e) {
       var t = e.target; if (SKIP || !t || t.tagName !== "INPUT" || t.type !== "file" || !t.hasAttribute("capture") || !/image/.test(t.accept || "image")) return;
       if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) || typeof DataTransfer === "undefined") return;
-      e.preventDefault(); e.stopPropagation(); open(t);
+      /* barcode step of the invoice wizard: read it LIVE (like the stocktake) instead of photo + heavy decode, which froze the page ~16 s on this phone and made it restart */
+      if (t.hasAttribute("data-slpbc") && window.liveScan && document.querySelector("[data-wzbcin]")) {
+        e.preventDefault(); e.stopPropagation(); jm("lsOpen");
+        var ov = document.getElementById("lsOv"); if (ov) ov.remove();
+        ov = document.createElement("div"); ov.id = "lsOv"; ov.style.cssText = "position:fixed;inset:0;z-index:100000;background:#000;display:flex;flex-direction:column;justify-content:center;padding:12px";
+        ov.innerHTML = '<div id="lsH" style="color:#fff"></div><button type="button" id="lsX" class="btn ghost" style="margin-top:14px;font-size:18px">إلغاء</button>';
+        document.body.appendChild(ov);
+        var stp = window.liveScan(document.getElementById("lsH"), function (code) {
+          jm("lsOk"); var o2 = document.getElementById("lsOv"); if (o2) o2.remove();
+          var i = document.querySelector("[data-wzbcin]"), b = document.querySelector('[data-wz^="bctype:"]');
+          if (i && b) { i.value = code; try { i.dispatchEvent(new Event("input", { bubbles: true })); } catch (x) { } b.click(); }
+        });
+        document.getElementById("lsX").onclick = function () { try { if (stp) stp(); } catch (x) { } var o3 = document.getElementById("lsOv"); if (o3) o3.remove(); };
+        return;
+      }
+      jm("ccOpen"); e.preventDefault(); e.stopPropagation(); open(t);
     }, true);
   })();
 })();
