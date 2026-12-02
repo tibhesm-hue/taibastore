@@ -11,6 +11,6 @@ self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET')return;c
     if(!old)return net.catch(()=>fetch(r));
     /* 28 Nov: when the saved copy was shown because the net was slow, tell the page once the new one has arrived so it shows it without closing and reopening */
     const tag=x=>x&&x.headers?(x.headers.get('etag')||x.headers.get('last-modified')||''):'';
-    return Promise.race([net.then(x=>({x,n:1})),new Promise(ok=>setTimeout(()=>ok({x:old,n:0}),1500))]).then(w=>{if(!w.n&&r.mode==='navigate'){const ot=tag(old);net.then(res=>{const nt=tag(res);if(res&&res.ok&&nt&&nt!==ot){const say=()=>self.clients.matchAll({type:'window',includeUncontrolled:true}).then(L=>L.forEach(c=>{try{if(new URL(c.url).pathname===u.pathname)c.postMessage({t:'itq-new',v:nt})}catch(z){}})).catch(()=>{});setTimeout(say,900);setTimeout(say,3000);setTimeout(say,6000)}}).catch(()=>{})}return w.x}).catch(()=>old);
+    return Promise.race([net.then(x=>(x&&x.ok)?{x,n:1}:{x:old,n:0}),new Promise(ok=>setTimeout(()=>ok({x:old,n:0}),1500))]).then(w=>{if(!w.n&&r.mode==='navigate'){const ot=tag(old);net.then(res=>{const nt=tag(res);if(res&&res.ok&&nt&&nt!==ot){const say=()=>self.clients.matchAll({type:'window',includeUncontrolled:true}).then(L=>L.forEach(c=>{try{if(new URL(c.url).pathname===u.pathname)c.postMessage({t:'itq-new',v:nt})}catch(z){}})).catch(()=>{});setTimeout(say,900);setTimeout(say,3000);setTimeout(say,6000)}}).catch(()=>{})}return w.x}).catch(()=>old);
   })());
 });
