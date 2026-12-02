@@ -2313,17 +2313,28 @@ function setPaid(cyc,key,val){var P=JSON.parse(JSON.stringify(cfg.paid||{}));P["
 document.addEventListener("click",function(ev){var t=ev.target,b=t.closest&&t.closest("[data-pay]"),u=t.closest&&t.closest("[data-unpay]");
   if(b){ev.stopPropagation();var a=b.getAttribute("data-pay").split("|");askC('متأكد إنك صرفت <b>'+a[2]+' ريال</b> لـ <b>'+esc(a[3])+'</b> عن الدورة '+(+a[0]+1)+'؟',function(){setPaid(+a[0],a[1],{a:+a[2],d:todayStr()})})}
   else if(u){ev.preventDefault();ev.stopPropagation();var c=u.getAttribute("data-unpay").split("|");askC('إلغاء تسجيل الصرف لـ <b>'+esc(c[2])+'</b>؟',function(){setPaid(+c[0],c[1],null)})}});
+/* 2 Dec owner: الأسبوع مثل الدورة: نصيب الأسبوع كامل ثم ينقص، ويُبيَّن سبب كل نقص */
+function wkDed(s,cyc,wk){var FM=lvMax(s)||R2((+cfg.cycleDays||25)*4*repOf(s)),dm=4*repOf(s),mx=R2(FM/(+cfg.weeks||5)),cs=cycStart(cyc),td=todayStr(),sec=secOf(s),seen={},ded=[];
+  if(wdIn(s,cyc)||goneBefore(s,cyc))return{max:mx,left:0,ded:[]};
+  logs.forEach(function(l){var x=stById(l.sid);if(x&&secOf(x)===sec&&cycOf(l.date)===cyc&&weekOf(cs,l.date)===wk&&l.date<=td)seen[l.date]=1});
+  Object.keys(seen).sort().forEach(function(d){if(!activeOn(s,d)||(cfg.trackFrom&&d<cfg.trackFrom))return;var l=logs.filter(function(x){return x.sid===s.id&&x.date===d})[0],e=0,why;
+    if(!l)why="لم يسجّل";else if(lapsed(l))why="إعادة لم تُنجز قبل الجمعة";else{e=lEarn(s,l);var z=grZ(l),w=[];
+      if(z.p)w.push("الدرس صفر");else if(!l.rep)w.push("الدرس يحتاج إعادة");if(!l.time)w.push("تأخر الدرس");
+      if(l.rno)w.push("بلا مراجعة");else{if(z.r)w.push("المراجعة صفر");else if(l.rrep===false)w.push("المراجعة تحتاج إعادة");if(l.rtime===false)w.push("تأخر المراجعة")}
+      if(!w.length){try{var g=ptsDay(l);if(g<6)w.push("الدرجة "+g+" من 6")}catch(_){}}why=w.join("، ")||"نقص في الدرجة"}
+    var lo=R2(Math.max(0,dm-e));if(lo>0.009)ded.push([fmt(d)+": "+why,lo])});
+  var t=0;ded.forEach(function(x){t+=x[1]});return{max:mx,left:R2(Math.max(0,mx-t)),ded:ded}}
 function vPubRw(only){
   var td=todayStr(),cyc=selCyc(),h='';
   h+='<div class="hero" style="margin-top:0;background:#3C3489;color:#EEEDFE"><b style="font-size:18px">مكافآت '+secName(only)+'</b><small style="display:block;color:#CECBF6">'+(pwk.prw==="all"?'':'الأسبوع '+(ORD[+pwk.prw]||'')+'، ')+'الدورة '+(cyc+1)+'، '+cycTo(cyc)+'</small></div>';
   var res=results["c"+cyc],ann=res&&res.announced;
   [only].forEach(function(sec){
     var wk=pwk.prw==="all"?-1:+pwk.prw;
-    var FM=function(x){return lvMax(x)||R2((+cfg.cycleDays||25)*4*repOf(x))};var R=students.filter(function(x){return secOf(x)===sec&&!goneBefore(x,cyc)}).map(function(x){var st=stat(x,cyc);return{x:x,st:st,v:wk<0?R2(Math.max(0,FM(x)-st.missing)):(st.W[wk]||0)}});
+    var FM=function(x){return lvMax(x)||R2((+cfg.cycleDays||25)*4*repOf(x))};var R=students.filter(function(x){return secOf(x)===sec&&!goneBefore(x,cyc)}).map(function(x){var st=stat(x,cyc),wd=wk<0?null:wkDed(x,cyc,wk);return{x:x,st:st,wd:wd,v:wk<0?R2(Math.max(0,FM(x)-st.missing)):wd.left}});
     R.sort(function(a,b){return b.v-a.v||(a.x.name||"").localeCompare(b.x.name||"","ar")});
     h+='<div class="card" style="margin-top:12px"><h2>'+secName(sec)+'</h2>';
     R.forEach(function(o,i){var e=ann&&res.stud&&res.stud[o.x.id];
-      h+='<div class="row"><span>'+(i+1)+'. '+esc(o.x.name)+(wdIn(o.x,cyc)?' <span class="muted">منسحب</span>':(lvOf(o.x)?' <span class="muted">'+esc(lvName(lvOf(o.x).k))+'</span>':''))+(e&&e.prize?' <span class="ok">+ جائزة '+SAR(e.prize)+'</span>':'')+(wk<0?paidTag(cyc,o.x.id,Math.floor(o.v)+((e&&+e.prize)||0),o.x.name):'')+'</span><b>'+'<span dir="ltr" style="white-space:nowrap">'+(wk<0?FM(o.x):R2(FM(o.x)/(+cfg.weeks||5)))+'/'+Math.floor(o.v)+'</span></b></div>'});
+      h+='<div class="row"><span>'+(i+1)+'. '+esc(o.x.name)+(wdIn(o.x,cyc)?' <span class="muted">منسحب</span>':(lvOf(o.x)?' <span class="muted">'+esc(lvName(lvOf(o.x).k))+'</span>':''))+(e&&e.prize?' <span class="ok">+ جائزة '+SAR(e.prize)+'</span>':'')+(wk<0?paidTag(cyc,o.x.id,Math.floor(o.v)+((e&&+e.prize)||0),o.x.name):'')+'</span><b>'+'<span dir="ltr" style="white-space:nowrap">'+(wk<0?FM(o.x):o.wd.max)+'/'+Math.floor(o.v)+'</span></b></div>'+(o.wd&&o.wd.ded.length?'<div style="margin:-4px 0 8px;font-size:13px">'+o.wd.ded.map(function(d){return '<div class="row" style="padding:2px 0;border:0"><span class="muted">'+esc(d[0])+'</span><span class="no" dir="ltr">−'+d[1]+'</span></div>'}).join('')+'</div>':'')});
     h+='</div>';
   });
   return h+'<p class="muted" style="text-align:center">يُصرف في نهاية الدورة بمضاعفات '+(cfg.pStep||5)+'</p>';
