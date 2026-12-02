@@ -1074,7 +1074,7 @@ function gPermBox(K,G){/* 2 Dec owner: المربع يعرض صلاحيات ال
   h+=row(!!K.nt,"كتابة الملاحظات");
   h+=row(!!K.rdo,"طلب الإعادة");
   h+=row(!!K.free,"فكّ أسماء الطلاب وحذفها");
-  h+=row(+P.tdev===1||P.tdev===true,"الطلاب يسجّلون من جوالك بلا كود");
+  h+=row(!(P.tdev===0||P.tdev==="0"),"الطلاب يسجّلون من جوالك بلا كود");
   return h+'</div>'}
 function oPermBox(OG){var p=OG.perm||{},L=[];if(!OG.pn)return "";var w=function(v,d){return v||d};
   L.push([w(p.addH,"c")==="c","إضافة الحلقات",LV[w(p.addH,"c")]]);
