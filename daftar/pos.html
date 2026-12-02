@@ -160,7 +160,7 @@ tr.last td{background:#f0fdf4}
   <div id="ajTop" style="display:none;background:#fef3c7;border:2px solid #d97706;color:#92400e;border-radius:12px;padding:12px;text-align:center;font-size:24px;font-weight:700"></div>
   <div class="search">
    <div class="box"><i class="ti ti-scan"></i><input id="q" autocomplete="off" placeholder="الباركود أو اسم الصنف" autofocus></div>
-   <button class="cam" id="camBtn"><i class="ti ti-camera"></i><span>قراءة بالكاميرا</span></button>
+   <button class="cam" id="camBtn"><i class="ti ti-camera"></i><span>قراءة بالكاميرا</span></button><button class="cam" id="prcBtn" type="button" style="background:#fff;color:#0F6E56;border:2px solid #0F6E56;font-weight:700"><i class="ti ti-tag"></i><span>عرض سعر</span></button>
    <div class="drop" id="drop"></div>
   </div>
   <div id="warn" style="display:none;background:#fef2f2;border:2px solid #dc2626;color:#991b1b;border-radius:12px;padding:12px 14px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><b style="font-size:19px;font-weight:600">صنف غير موجود <span id="warnCode" dir="ltr" style="font-size:15px;font-weight:500;margin-inline-start:8px"></span></b><button id="warnOk" style="border:1px solid #dc2626;border-radius:9px;padding:6px 16px;font-size:15px;color:#991b1b">إلغاء</button></div><div id="nfF" style="display:none;gap:8px;margin-top:10px;flex-wrap:wrap"><input id="nfN" placeholder="اسم الصنف" style="flex:1;min-width:160px;height:46px;border:1px solid #cfd8df;border-radius:10px;padding:0 12px;font-size:17px;background:#fff;color:#1b2430"><input id="nfP" inputmode="decimal" placeholder="السعر" style="width:110px;height:46px;border:1px solid #cfd8df;border-radius:10px;padding:0 12px;font-size:18px;background:#fff;color:#1b2430;direction:ltr;text-align:left"><button id="nfAdd" style="height:46px;padding:0 22px;border-radius:10px;background:#16a34a;color:#fff;font-size:17px;font-weight:600">إضافة</button></div><div id="nfM" style="font-size:14px;margin-top:6px"></div></div>
@@ -169,7 +169,7 @@ tr.last td{background:#f0fdf4}
   <div id="ordCur" style="display:none;background:#ecfdf3;border:1.5px solid #16a34a;border-radius:12px;padding:10px 14px"></div>
   <div id="held" style="display:none"><div style="font-size:14px;color:#5c6b78;margin-bottom:6px" id="heldT"></div><div id="heldL" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px"></div></div>
   <div id="camWrap"><video id="vid" playsinline muted></video><div class="ln"></div><div id="camMsg">وجّه الكاميرا على الباركود</div></div>
-  <div class="cart" id="cart"></div>
+  <div id="prcBox" style="display:none;background:#fff;border:2px solid #0F6E56;border-radius:16px;padding:14px;margin-bottom:12px"></div><div class="cart" id="cart"></div>
   <div id="totBar" style="position:sticky;bottom:8px;z-index:20;box-shadow:0 -6px 16px rgba(0,0,0,.18);background:#0f2a43;color:#fff;border-radius:14px;padding:14px 22px;display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:22px">الإجمالي</span><b style="font-size:46px;font-weight:700"><span id="total2">0.00</span> <small style="font-size:20px;font-weight:400">ر.س</small></b></div>
   <div class="card" id="retBox" style="display:none;border:2px solid #dc2626">
    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><b style="font-size:19px;color:#991b1b">مرتجع</b><button id="retX" style="border:1px solid #cfd8df;border-radius:8px;padding:6px 14px">رجوع للبيع</button></div>
@@ -645,8 +645,21 @@ async function camStart(){
  try{await zx.decodeFromConstraints({video:{facingMode:"environment",width:{ideal:1280}}},v,(res)=>{if(res&&camOn)onScan(res.getText())})}catch(e){toast("لم يُسمح بالكاميرا",3000);camStop()}
 }
 function camStop(){camOn=false;try{zx&&zx.reset()}catch(e){}zx=null;if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$("camWrap").classList.remove("show");$("camBtn").classList.remove("on");$("camBtn").querySelector("span").textContent="قراءة بالكاميرا"}
-function onScan(code){code=String(code).trim();const now=Date.now();if(code===lastScan.c&&now-lastScan.t<1500){lastScan.t=now;return}lastScan={c:code,t:now};const x=byCode(code);if(x){add(x);$("camMsg").textContent="أُضيف: "+x.n}else{warn(code);$("camMsg").textContent="غير موجود: "+code}}
+function onScan(code){code=String(code).trim();const now=Date.now();if(code===lastScan.c&&now-lastScan.t<1500){lastScan.t=now;return}lastScan={c:code,t:now};const x=byCode(code);if(x){add(x);$("camMsg").textContent=(PRC.on?"سعره: ":"أُضيف: ")+x.n}else{warn(code);$("camMsg").textContent="غير موجود: "+code}}
 $("camBtn").onclick=()=>camOn?camStop():camStart();
+/* owner 2 Dec: «عرض سعر» — the cashier taps it, scans once: the price shows and nothing is added; the same item scanned again is added and the mode ends; another item shows its price instead; tapping it again, a minute without a scan, or saving the invoice ends it */
+let PRC={on:false,c:null,tm:null};
+function prcBtnUi(){const b=$("prcBtn");if(!b)return;b.style.background=PRC.on?"#0F6E56":"#fff";b.style.color=PRC.on?"#fff":"#0F6E56"}
+function prcOff(){PRC.on=false;PRC.c=null;clearTimeout(PRC.tm);$("prcBox").style.display="none";$("prcBox").innerHTML="";prcBtnUi()}
+function prcArm(){clearTimeout(PRC.tm);PRC.tm=setTimeout(prcOff,60000)}
+function prcShow(x){PRC.c=x.c;prcArm();beep(true);$("q").value="";$("drop").classList.remove("show");const B=$("prcBox");B.style.display="block";
+ B.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b style="font-size:16px;color:#0F6E56">🏷️ عرض سعر</b><span style="font-size:13px;color:#888">ما انضاف للفاتورة</span></div><div style="font-size:20px;font-weight:800">'+esc(x.n)+'</div><div dir="ltr" style="text-align:right;color:#777;font-size:14px">'+esc(x.c)+'</div><div style="display:flex;align-items:baseline;gap:6px;margin:8px 0 12px"><span style="font-size:46px;font-weight:800;color:#15532d">'+Number(x.p).toFixed(2)+'</span><span style="font-size:18px;color:#555">ر.س</span></div><div style="background:#E1F5EE;color:#085041;border-radius:10px;padding:10px;font-size:15px;font-weight:600;text-align:center">امسحه مرة ثانية يُضاف للفاتورة</div>';
+
+ $("q").focus()}
+$("prcBtn").onclick=()=>{if(PRC.on)prcOff();else{PRC.on=true;PRC.c=null;prcBtnUi();prcArm();$("q").focus()}};
+{const _add=add;add=function(x,q){if(PRC.on&&x){if(PRC.c===x.c){prcOff();return _add(x,q)}prcShow(x);return}return _add(x,q)}}
+{const _sv=save;save=function(){if(PRC.on)prcOff();return _sv.apply(this,arguments)}}
+
 
 
 /* owner 28 Nov: sales branch, cash — the cashier taps the notes the customer handed over; the screen shows the change; no cash invoice without it */
