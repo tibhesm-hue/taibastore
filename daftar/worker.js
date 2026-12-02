@@ -11,7 +11,7 @@ const STAFF_EMAIL = "tibh.esm1@gmail.com";
 const PUB = "https://tibhesm-hue.github.io/taibastore/daftar";
 const SES_DAYS = 399;
 // db access rules, same as the ledger's declared rules on Claude
-const OWNER_READ = ["ocin", "oledger", "omonths", "snap", "posinv", "posshift", "posord"];
+const OWNER_READ = ["ocin", "oledger", "omonths", "snap", "posinv", "posshift", "posord", "rewlog", "rewin"];
 const OWNER_WRITE = ["settings", "sales", "slqok", "slcat", "stockq", "slsales", "slday", "slrecent", "slcust", "pgoff", "appver", "notify", "oledger", "omonths", "rewards", "snap", "posinv", "posshift", "posord", "posnm", "posvoid", "postr", "pocust", "poloc", "positem"];
 
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS", "Access-Control-Allow-Headers": "Content-Type, X-Key" };
@@ -25,6 +25,7 @@ const part = (env, p) => (p === 3 ? env.IMG3 : p === 2 ? env.IMG2 : env.IMG1);
 
 /* owner 24 Nov: every page file fetched from GitHub is also kept in the server (table pubc); if GitHub is down the kept copy is served */
 let PUBENV = null;
+const PUBH = {};
 async function pub(p) {
   const f = p === "/" ? "/index.html" : p;
   if (!/^\/[A-Za-z0-9._-]+$/.test(f)) return null;
@@ -32,7 +33,7 @@ async function pub(p) {
   let r = null; try { r = await fetch(PUB + f + "?v=" + Math.floor(Date.now() / 60000), { cf: { cacheTtl: 60 } }); } catch (e) { r = null; }
   if (r && r.ok) {
     const buf = new Uint8Array(await r.arrayBuffer()), ct = r.headers.get("Content-Type") || "application/octet-stream";
-    if (env && buf.byteLength < 1500000) { try { const h = await sha(buf); const old = await env.DB.prepare("SELECT h FROM pubc WHERE f=?").bind(f).first(); if (!old || old.h !== h) await env.DB.prepare("INSERT OR REPLACE INTO pubc (f,ct,b,h,at) VALUES (?,?,?,?,?)").bind(f, ct, buf, h, Date.now()).run(); } catch (e) { } }
+    if (env && buf.byteLength < 1500000) { try { const h = await sha(buf); const old = PUBH[f] === h ? { h } : await env.DB.prepare("SELECT h FROM pubc WHERE f=?").bind(f).first(); if (!old || old.h !== h) await env.DB.prepare("INSERT OR REPLACE INTO pubc (f,ct,b,h,at) VALUES (?,?,?,?,?)").bind(f, ct, buf, h, Date.now()).run(); PUBH[f] = h; } catch (e) { } }
     return new Response(buf, { status: 200, headers: { "Content-Type": ct, "Cache-Control": "no-cache" } });
   }
   if (env) { try { const c = await env.DB.prepare("SELECT ct,b FROM pubc WHERE f=?").bind(f).first(); if (c) return new Response(new Uint8Array(c.b), { status: 200, headers: { "Content-Type": c.ct, "Cache-Control": "no-cache", "X-From": "server-copy" } }); } catch (e) { } }
@@ -98,13 +99,19 @@ const top = p => String(p).split("/")[0];
 const canRead = (u, col) => u.owner || !OWNER_READ.includes(top(col));
 const canWrite = (u, col) => u.owner || !OWNER_WRITE.includes(top(col));
 /* owner 1 Dec: a non-owner never reads other employees' salaries / payouts / PIN hashes from «rewards»; he sees his own only after the server has verified his PIN (/api/rewcheck binds the account to that employee for 30 min) */
-const REWK = ["rewards", "rewreg"];
+const REWK = ["rewards", "rewreg", "rewack", "paydel", "salaf"];
+/* 3 Dec: the figures a cashier reported in his closing (and what they deduct) — changed by the owner only */
+const CL_KEYS = ["counted", "leave", "float", "cardTerm", "took", "invoices", "added", "cashSales", "card", "cashDiff", "cardDiff", "diff"];
 const rewDec = s => String(s).replace(/~([0-9a-f]+)~/g, (m, h) => String.fromCodePoint(parseInt(h, 16)));
 const rewStub = h => (String(h || "").indexOf("v2:") === 0 ? "v2:-" : "-");
 const rewHas = e => !!e && (!!e.salesScope || ["salesPer", "salesPay", "dlvP1", "dlvP2", "dlvP3", "prepPer", "prepPay", "itemPer", "itemPay", "freshPer", "freshPay", "balPay", "salary"].some(k => +e[k] > 0));
 async function rewSelf(env, u) { try { const r = await env.DB.prepare("SELECT v FROM meta WHERE k=?").bind("rews:" + u.sh).first(); const x = r && JSON.parse(r.v); return x && Date.now() - x.at < 30 * 60000 ? String(x.emp || "") : ""; } catch (e) { return ""; } }
 function rewRedact(col, id, data, self) {
   data = data || {};
+  /* 3 Dec: acknowledgements, cash pay-outs and advances — a non-owner sees his own only (after his PIN); the pending rows a cashier must pay out (the server cannot know which cashier it is) stay visible */
+  if (col === "rewack") return self && data.emp === self ? data : null;
+  if (col === "paydel") return (self && data.emp === self) || data.st === "wait" || data.st === "busy" ? data : null;
+  if (col === "salaf") return (self && data.emp === self) || data.st === "ok" ? data : null;
   if (col === "rewreg") return data.h ? Object.assign({}, data, { h: rewStub(data.h) }) : data;
   if (id === "cfg") { const em = {}, src = data.emps || {}; for (const n of Object.keys(src)) { const e = src[n] || {}; em[n] = n === self ? e : Object.assign(rewHas(e) ? { salesScope: e.salesScope || "shop" } : {}, e.leave ? { leave: e.leave } : {}, e.discPct != null && e.discPct !== "" ? { discPct: e.discPct } : {}); } return Object.assign({}, data, { emps: em }); }
   if (id.indexOf("pin_") === 0) return { h: rewStub(data.h), at: data.at };
@@ -204,13 +211,35 @@ async function dbOp(env, u, o) {
   /* owner 26 Nov: closings are balanced per POS shift only; the old time-window form can no longer create one (cashiers); updates/edits and the owner are untouched */
   if (op === "set" && !u.owner && /^months\/\d{4}-\d{2}\/closings$/.test(d.col) && isObj(o.data) && !(o.data.pos && o.data.pos.shift) && String(o.data.date || "") >= "2026-11-26") { const ex = await env.DB.prepare("SELECT 1 x FROM docs WHERE col=? AND id=?").bind(d.col, d.id).first(); if (!ex) throw new Error("old_closing_blocked"); }
   /* owner 27 Nov: one closing per POS shift — a second one for the same shift is refused, and a saved closing always marks its shift as balanced */
-  if (op === "set" && !u.owner && /^months\/\d{4}-\d{2}\/closings$/.test(d.col) && isObj(o.data) && o.data.pos && o.data.pos.shift) { const sx = await env.DB.prepare("SELECT 1 x FROM docs WHERE col='posshift' AND id=?").bind(String(o.data.pos.shift)).first(); if (!sx) throw new Error("old_closing_blocked"); const dup = await env.DB.prepare("SELECT id FROM docs WHERE col LIKE 'months/%/closings' AND id<>? AND json_extract(data,'$.pos.shift')=? LIMIT 1").bind(d.id, String(o.data.pos.shift)).first(); if (dup) throw new Error("dup_closing"); }
+  if (op === "set" && !u.owner && /^months\/\d{4}-\d{2}\/closings$/.test(d.col) && isObj(o.data) && o.data.pos && o.data.pos.shift) { const sx = await env.DB.prepare("SELECT 1 x FROM docs WHERE col='posshift' AND id=?").bind(String(o.data.pos.shift)).first(); if (!sx) throw new Error("old_closing_blocked"); const dup = await env.DB.prepare("SELECT id FROM docs WHERE  col >= 'months/' AND col < 'months0' AND col LIKE '%/closings' AND id<>? AND json_extract(data,'$.pos.shift')=? LIMIT 1").bind(d.id, String(o.data.pos.shift)).first(); if (dup) throw new Error("dup_closing"); }
+  /* 3 Dec: a cashier only REPORTS a cash hand-over to the owner (a new waiting entry); receiving it is the owner's act — a cashier can no longer mark his own hand-over as received, change or delete it */
+  if (!u.owner && d.col === "ocin") {
+    if (op !== "set" || !isObj(o.data) || o.data.st !== "wait" || !(+o.data.amount > 0)) throw new Error("permission_denied");
+    const ox = await env.DB.prepare("SELECT data FROM docs WHERE col='ocin' AND id=?").bind(d.id).first();
+    if (ox) { let od = {}; try { od = JSON.parse(ox.data) || {}; } catch (e) { } if (od.expRef === o.data.expRef && +od.amount === +o.data.amount && od.cashier === o.data.cashier) return { at: +od.at || Date.now() }; throw new Error("permission_denied"); }
+  }
+  /* 3 Dec: the pay-receipt acknowledgement (with the employee's signature) is written only by the employee himself after his PIN */
+  if (!u.owner && d.col === "rewack") {
+    const sf = await rewSelf(env, u), mm = /^(\d{4}-\d{2})_(.+)$/.exec(rewDec(d.id));
+    if (!sf || !mm || mm[2] !== sf) throw new Error("permission_denied");
+    if (op === "set" && !(isObj(o.data) && o.data.emp === sf && o.data.ym === mm[1])) throw new Error("permission_denied");
+  }
+  /* 3 Dec: the link between an entry and the closing it was counted in is never changed or removed by a cashier */
+  if (!u.owner && (op === "set" || op === "update") && isObj(o.data) && (d.col === "ledger" || /^months\/\d{4}-\d{2}\/(expenses|receipts)$/.test(d.col))) {
+    const lr = await env.DB.prepare("SELECT data FROM docs WHERE col=? AND id=?").bind(d.col, d.id).first();
+    if (lr) { let lx = {}; try { lx = JSON.parse(lr.data) || {}; } catch (e) { } const oc = lx.closingId; if (oc != null && oc !== "" && (op === "update" ? ("closingId" in o.data && o.data.closingId !== oc) : o.data.closingId !== oc)) throw new Error("permission_denied"); }
+  }
+  /* 3 Dec: a saved closing is not overwritten by a cashier with different figures (same as the update guard below) */
+  if (op === "set" && !u.owner && /^months\/\d{4}-\d{2}\/closings$/.test(d.col) && isObj(o.data)) {
+    const ce = await env.DB.prepare("SELECT data FROM docs WHERE col=? AND id=?").bind(d.col, d.id).first();
+    if (ce) { let ex = {}; try { ex = JSON.parse(ce.data) || {}; } catch (e) { } for (const k of CL_KEYS) { if (ex[k] != null && (o.data[k] == null || Math.abs((+o.data[k] || 0) - (+ex[k] || 0)) > 0.005)) throw new Error("permission_denied"); } }
+  }
   if (op === "set") { if (!isObj(o.data)) throw new Error("invalid_argument"); const at0 = await writeDoc(env, d.col, d.id, o.data); if (d.col === "slq" && !u.owner) { try { await slqAutoOk(env, d.id, o.data); } catch (e) { } } if (/^months\/\d{4}-\d{2}\/closings$/.test(d.col)) { try { await shRecHeal(env, o.data, d.id, u); } catch (e) { } } return { at: at0 }; }
   if (op === "update") {
     const r = await env.DB.prepare("SELECT data FROM docs WHERE col=? AND id=?").bind(d.col, d.id).first();
     if (!r || !isObj(o.data)) throw new Error("invalid_argument");
     /* owner 29 Nov (he settles with the staff on these numbers): once a closing is saved, the figures the cashier himself reported — and what it deducted — are changed by the owner only */
-    if (!u.owner && /^months\/\d{4}-\d{2}\/closings$/.test(d.col)) { let ex = {}; try { ex = JSON.parse(r.data) || {}; } catch (e) { } for (const k of ["counted", "leave", "float", "cardTerm", "took", "invoices", "added", "cashSales", "card"]) { if (k in o.data && o.data[k] != null && Math.abs((+o.data[k] || 0) - (+ex[k] || 0)) > 0.005) throw new Error("permission_denied"); } }
+    if (!u.owner && /^months\/\d{4}-\d{2}\/closings$/.test(d.col)) { let ex = {}; try { ex = JSON.parse(r.data) || {}; } catch (e) { } for (const k of CL_KEYS) { if (k in o.data && (o.data[k] == null ? ex[k] != null : Math.abs((+o.data[k] || 0) - (+ex[k] || 0)) > 0.005)) throw new Error("permission_denied"); } }
     return { at: await writeDoc(env, d.col, d.id, merge(JSON.parse(r.data), o.data)) };
   }
   if (op === "delete") {
@@ -431,9 +460,9 @@ async function gemRead(env, prompt, images, wantJson, fast) {
     for (let ki = 0; ki < keys.length; ki++) {
       const key = keys[(start + ki) % keys.length];
       try {
-        let r = await fetch(GEM_G + "/models/" + models[mi] + ":generateContent", { method: "POST", headers: { "x-goog-api-key": key, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+        let r = await fetch(GEM_G + "/models/" + models[mi] + ":generateContent", { method: "POST", headers: { "x-goog-api-key": key, "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(25000) });
         let t = await r.text();
-        if (r.status === 400 && body.generationConfig.thinkingConfig && /thinking/i.test(t)) { delete body.generationConfig.thinkingConfig; r = await fetch(GEM_G + "/models/" + models[mi] + ":generateContent", { method: "POST", headers: { "x-goog-api-key": key, "Content-Type": "application/json" }, body: JSON.stringify(body) }); t = await r.text(); }
+        if (r.status === 400 && body.generationConfig.thinkingConfig && /thinking/i.test(t)) { delete body.generationConfig.thinkingConfig; r = await fetch(GEM_G + "/models/" + models[mi] + ":generateContent", { method: "POST", headers: { "x-goog-api-key": key, "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(25000) }); t = await r.text(); }
         if (!r.ok) { lastErr = r.status + " " + t.slice(0, 120); if (r.status === 429) rate = true; if ((r.status === 400 && !/API key|API_KEY/i.test(t)) || r.status === 413) throw Object.assign(new Error("bad_request " + lastErr), { code: "invalid_argument", stop: true }); continue; }
         const j = JSON.parse(t), pr = (((j.candidates || [])[0] || {}).content || {}).parts || [];
         const txt = pr.map(x => x.text || "").join("");
@@ -566,11 +595,18 @@ async function pinApi(env, req, me) {
 // ---------- the app page: the ledger's own HTML (copied from Claude) with the bridge script in front ----------
 const MEM_TAB = '<script>'+"(function(){try{\nvar K='tabmem',nv=(performance.getEntriesByType&&performance.getEntriesByType('navigation')[0]||{}).type||'',mem={t:{}};\ntry{mem=JSON.parse(sessionStorage.getItem(K)||'{}')||{}}catch(e){}\nif(!mem.t)mem.t={};\nvar restoring=nv==='reload'&&(mem.tab||Object.keys(mem.t).length),done=!restoring;\nif(nv!=='reload'){mem={t:{}};try{sessionStorage.setItem(K,'{}')}catch(e){}}\nfunction save(){try{sessionStorage.setItem(K,JSON.stringify(mem))}catch(e){}}\ndocument.addEventListener('click',function(e){if(!e.isTrusted)return;var b=e.target&&e.target.closest&&e.target.closest('[data-sx2],[data-sx3]');if(!b)return;var v=b.getAttribute('data-sx2')||b.getAttribute('data-sx3')||'',i=v.indexOf('|');if(i<1)return;mem.t[v.slice(0,i)]=v.slice(i+1);save()},true);\nsetInterval(function(){try{if(done&&typeof S!=='undefined'&&S.tab&&S.tab!==mem.tab){mem.tab=S.tab;save()}}catch(e){}},500);\nif(!restoring)return;\nvar n=0,pend=Object.keys(mem.t),went=false,iv=setInterval(function(){n++;\n try{if(n>80){clearInterval(iv);done=true;return}\n  if(typeof S==='undefined'||!S.db||!S.permsReady)return;\n  if(!went){went=true;if(mem.tab&&S.tab!==mem.tab&&typeof go==='function')go(mem.tab);return}\n  pend=pend.filter(function(id){var k=mem.t[id],b=document.querySelector('[data-sx2=\"'+id+'|'+k+'\"],[data-sx3=\"'+id+'|'+k+'\"]');if(!b)return true;if(b.classList.contains('ghost'))b.click();return false});\n  if(!pend.length||n>60){clearInterval(iv);done=true}\n }catch(e){}},300);\n}catch(e){}})();"+'</script>';
 const PTR_TAB = '<script>'+"(function(){try{\nvar st=document.createElement('style');st.textContent='html,body{overscroll-behavior-y:contain}#ptrDot{position:fixed;top:-40px;left:50%;margin-left:-16px;width:32px;height:32px;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.25);z-index:99999;display:flex;align-items:center;justify-content:center;pointer-events:none;transition:transform .15s}#ptrDot i{width:16px;height:16px;border:3px solid #3b3486;border-top-color:transparent;border-radius:50%;display:block}#ptrDot.sp i{animation:ptrs .7s linear infinite}@keyframes ptrs{to{transform:rotate(360deg)}}';\n(document.head||document.documentElement).appendChild(st);\nvar d=document.createElement('div');d.id='ptrDot';d.innerHTML='<i></i>';\nfunction mount(){if(!d.parentNode&&document.body)document.body.appendChild(d)}\nvar y0=null,dy=0,busy=false;\nfunction scrolled(t){while(t&&t!==document.body&&t.nodeType===1){if(t.scrollTop>0)return true;if(/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))return true;t=t.parentNode}return false}\nfunction blocked(){try{return document.body.classList.contains('jcFull')}catch(e){return false}}\ndocument.addEventListener('touchstart',function(e){mount();y0=null;if(busy||e.touches.length!==1||(window.scrollY||document.documentElement.scrollTop)>0||scrolled(e.target)||blocked())return;y0=e.touches[0].clientY;dy=0},{passive:true});\ndocument.addEventListener('touchmove',function(e){if(y0==null)return;dy=e.touches[0].clientY-y0;if(dy<=0){d.style.transform='';return}if((window.scrollY||document.documentElement.scrollTop)>0){y0=null;d.style.transform='';return}d.style.transform='translateY('+Math.min(dy*.5,70)+'px) rotate('+(dy*3)+'deg)'},{passive:true});\ndocument.addEventListener('touchend',function(){if(y0==null)return;var go1=dy>110;y0=null;if(!go1){d.style.transform='';return}refresh()},{passive:true});\nfunction refresh(){busy=true;d.classList.add('sp');d.style.transform='translateY(50px)';\n try{if(typeof sgNow==='function')sgNow(true)}catch(e){}\n try{if(typeof S!=='undefined'&&S.tab==='rep'&&typeof irLoad==='function')irLoad()}catch(e){}\n try{if(window.__renderNow)window.__renderNow()}catch(e){}\n setTimeout(function(){d.classList.remove('sp');d.style.transform='';busy=false},1100)}\n}catch(e){}})();"+'</script>';
+let APPC = { v: 0, html: "" };
 async function appPage(env) {
   const av = await env.DB.prepare("SELECT v FROM meta WHERE k='appv'").first(); if (!av) return null;
-  const v = +av.v, r = await env.DB.prepare("SELECT txt FROM apphtml WHERE seq>=? AND seq<? ORDER BY seq").bind(v * 1000, v * 1000 + 1000).all();
+  const v = +av.v; if (APPC.v === v && APPC.html) return appServe(APPC.html);
+  const r = await env.DB.prepare("SELECT txt FROM apphtml WHERE seq>=? AND seq<? ORDER BY seq").bind(v * 1000, v * 1000 + 1000).all();
   let html = (r.results || []).map(x => x.txt).join("");
   if (!html) return null;
+  /* 3 Dec: the ledger page is patched once per version and kept (the ~100 replacements ran on every open); a new version rebuilds it */
+  html = appBuild(html); APPC = { v, html };
+  return appServe(html);
+}
+function appBuild(html) {
   /* MADA_ON (owner 24 Nov): on the new server the mada slip is read (Gemini) and filled in; the cashier corrects it if wrong */
   html = html.replace("const r0=(dd[d]||{})[String(dv.n)],xr=(dd[d]||{})['x'+dv.n];", "const r0=(dd[d]||{})[String(dv.n)],xr0=(dd[d]||{})['x'+dv.n],pr0=(dd[d]||{})['p'+dv.n],xr=(Array.isArray(xr0)||Array.isArray(pr0))?[0,1,2].map(i=>(+(xr0||[])[i]||0)+(+(pr0||[])[i]||0)):undefined;");
   /* owner 27 Nov: red counter «طلبات لم تُفوتر» on the «طلبات الرابط» square (window.plUnCnt from posl.js) */
@@ -755,6 +791,9 @@ document.addEventListener('click',function(e){try{var t=e.target;if(!t||!t.close
   for (const [x, y] of P) html = html.replace(x, () => y);
 }
   html = html.replace("async function readMada(){\n  if(NO_SLIP_READ)return madaReset();", "async function readMada(){\n  if(false)return madaReset();").replace("🤖 Claude يقرأ إيصال موازنة المدى…", "يقرأ إيصال الشبكة…");
+  return html;
+}
+function appServe(html) {
   const tag = '<meta name="google" content="notranslate">' + MEM_TAB + '<script src="/shim.js?v=' + Math.floor(Date.now() / 600e3) + '"></script>' + CAP_SAMPLE + CAP_LOGOUT + CAP_VIEWAS + CAP_PIN + '<script src="/posl.js?v=' + Math.floor(Date.now() / 600e3) + '" defer></script>' + '<script>if("serviceWorker"in navigator)navigator.serviceWorker.register("/sw.js").catch(function(){})</script>' + '<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#0e5a3c"><link rel="apple-touch-icon" href="/i192.png">';
   html = /<html[^>]*>/i.test(html) ? html.replace(/<html([^>]*)>/i, (m, at) => '<html' + (/\blang=/i.test(at) ? at : at + ' lang="ar"') + (/translate=/i.test(at) ? '' : ' translate="no"') + '>') : html;
   html = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, m => m + tag) : tag + html;
@@ -1477,6 +1516,26 @@ async function shPred(env, cur) {
 }
 /* the cash a closed shift left in the drawer: its handover count, or (shifts before 26 Nov) the «leave» of its ledger closing */
 const shKey = pr => pr.left != null ? +pr.leftAt || 0 : (pr.rec && pr.rec.at ? +pr.rec.at : 0);
+/* 3 Dec: the cashier's recount after a rejected hand-over is applied to his closing HERE — his own update of the closing was refused by the guard on the figures he reported, so the closing kept the old numbers and the predecessor's shortage vanished from the screens while the screens showed the new ones */
+async function shRecFixClosing(env, d, cash, me) {
+  const cid = d.rec && d.rec.closingId; if (!cid) return null;
+  const row = await env.DB.prepare("SELECT col,data FROM docs WHERE id=? AND col >= 'months/' AND col < 'months0' AND col LIKE '%/closings'").bind(String(cid)).first();
+  if (!row || !/^months\/\d{4}-\d{2}\/closings$/.test(row.col)) return null;
+  const c = JSON.parse(row.data), now = Date.now(), nc = c.took != null ? r2(+c.took + cash) : cash, dlt = r2(nc - (+c.counted || 0)), u = Object.assign({}, c);
+  if (Math.abs(dlt) >= 0.005) {
+    let rd = {}; try { const rj = await env.DB.prepare("SELECT data FROM docs WHERE col='posshift' AND json_extract(data,'$.br')=? AND json_extract(data,'$.fRej.recAt')=? LIMIT 1").bind(d.br, shKey(d)).first(); if (rj) rd = JSON.parse(rj.data) || {}; } catch (e) { }
+    u.counted = nc; u.leave = cash; u.cashDiff = r2((+c.cashDiff || 0) + dlt); u.diff = r2((+c.diff || 0) + dlt);
+    u.floatFix = { prev: +c.counted || 0, now: cash, at: now, by: String(rd.u || "").replace(/\s+(مبيعات|توصيل)$/, "").trim(), why: String((rd.fRej && rd.fRej.why) || "") };
+    if (Math.abs(u.diff) > 3 && !String(c.note || "").trim()) u.needReason = { at: now, diff: u.diff }; else if (Math.abs(u.diff) <= 3) u.needReason = null;
+    await writeDoc(env, row.col, String(cid), u);
+    try {
+      const ad = await env.DB.prepare("SELECT data FROM docs WHERE col='diag' AND id='alerts'").first(); let a = {}; try { if (ad) a = JSON.parse(ad.data); } catch (e) { }
+      const items = (a.items || []).slice(); items.unshift({ at: now, t: "🔁 إعادة عدّ بعد رفض التسليم: " + (c.cashier || "") + " " + (c.shift || "") + " (" + (c.date || "") + ") — النقد المتروك من " + (+c.leave || 0) + " إلى " + cash + " — فرق النقد صار " + u.cashDiff });
+      a.items = items.slice(0, 200); await writeDoc(env, "diag", "alerts", a);
+    } catch (e) { }
+  }
+  return { c: u, month: row.col.split("/")[1] };
+}
 async function shRecOf(env, pr) {
   if (pr.left != null) return +pr.left;
   if (pr.hv) { if (pr.rec && pr.rec.closingId) { try { const cr = await env.DB.prepare("SELECT json_extract(data,'$.leave') lv FROM docs WHERE id=? AND col LIKE 'months/%/closings'").bind(String(pr.rec.closingId)).first(); if (cr && cr.lv != null) return +cr.lv; } catch (e) {} } return null; }
@@ -2178,9 +2237,9 @@ export default {
         const row = await env.DB.prepare("SELECT data FROM docs WHERE col='posshift' AND id=?").bind(id).first(); if (!row) return json({ ok: false, err: "noshift" });
         const d = JSON.parse(row.data);
         if (!me.owner) { const rj = await env.DB.prepare("SELECT id FROM docs WHERE col='posshift' AND json_extract(data,'$.br')=? AND json_extract(data,'$.fRej.recAt')=? LIMIT 1").bind(d.br, shKey(d)).first(); if (!rj) return json({ ok: false, err: "norej" }); }
-        if (d.left != null) { if ((d.leftFixes || 0) >= 3 && !me.owner) return json({ ok: false, err: "many" }); d.leftPrev = d.left; d.left = cash; d.leftAt = Date.now(); d.leftFixes = (d.leftFixes || 0) + 1; await writeDoc(env, "posshift", id, d); return json({ ok: true }); }
+        if (d.left != null) { if ((d.leftFixes || 0) >= 3 && !me.owner) return json({ ok: false, err: "many" }); d.leftPrev = d.left; d.left = cash; d.leftAt = Date.now(); d.leftFixes = (d.leftFixes || 0) + 1; await writeDoc(env, "posshift", id, d); let fx = null; try { fx = await shRecFixClosing(env, d, cash, me); } catch (e) { } return json(fx ? { ok: true, c: fx.c, month: fx.month } : { ok: true }); }
         if (!d.rec) return json({ ok: false, err: "norec" }); if ((d.rec.fixes || 0) >= 3 && !me.owner) return json({ ok: false, err: "many" });
-        d.rec = Object.assign({}, d.rec, { prevCash: d.rec.cash, cash, at: Date.now(), fixes: (d.rec.fixes || 0) + 1 }); await writeDoc(env, "posshift", id, d); return json({ ok: true });
+        d.rec = Object.assign({}, d.rec, { prevCash: d.rec.cash, cash, at: Date.now(), fixes: (d.rec.fixes || 0) + 1 }); await writeDoc(env, "posshift", id, d); let fx = null; try { fx = await shRecFixClosing(env, d, cash, me); } catch (e) { } return json(fx ? { ok: true, c: fx.c, month: fx.month } : { ok: true });
       }
       /* owner 26 Nov: read the mada settlement slip photo (Gemini); the cashier confirms or corrects the number on his phone */
       if (p === "/api/shift/slip" && req.method === "POST") {

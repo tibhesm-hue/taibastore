@@ -50,7 +50,7 @@ function Coll(path){var s=segs(path);if(!(s.length%2))throw new TypeError('colle
 /* ---- live updates ---- */
 var SINCE=0,TIMER=null,BUSY=false,BUSYAT=0;
 /* 3 Dec: a change to one document fetches that document only — not the whole collection again. A plain collection listener keeps its last list and patches it with the changed ids (up to 20 at once); anything else (a filter, an order, a limit, the merged collections, a burst, an error) falls back to the full read as before */
-var INC_SKIP={slsales:1,slday:1,slcust:1,rewards:1,rewreg:1};
+var INC_SKIP={slsales:1,slday:1,slcust:1,rewards:1,rewreg:1,rewack:1,paydel:1,salaf:1};
 function plain(s){return s.kind==='q'&&!s.spec.w.length&&!s.spec.o&&!s.spec.l&&!INC_SKIP[s.col]}
 function mark(s,id){if(!s.dirty){s.dirty=true;s.ids=(id!=null&&s.L)?Object.create(null):null}if(s.ids){if(id==null)s.ids=null;else s.ids[id]=1}}
 function emit(s,L,only){var snap=qSnap(L,s.st,only),had=s.sent;s.L=L;s.st=snap.__st;if(had&&!snap.docChanges().length)return;s.sent=true;try{s.next(snap)}catch(e){setTimeout(function(){throw e})}}
