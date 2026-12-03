@@ -174,6 +174,21 @@ async function slqAutoOk(env, id, d) {
   if (ch) { no.at = now; await writeDoc(env, "posnm", "main", no); POSCAT = null; }
   await writeDoc(env, "slqok", id, { items, at: now });
   await writeDoc(env, "slq", id, { ...d, status: "done", doneAt: now, approvedAt: now, approvedBy: "تلقائي", result: "✅ اعتُمد تلقائياً وطُبّق في نقاط البيع", res: items.map(it => ({ code: it.code, shop: "ok", del: "ok" })) });
+  try { await slInvAutoClose(env, d.invId); } catch (e) { }
+}
+/* owner 3 Dec: an invoice whose every line was an item added as NEW (all applied) has nothing left to review — it closes by itself instead of staying «ناقصة — كمّلها» in the list and sending the cashier round the wizard again */
+async function slInvAutoClose(env, invId) {
+  if (!invId) return;
+  const lr = await env.DB.prepare("SELECT data FROM docs WHERE col='ledger' AND id=?").bind(String(invId)).first(); if (!lr) return;
+  let L = {}; try { L = JSON.parse(lr.data) || {}; } catch (e) { return; }
+  const n = L.ai && Array.isArray(L.ai.items) ? L.ai.items.length : 0; if (!n || L.deleted) return;
+  const rs = (await env.DB.prepare("SELECT data FROM docs WHERE col='slq' AND data LIKE ?").bind('%"invId":"' + String(invId) + '"%').all()).results || [];
+  const cov = new Set(); let rev = false;
+  for (const r of rs) { let q; try { q = JSON.parse(r.data); } catch (e) { continue; } if (!q || q.invId !== invId) continue; if (q.reviewed) rev = true; if (q.kind !== "add" || q.status !== "done") continue; for (const it of (q.items || [])) if (it && it.add && +it.line > 0) cov.add(+it.line); }
+  if (rev) return; for (let i = 1; i <= n; i++) if (!cov.has(i)) return;
+  const now = Date.now(), id = "ac" + now.toString(36) + Math.random().toString(36).slice(2, 7);
+  await writeDoc(env, "slq", id, { invId, sup: "", cashier: "تلقائي", status: "done", reviewed: true, auto: "adds", note: "كل أسطر الفاتورة أصناف جديدة انضافت", items: [], n, skip: [], at: now, doneAt: now, notified: true });
+  await env.DB.batch([env.DB.prepare("DELETE FROM docs WHERE col='sldraft' AND id=?").bind(String(invId)), env.DB.prepare("INSERT OR REPLACE INTO dels (col,id,at) VALUES ('sldraft',?,?)").bind(String(invId), now)]);
 }
 async function dbOp(env, u, o) {
   const op = o.op;
