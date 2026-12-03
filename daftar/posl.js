@@ -259,7 +259,10 @@
 
   /* stocktake card (الجرد) in the reports, owner only */
   var JDX = { show: false, at: 0, busy: false, data: null, tab: "c", ok2: 0 };
-  function jcView() { var v = document.getElementById("jcView"); if (!v) { var H = document.getElementById("tab-home"); if (!H) return null; v = document.createElement("div"); v.id = "jcView"; H.parentNode.insertBefore(v, H); } return v; }
+  function jcView() { var v = document.getElementById("jcView"); if (!v) { var H = document.getElementById("tab-home"); if (!H) return null; v = document.createElement("div"); v.id = "jcView"; H.parentNode.insertBefore(v, H); }
+    /* owner 3 Dec («الجرد ليش تحط الشاشة كاملة»): عند المالك تبقى مربعات الأقسام فوق والجرد تحتها مثل باقي الأيقونات */
+    try { if (document.body.classList.contains("sxOwn")) { var sv = document.getElementById("sxV"); if (sv && sv.parentNode) { var anc = document.getElementById("sxX"); if (!(anc && anc.parentNode === sv.parentNode)) anc = sv; if (v.previousElementSibling !== anc || v.parentNode !== anc.parentNode) anc.after(v); } } } catch (e) { }
+    return v; }
   function jdxBox() {
     var v = jcView(); if (!v) return null; var c = document.getElementById("jdxCard");
     if (!c) { c = document.createElement("div"); c.className = "card"; c.id = "jdxCard"; c.hidden = true; v.appendChild(c); }
@@ -574,7 +577,7 @@
 
   /* owner 24 Nov: «الجرد» and «نقاط البيع» are squares in the same top bar as المبيعات/الدرج/…, and open their card under it */
   var JXST = document.createElement("style");
-  JXST.textContent = "body.jcFull nav.tabs button[aria-selected=true]:not(#jcNavB){color:var(--muted)!important;background:none!important}body.jcFull #jcNavB{color:var(--brand)!important;background:var(--brand-soft)!important}#jcView{display:none}body.jcFull #jcView{display:block}body.jcFull section[data-tab]{display:none!important}body.jcFull [data-jcback]{display:none!important}body.jxOn #tab-home>:not(#sxV):not(#jdxCard):not(#posSgCard):not(#jcBox):not(#ztCard){display:none!important}#ztCard{display:none}body.jxZ #ztCard{display:block}body.jxZ #tab-home>#posSgCard,body.jxZ #tab-home>#jdxCard{display:none!important}body.jcOn [data-jcback]{display:none!important}body.jxJ #tab-home>#posSgCard{display:none!important}body.jxP #tab-home>#jdxCard{display:none!important}";
+  JXST.textContent = "body.jcFull nav.tabs button[aria-selected=true]:not(#jcNavB){color:var(--muted)!important;background:none!important}body.jcFull #jcNavB{color:var(--brand)!important;background:var(--brand-soft)!important}#jcView{display:none}body.jcFull #jcView{display:block}body.jcFull section[data-tab]{display:none!important}body.jcFull.sxOwn section[data-tab]:not([hidden]){display:block!important}body.jcFull.sxOwn section[data-tab]:not([hidden])>:not(#sxV):not(#sxX):not(#jcView){display:none!important}body.jcFull [data-jcback]{display:none!important}body.jxOn #tab-home>:not(#sxV):not(#jdxCard):not(#posSgCard):not(#jcBox):not(#ztCard){display:none!important}#ztCard{display:none}body.jxZ #ztCard{display:block}body.jxZ #tab-home>#posSgCard,body.jxZ #tab-home>#jdxCard{display:none!important}body.jcOn [data-jcback]{display:none!important}body.jxJ #tab-home>#posSgCard{display:none!important}body.jxP #tab-home>#jdxCard{display:none!important}";
   document.head.appendChild(JXST);
   var JX = "";
   function jxSet(k) {
