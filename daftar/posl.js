@@ -626,7 +626,7 @@
   }
   setInterval(sqArm, 400); sqArm();
   /* owner 3 Dec: «خصومات الشركات» and «تعديل الأسعار» opened as full-screen panels that hid the squares row; they now sit under the row inside the page, and tapping a square or a bottom tab closes them */
-  var PANX = document.createElement("style"); PANX.textContent = "body.panU #cdcV,body.panU #slpBox{left:0!important;right:0!important;top:var(--panT,0px)!important;bottom:var(--panB,0px)!important}body.panU #slpBox{background:var(--bg,#f3f5f2)!important;padding:8px 10px!important;z-index:30!important}body.panU #cdcV{z-index:30!important;padding-top:6px!important}"; document.head.appendChild(PANX);
+  var PANX = document.createElement("style"); PANX.textContent = "body.panU #cdcV,body.panU #slpBox{left:0!important;right:0!important;top:var(--panT,0px)!important;bottom:var(--panB,0px)!important}body.panU #slpBox{background:var(--bg,#f3f5f2)!important;padding:8px 10px!important;z-index:30!important}body.panU #cdcV{z-index:30!important;padding-top:6px!important}body.panC #sxV button:not([data-sxv=\"x|dsc\"]),body.panC #sxX button:not([data-sxv=\"x|dsc\"]){background:#efede6!important;color:#222!important}body.panC #sxV [data-sxv=\"x|dsc\"]{background:#3c3489!important;color:#fff!important}body.panS #sxV button:not([data-sxv=\"q|sl\"]),body.panS #sxX button:not([data-sxv=\"q|sl\"]){background:#efede6!important;color:#222!important}body.panS #sxV [data-sxv=\"q|sl\"]{background:#3c3489!important;color:#fff!important}"; document.head.appendChild(PANX);
   function panVis(id) { var e = document.getElementById(id); return !!e && !e.hidden && getComputedStyle(e).display !== "none"; }
   function panFit() {
     try {
@@ -634,8 +634,8 @@
       if (on && row && row.getClientRects().length) {
         var r = row.getBoundingClientRect(); if (r.bottom < 20 || r.top < 0) { try { window.scrollTo(0, 0); } catch (e) { } r = row.getBoundingClientRect(); }
         var n = nav ? nav.getBoundingClientRect() : null, ds = document.documentElement.style;
-        ds.setProperty("--panT", Math.round(r.bottom + 6) + "px"); ds.setProperty("--panB", (n ? Math.max(0, Math.round(innerHeight - n.top)) : 0) + "px"); document.body.classList.add("panU");
-      } else document.body.classList.remove("panU");
+        ds.setProperty("--panT", Math.round(r.bottom + 6) + "px"); ds.setProperty("--panB", (n ? Math.max(0, Math.round(innerHeight - n.top)) : 0) + "px"); document.body.classList.add("panU"); document.body.classList.toggle("panC", panVis("cdcV")); document.body.classList.toggle("panS", !panVis("cdcV") && panVis("slpBox"));
+      } else { document.body.classList.remove("panU"); document.body.classList.remove("panC"); document.body.classList.remove("panS"); }
     } catch (e) { }
   }
   setInterval(panFit, 250);
