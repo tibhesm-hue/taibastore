@@ -11,8 +11,8 @@ const STAFF_EMAIL = "tibh.esm1@gmail.com";
 const PUB = "https://tibhesm-hue.github.io/taibastore/daftar";
 const SES_DAYS = 399;
 // db access rules, same as the ledger's declared rules on Claude
-const OWNER_READ = ["ocin", "oledger", "omonths", "snap", "posinv", "posshift", "posord", "rewlog", "rewin"];
-const OWNER_WRITE = ["settings", "sales", "slqok", "slcat", "stockq", "slsales", "slday", "slrecent", "slcust", "pgoff", "appver", "notify", "oledger", "omonths", "rewards", "snap", "posinv", "posshift", "posord", "posnm", "posvoid", "postr", "pocust", "poloc", "positem"];
+const OWNER_READ = ["ocin", "ocout", "oledger", "omonths", "snap", "posinv", "posshift", "posord", "rewlog", "rewin"];
+const OWNER_WRITE = ["ocout", "settings", "sales", "slqok", "slcat", "stockq", "slsales", "slday", "slrecent", "slcust", "pgoff", "appver", "notify", "oledger", "omonths", "rewards", "snap", "posinv", "posshift", "posord", "posnm", "posvoid", "postr", "pocust", "poloc", "positem"];
 
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS", "Access-Control-Allow-Headers": "Content-Type, X-Key" };
 const json = (o, s, h) => new Response(JSON.stringify(o), { status: s || 200, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...(h || {}) } });
@@ -707,23 +707,23 @@ function appBuild(html) {
 {
   const OCJS = String.raw`
 /* owner custody */
-var OC={list:[],pays:{},ok:false,busy:0,at:0};
+var OC={list:[],pays:{},ext:[],ok:false,busy:0,at:0};
 function ocF(v){try{return F(Math.round((+v||0)*100))}catch(e){return String(v)}}
 function ocPays(){var a=[],m={};try{for(var k in (OC.pays||{}))m[k]=OC.pays[k];for(var k2 in (REW.pays||{}))m[k2]=REW.pays[k2]}catch(e){}for(var k3 in m){var p=m[k3];if(p&&p.viaCustody)a.push(p)}return a}
 function ocSum(l,f){var t=0;l.forEach(function(x){t+=+f(x)||0});return r2(t)}
 function ocRcv(){return OC.list.filter(function(x){return x.st!=='wait'})}
-function ocBal(){return r2(ocSum(ocRcv(),function(x){return x.amount})-ocSum(ocPays(),function(p){return T(function(){return rewPaySR(p).tot},+p.amount||0)}))}
-async function ocLoad(force){try{if(!S.owner||!S.db)return;if(!force&&OC.ok&&Date.now()-OC.at<15000){ocDraw();return}var sn=await S.db.collection('ocin').get();OC.list=sn.docs.map(function(d){return Object.assign({id:d.id},d.data())}).filter(function(x){return !x.deleted});try{var ps=await S.db.collection('rewards').get();var np={};ps.docs.forEach(function(d){if(d.id.indexOf('pay_')===0){var v=d.data();if(v&&v.viaCustody)np[d.id]=v}});OC.pays=np}catch(e2){}OC.ok=true;OC.at=Date.now()}catch(e){}ocDraw()}
+function ocBal(){return r2(ocSum(ocRcv(),function(x){return x.amount})-ocSum(ocPays(),function(p){return T(function(){return rewPaySR(p).tot},+p.amount||0)})-ocSum(OC.ext||[],function(x){return x.amount}))}
+async function ocLoad(force){try{if(!S.owner||!S.db)return;if(!force&&OC.ok&&Date.now()-OC.at<15000){ocDraw();return}var sn=await S.db.collection('ocin').get();OC.list=sn.docs.map(function(d){return Object.assign({id:d.id},d.data())}).filter(function(x){return !x.deleted});try{var ps=await S.db.collection('rewards').get();var np={};ps.docs.forEach(function(d){if(d.id.indexOf('pay_')===0){var v=d.data();if(v&&v.viaCustody)np[d.id]=v}});OC.pays=np}catch(e2){}/* 3 Dec owner: مكافآت «استذكار» المسلَّمة من عهدته */try{var xo=await S.db.collection('ocout').get();OC.ext=xo.docs.map(function(d){return Object.assign({id:d.id},d.data())}).filter(function(x){return !x.deleted&&+x.amount>0})}catch(e3){}OC.ok=true;OC.at=Date.now()}catch(e){}ocDraw()}
 function ocDraw(){try{if(!S.owner)return;var host=document.getElementById('ocCard');if(!host){var f=document.getElementById('fPay');if(!f||!f.parentNode)return;host=document.createElement('div');host.id='ocCard';f.parentNode.insertBefore(host,f)}
   if(!OC.ok){host.innerHTML='';return}
-  var pays=ocPays(),inn=ocSum(ocRcv(),function(x){return x.amount}),out=ocSum(pays,function(p){return T(function(){return rewPaySR(p).tot},+p.amount||0)}),bal=r2(inn-out);
-  var mv=ocRcv().map(function(x){return {at:+x.at||0,t:'استلام من '+esc(x.cashier||''),a:+x.amount||0,in:1}}).concat(pays.map(function(p){return {at:+p.at||0,t:'راتب '+esc(p.emp||'')+(p.ym?' '+esc(monthLabel(p.ym)):''),a:T(function(){return rewPaySR(p).tot},+p.amount||0),in:0}})).sort(function(a,b){return b.at-a.at}).slice(0,8);
+  var pays=ocPays(),inn=ocSum(ocRcv(),function(x){return x.amount}),out=r2(ocSum(pays,function(p){return T(function(){return rewPaySR(p).tot},+p.amount||0)})+ocSum(OC.ext||[],function(x){return x.amount})),bal=r2(inn-out);
+  var mv=ocRcv().map(function(x){return {at:+x.at||0,t:'استلام من '+esc(x.cashier||''),a:+x.amount||0,in:1}}).concat(pays.map(function(p){return {at:+p.at||0,t:'راتب '+esc(p.emp||'')+(p.ym?' '+esc(monthLabel(p.ym)):''),a:T(function(){return rewPaySR(p).tot},+p.amount||0),in:0}})).concat((OC.ext||[]).map(function(x){return {at:+x.at||0,t:esc(x.label||'مكافأة استذكار'),a:+x.amount||0,in:0}})).sort(function(a,b){return b.at-a.at}).slice(0,8);
   var st='background:var(--brand-soft,#e5efe9);border-radius:12px;padding:10px 12px';var pwH=OC.list.filter(function(x){return x.st==='wait'}).map(function(x){return '<div style="background:#fff3e0;color:#b45309;border-radius:12px;padding:10px 12px;margin-bottom:8px;font-weight:700">بانتظار استلامك<div class="small" style="font-weight:400;color:#7a5200">'+esc(x.cashier||'')+' سلّمك '+ocF(x.amount)+' ريال — '+esc(dmy(x.at))+'</div><button class="btn" type="button" data-ocrcv="'+esc(x.id)+'" style="display:block;width:100%;margin-top:8px;padding:12px;font-weight:800;border-radius:12px">استلمت '+ocF(x.amount)+' ريال</button></div>'}).join('');
   host.innerHTML='<div style="border:1px solid var(--line);border-radius:16px;padding:14px;margin:10px 0;background:var(--surface,#fff)"><div style="font-weight:800;font-size:1.1em;margin-bottom:8px">عهدتي</div>'+pwH
-   +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px"><div style="'+st+'"><div class="small muted">المستلَم</div><b style="font-size:1.25em">'+ocF(inn)+'</b></div><div style="'+st+'"><div class="small muted">المدفوع رواتب</div><b style="font-size:1.25em">'+ocF(out)+'</b></div></div>'
+   +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px"><div style="'+st+'"><div class="small muted">المستلَم</div><b style="font-size:1.25em">'+ocF(inn)+'</b></div><div style="'+st+'"><div class="small muted">المدفوع</div><b style="font-size:1.25em">'+ocF(out)+'</b></div></div>'
    +'<div style="background:var(--good-soft,#e2f3e8);color:var(--good,#1d7a46);border-radius:12px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;font-weight:700"><span>الباقي في عهدتك</span><b style="font-size:1.25em">'+ocF(bal)+'</b></div>'
    +(mv.length?'<div class="small muted" style="margin:10px 0 2px">آخر الحركات</div>'+mv.map(function(m){return '<div style="display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-top:1px solid var(--line);font-size:.92em"><span>'+m.t+' <span class="muted small">'+esc(dmy(m.at))+'</span></span><b style="color:'+(m.in?'var(--good,#1d7a46)':'var(--bad,#b42318)')+'">'+(m.in?'+':'−')+ocF(m.a)+'</b></div>'}).join(''):'')
-   +'<div class="small muted" style="margin-top:8px">الرواتب تُصرف من «المكافآت»، تختار «المالك — من عهدتي».</div></div>'}catch(e){}}
+   +'<div class="small muted" style="margin-top:8px">الرواتب تُصرف من «المكافآت»، تختار «المالك — من عهدتي»؛ ومكافآت استذكار تُخصم تلقائياً عند «تم التسليم» هناك.</div></div>'}catch(e){}}
 async function ocHand(b){
   try{
     if(S.owner||OC.busy)return;var cur=T(function(){return curCashier()},'');if(!cur){toast('اختر الكاشير أولاً');return}
@@ -2143,6 +2143,11 @@ export default {
     try {
       await init(env); PUBENV = env;
       if (p === "/api/ping") return json({ daftar: "ready", db: 1 });
+      /* owner 3 Dec («نعم»): تسليم مكافآت «استذكار» يُخصم من «عهدتي» — خادم استذكار يرسل القيد بمفتاح سري بين الخادمين فقط */
+      if (p === "/api/ext/init" && req.method === "POST") { const b = await req.json().catch(() => ({})), ex = await env.DB.prepare("SELECT v FROM meta WHERE k='itqlink'").first(); if (ex && ex.v) return json({ ok: false, err: "set" }); if (!/^[A-Za-z0-9]{32,64}$/.test(String(b.k || ""))) return json({ ok: false, err: "bad" }); await env.DB.prepare("INSERT OR IGNORE INTO meta (k,v) VALUES ('itqlink',?)").bind(String(b.k)).run(); return json({ ok: true }); }
+      if (p === "/api/ext/ocout" && req.method === "POST") { const b = await req.json().catch(() => ({})), ex = await env.DB.prepare("SELECT v FROM meta WHERE k='itqlink'").first(); if (!ex || !ex.v || String(b.k || "") !== ex.v) return json({ ok: false, err: "key" }, 403); const id = "itq_" + (await sha(String(b.id || ""))).slice(0, 24);
+        if (b.del) { const r0 = await env.DB.prepare("SELECT data FROM docs WHERE col='ocout' AND id=?").bind(id).first(); if (r0) { let d0 = {}; try { d0 = JSON.parse(r0.data) || {}; } catch (e) { } d0.deleted = true; d0.delAt = Date.now(); await writeDoc(env, "ocout", id, d0); } return json({ ok: true }); }
+        const amt = Math.round((+b.amount || 0) * 100) / 100; if (!(amt > 0)) return json({ ok: false, err: "bad" }); await writeDoc(env, "ocout", id, { amount: amt, label: String(b.label || "").slice(0, 120), at: +b.at || Date.now(), src: "itqan", ref: String(b.id || "").slice(0, 120) }); return json({ ok: true }); }
 
       if (p === "/plogin" && req.method === "POST") {
         const back = e => new Response(null, { status: 303, headers: { Location: PUB + "/g.html#e=" + e, "Cache-Control": "no-store" } });
