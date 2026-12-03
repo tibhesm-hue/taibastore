@@ -864,7 +864,7 @@
     if (NB.who || typeof S === "undefined") return;
     if (S.owner || !S.db || !S.permsReady || !S.me || !S.settings || !(S.settings.cashiers || []).length) return;
     if (typeof whoAmI !== "function" || typeof whoNames !== "function") return;
-    NB.who = 1; try { if (whoNames().length >= 2) whoAmI(true); } catch (e) { }
+    NB.who = 1; try { var asked = 0; try { asked = +sessionStorage.getItem('who-at') > 0 } catch (x) { } /* owner 3 Dec: asked once when the app is opened, not again on every reload */ if (!asked && whoNames().length >= 2) whoAmI(true); } catch (e) { }
   }
   function nbSales() {
     if (typeof S === "undefined" || S.owner || !S.me || NB.sel > Date.now() - 3000) return;
