@@ -788,6 +788,8 @@ document.addEventListener('click',function(e){try{var t=e.target;if(!t||!t.close
   P.push(["as:1,exp:1", "as:1,ib:1,exp:1"]);
   P.push(["['t','exp','المصروفات'],['c','sk','المخزون'],", "['t','exp','المصروفات'],['c','sk','المخزون'],['c','ib','باركود داخلي'],"]);
   P.push(["#sxV [data-sxv=\"c|sk\"]{order:8}", "#sxV [data-sxv=\"c|sk\"]{order:8}#sxV [data-sxv=\"c|ib\"]{order:8}"]);
+  /* owner 3 Dec: an item a cashier adds from an invoice reaches the POS at once but the Smart Life catalogue copy (slcat) is rebuilt once a day, so the invoice wizard kept calling the same barcode «new» and made the cashier add it again and again (5 times for one chicken item) — the catalogue the wizard reads now also contains every item added from an invoice */
+  P.push(["cat.forEach(p=>{p.n=normAr(p.name).toLowerCase()});S.cat=cat;S.catAt=meta&&meta.at||0;", "try{const have=new Set(cat.map(p=>slBc(p.code)));const qa=await S.db.collection('slq').where('kind','==','add').get();qa.docs.forEach(d=>{const x=d.data()||{};if(['cancelled','rejected','failed'].includes(x.status))return;(x.items||[]).forEach(i=>{if(!i||!i.add||!i.code)return;const k=slBc(i.code);if(!k||have.has(k)||!(+i.newPrice>0))return;have.add(k);cat.push({code:String(i.code),name:String(i.newName||i.invName||''),price:+i.newPrice,cost:+i.newCost||0,sid:0,did:0,dprice:+i.newPrice,dcost:+i.newCost||0})})})}catch(e){}cat.forEach(p=>{p.n=normAr(p.name).toLowerCase()});S.cat=cat;S.catAt=meta&&meta.at||0;"]);
   for (const [x, y] of P) html = html.replace(x, () => y);
 }
   html = html.replace("async function readMada(){\n  if(NO_SLIP_READ)return madaReset();", "async function readMada(){\n  if(false)return madaReset();").replace("🤖 Claude يقرأ إيصال موازنة المدى…", "يقرأ إيصال الشبكة…");
