@@ -625,6 +625,28 @@
     } catch (e) { }
   }
   setInterval(sqArm, 400); sqArm();
+  /* owner 3 Dec: «خصومات الشركات» and «تعديل الأسعار» opened as full-screen panels that hid the squares row; they now sit under the row inside the page, and tapping a square or a bottom tab closes them */
+  var PANX = document.createElement("style"); PANX.textContent = "body.panU #cdcV,body.panU #slpBox{left:0!important;right:0!important;top:var(--panT,0px)!important;bottom:var(--panB,0px)!important}body.panU #slpBox{background:var(--bg,#f3f5f2)!important;padding:8px 10px!important;z-index:30!important}body.panU #cdcV{z-index:30!important;padding-top:6px!important}"; document.head.appendChild(PANX);
+  function panVis(id) { var e = document.getElementById(id); return !!e && !e.hidden && getComputedStyle(e).display !== "none"; }
+  function panFit() {
+    try {
+      var on = typeof S !== "undefined" && S.owner && (panVis("cdcV") || panVis("slpBox")), row = document.getElementById("sxV"), nav = document.querySelector("nav.tabs");
+      if (on && row && row.getClientRects().length) {
+        var r = row.getBoundingClientRect(); if (r.bottom < 20 || r.top < 0) { try { window.scrollTo(0, 0); } catch (e) { } r = row.getBoundingClientRect(); }
+        var n = nav ? nav.getBoundingClientRect() : null, ds = document.documentElement.style;
+        ds.setProperty("--panT", Math.round(r.bottom + 6) + "px"); ds.setProperty("--panB", (n ? Math.max(0, Math.round(innerHeight - n.top)) : 0) + "px"); document.body.classList.add("panU");
+      } else document.body.classList.remove("panU");
+    } catch (e) { }
+  }
+  setInterval(panFit, 250);
+  document.addEventListener("click", function (e) {
+    try {
+      if (!document.body.classList.contains("panU")) return; var t = e.target; if (!(t.closest && (t.closest("#sxV") || t.closest("nav.tabs")))) return;
+      if (panVis("cdcV")) { var c = document.querySelector('#cdcV [data-cdc="close"]'); if (c) c.click(); }
+      if (panVis("slpBox") && typeof slClose === "function" && !(typeof slStay === "function" && slStay())) slClose();
+    } catch (x) { }
+  }, true);
+
 
   /* owner 24 Nov: «الربط مع الهيئة» — the shop branch's ZATCA (Fatoora phase 2) link: a test on ZATCA's test portal, then the real link with the OTP; owner only */
   var ZT = { d: null, busy: false, at: 0 };
