@@ -500,8 +500,8 @@ function ptPgW(p){p=Math.round(p*100)/100;if(p===1)return "وجه";if(p===0.5)re
 function ptTbBox(){var f=PTS.f,pa=+f.parts||2;if(PTS.o&&PTS.o.parts&&+f.pl>0)pa=15/(+f.pl);var t=+f.tb;if(!(t>0))return "";var nw=1/pa,ol=t/pa;if(+f.tr>0)return '<div style="background:#E1F5EE;border:1.5px solid #1D9E75;border-radius:10px;padding:8px 10px;margin:-4px 0 10px;color:#085041;font-size:14px;line-height:1.8">يعني كل يوم: '+ptPgW(ol)+' تثبيت تكرره '+timesW(+f.tr)+'، ثم '+ptPgW(nw)+' جديد تكرره '+timesW(+f.reps||35)+'</div>';return '<div style="background:#E1F5EE;border:1.5px solid #1D9E75;border-radius:10px;padding:8px 10px;margin:-4px 0 10px;color:#085041;font-size:14px;line-height:1.8">يعني كل يوم: '+ptPgW(nw)+' جديد + '+ptPgW(ol)+' تثبيت (درس '+(t===1?"يوم":t===2?"يومين":t+" أيام")+' قبله) = <b>'+ptPgW(nw+ol)+'</b> تكرره كله<div style="font-size:13px">وفي أول الأيام يكون التثبيت أقل، لأنه لا توجد دروس قبله بعد</div></div>'}
 function reviewFor(stu,date){if(stu&&stu.pt&&stu.re)return ptRev(stu,date);
   var lv=lvOf(stu),N=lv?+lv.rv||0:0;if(!N||!(+lv.parts>0))return null;
-  var A=qa(),M=mord(),n=doneBefore(stu,date),pos=stu.rs?mIdx(+stu.rs,+stu.ra||1):0,out=null,tgt=N*15;
-  for(var i=0;i<=n;i++){var L=nthLesson(stu,lv,Math.max(0,i-1));if(!L)return null;var x=L.r[0],end=mIdx(x.s,x.a1);
+  var A=qa(),M=mord(),n=doneBefore(stu,date),pos=stu.rs?mIdx(+stu.rs,+stu.ra||1):0,out=null,tgt=N*15,kR=n;if(stu&&stu.pt){var rk=revDays(stu,date);if(rk!=null)kR=rk}
+  for(var i=0;i<=kR;i++){var L=nthLesson(stu,lv,Math.max(0,Math.min(i,n)-1));if(!L)return null;var x=L.r[0],end=mIdx(x.s,x.a1);
     if(end<=0){out=null;continue}
     if(pos>=end)pos=0;
     var j=pos,lines=0,prev=null;
@@ -509,6 +509,11 @@ function reviewFor(stu,date){if(stu&&stu.pt&&stu.re)return ptRev(stu,date);
       if(lines>=tgt){var su=q[0],last=A[su-1].length,rest=A[su-1][last-1][1]-ln[1];if(rest>0&&rest<=4){while(j<end&&M[j][0]===su)j++}break}}
     out={i0:pos,i1:j-1,lines:lines};pos=j>=end?0:j}
   if(!out)return null;out.k=Math.max(1,Math.round(out.lines/15));out.txt=revText(M,out.i0,out.i1);return out}
+/* 3 Dec owner («كل ما خلص من يوم ينتقل لليوم اللي بعده»): المراجعة تتقدّم بعدد أيام المراجعة المنجزة، لا بأيام الدرس؛ فمن راجع ولم يحفظ لا تتكرر عليه المراجعة نفسها */
+function revDays(stu,date){var D={},id=stu.id,F=stu.lvFrom,src=0;function ok(d){return d<date&&(!F||d>=F)}
+  try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i),m=k&&k.match(/^qrev\|(.+)\|(\d{4}-\d\d-\d\d)$/);if(m&&m[1]===id){src=1;if(ok(m[2])&&+localStorage.getItem(k)>0)D[m[2]]=1}}}catch(e){}
+  try{ptAll().forEach(function(p){if(p.id===id||(p.courses||[]).some(function(c){return c.cid===id})){src=1;var H=JSON.parse(p.ghs||"{}")||{};Object.keys(H).forEach(function(d){if(H[d]&&H[d].r&&ok(d))D[d]=1})}})}catch(e){}
+  return src?Object.keys(D).length+(window.__plus||0):null}
 function pendingRevRedo(stu,date){var L=logs.filter(function(l){return l.sid===stu.id&&l.date<=date&&revRedoOpen(l)&&!lapsed(l)&&cycOf(l.date)===cycOf(date)}).sort(function(a,b){return a.date<b.date?1:-1})[0];if(!L)return null;var R=reviewFor(stu,L.date);return{rc:L.rrc||1,d:L.date,txt:R?R.txt:"",today:L.date===date}}
 function revRedoNote(s,td){var RR=pendingRevRedo(s,td);if(!RR)return "";return '<div class="lost" style="margin-top:10px;font-size:15px">عليك إعادة مراجعة '+(RR.today?'اليوم':(RR.d===addDays(td,-1)?'أمس':DAYN[dow(RR.d)]+' '+fmt(RR.d)))+' '+timesW(RR.rc)+(RR.txt?': '+esc(RR.txt):'')+'، بدون استماع</div>'}
 
