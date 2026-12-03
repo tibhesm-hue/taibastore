@@ -949,6 +949,10 @@ document.addEventListener('click',function(e){try{var t=e.target;if(!t||!t.close
   for (const [x, y] of P) html = html.replace(x, () => y);
 }
   html = html.replace("async function readMada(){\n  if(NO_SLIP_READ)return madaReset();", "async function readMada(){\n  if(false)return madaReset();").replace("🤖 Claude يقرأ إيصال موازنة المدى…", "يقرأ إيصال الشبكة…");
+  /* owner 3 Dec («الشاشة مهب ثابتة»): مربعات الأقسام كانت تُرتَّب بعد الضغط بـ60–400 ملّي ثانية فتقفز الشاشة؛ الحين تُرتَّب في نفس لحظة فتح الشاشة قبل ما تنرسم */
+  html = html.split("setInterval(tick,700);tick();").join("setInterval(tick,700);tick();(window.__sxT=window.__sxT||[]).push(tick);");
+  html = html.replace("SX.iv=setInterval(applyAll,1500);applyAll();", () => "SX.iv=setInterval(applyAll,1500);applyAll();window.__sxA=applyAll;");
+  html = html.replace("window.scrollTo({top:0});if(window.__renderNow)window.__renderNow();else render();", () => "window.scrollTo({top:0});if(window.__renderNow)window.__renderNow();else render();try{(window.__sxT||[]).forEach(function(f){try{f()}catch(e){}});if(window.sxTick)window.sxTick();if(window.__sxA)window.__sxA();(window.__sxT||[]).forEach(function(f){try{f()}catch(e){}})}catch(e){}");
   return html;
 }
 function appServe(html) {
