@@ -605,6 +605,24 @@
     if (JX && e.target.closest && (e.target.closest("[data-sxv]") || e.target.closest("nav.tabs"))) jxSet("");
   }, true);
   setInterval(function () { try { jxTiles(); } catch (e) { } }, 300);
+  /* 3 Dec: when the owner's squares row is rebuilt (every return to the home tab) the two extra squares (الربط مع الهيئة / الجرد) used to come back 0.2–0.5 s later and in a different order, so the row jumped and he tapped the wrong square. They are put back in the same instant, in a fixed order (before the screen is painted). */
+  function sqEnsure() {
+    try {
+      var v = document.getElementById("sxV"); if (!v || !document.body.classList.contains("sxOwn")) return;
+      jxTiles();
+      var z = v.querySelector('[data-jx="z"]'), j = v.querySelector("[data-jcsq]");
+      if (!j && document.getElementById("jcNavB")) { j = document.createElement("button"); j.type = "button"; j.className = "btn sm ghost"; j.dataset.jcsq = "1"; j.textContent = "الجرد"; v.appendChild(j); }
+      if (z && j && z.compareDocumentPosition(j) & 2) v.insertBefore(z, j);
+    } catch (e) { }
+  }
+  function sqArm() {
+    try {
+      var v = document.getElementById("sxV"); if (!v) return;
+      if (!v.__sq) { v.__sq = 1; new MutationObserver(sqEnsure).observe(v, { childList: true }); }
+      var h = v.parentNode; if (h && !h.__sq) { h.__sq = 1; new MutationObserver(function () { sqArm(); sqEnsure(); }).observe(h, { childList: true }); }
+    } catch (e) { }
+  }
+  setInterval(sqArm, 400); sqArm();
 
   /* owner 24 Nov: «الربط مع الهيئة» — the shop branch's ZATCA (Fatoora phase 2) link: a test on ZATCA's test portal, then the real link with the OTP; owner only */
   var ZT = { d: null, busy: false, at: 0 };
