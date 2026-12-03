@@ -733,6 +733,8 @@ async function ocHand(b){
   try{
     if(S.owner||OC.busy)return;var cur=T(function(){return curCashier()},'');if(!cur){toast('اختر الكاشير أولاً');return}
     var sh=T(function(){return curShift()},'');if(!sh){toast('اختر الدرج (مبيعات أو توصيل) فوق أولاً');return}
+    /* 3 Dec owner: التسليم للمالك من الدرج فقط لكاشير سجله مفتوح في نقاط البيع، مثل الفاتورة والنقد المضاف */
+    var rg=await regOpen(cur,sh);if(!rg.ok){toast(String(rg.msg||'').replace('تدخل فاتورة من الدرج أو نقد مضاف','تسلّم المالك نقداً'));return}
     var inp=document.getElementById('ocAmt'),a=r2(toNum(inp?inp.value:''));if(!(a>0)){toast('اكتب المبلغ');return}
     try{if(typeof staffNow==='function'&&staffNow()){toast('جرّب مرة ثانية بعد لحظة');return}}catch(e){}
     if(!await askYes('سلّمت المالك '+ocF(a)+' ريال نقداً من درجك؟ يُخصم من نقد درجك عند الإقفال.','تم التسليم','رجوع'))return;
