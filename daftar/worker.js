@@ -707,13 +707,13 @@ function appBuild(html) {
 {
   const OCJS = String.raw`
 /* owner custody */
-var OC={list:[],ok:false,busy:0,at:0};
+var OC={list:[],pays:{},ok:false,busy:0,at:0};
 function ocF(v){try{return F(Math.round((+v||0)*100))}catch(e){return String(v)}}
-function ocPays(){var a=[];try{for(var k in (REW.pays||{})){var p=REW.pays[k];if(p&&p.viaCustody)a.push(p)}}catch(e){}return a}
+function ocPays(){var a=[],m={};try{for(var k in (OC.pays||{}))m[k]=OC.pays[k];for(var k2 in (REW.pays||{}))m[k2]=REW.pays[k2]}catch(e){}for(var k3 in m){var p=m[k3];if(p&&p.viaCustody)a.push(p)}return a}
 function ocSum(l,f){var t=0;l.forEach(function(x){t+=+f(x)||0});return r2(t)}
 function ocRcv(){return OC.list.filter(function(x){return x.st!=='wait'})}
 function ocBal(){return r2(ocSum(ocRcv(),function(x){return x.amount})-ocSum(ocPays(),function(p){return T(function(){return rewPaySR(p).tot},+p.amount||0)}))}
-async function ocLoad(force){try{if(!S.owner||!S.db)return;if(!force&&OC.ok&&Date.now()-OC.at<15000){ocDraw();return}var sn=await S.db.collection('ocin').get();OC.list=sn.docs.map(function(d){return Object.assign({id:d.id},d.data())}).filter(function(x){return !x.deleted});OC.ok=true;OC.at=Date.now()}catch(e){}ocDraw()}
+async function ocLoad(force){try{if(!S.owner||!S.db)return;if(!force&&OC.ok&&Date.now()-OC.at<15000){ocDraw();return}var sn=await S.db.collection('ocin').get();OC.list=sn.docs.map(function(d){return Object.assign({id:d.id},d.data())}).filter(function(x){return !x.deleted});try{var ps=await S.db.collection('rewards').get();var np={};ps.docs.forEach(function(d){if(d.id.indexOf('pay_')===0){var v=d.data();if(v&&v.viaCustody)np[d.id]=v}});OC.pays=np}catch(e2){}OC.ok=true;OC.at=Date.now()}catch(e){}ocDraw()}
 function ocDraw(){try{if(!S.owner)return;var host=document.getElementById('ocCard');if(!host){var f=document.getElementById('fPay');if(!f||!f.parentNode)return;host=document.createElement('div');host.id='ocCard';f.parentNode.insertBefore(host,f)}
   if(!OC.ok){host.innerHTML='';return}
   var pays=ocPays(),inn=ocSum(ocRcv(),function(x){return x.amount}),out=ocSum(pays,function(p){return T(function(){return rewPaySR(p).tot},+p.amount||0)}),bal=r2(inn-out);
