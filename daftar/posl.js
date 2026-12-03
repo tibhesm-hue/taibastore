@@ -590,6 +590,7 @@
     var v = document.getElementById("sxV");
     if (!v || !document.body.classList.contains("sxOwn")) return;
     if (typeof S !== "undefined" && S.tab !== "home" && JX) jxSet("");
+    if (typeof S !== "undefined" && S.tab !== "home") { var zz = v.querySelector("[data-jx]"); if (zz) zz.remove(); return; }
     var oldP = v.querySelector('[data-jx="p"]'); if (oldP) oldP.remove();
     [["z", "الربط مع الهيئة"]].forEach(function (t) {
       var b = v.querySelector('[data-jx="' + t[0] + '"]');
@@ -609,6 +610,7 @@
   function sqEnsure() {
     try {
       var v = document.getElementById("sxV"); if (!v || !document.body.classList.contains("sxOwn")) return;
+      if (typeof S !== "undefined" && S.tab !== "home") { var o1 = v.querySelector("[data-jcsq]"); if (o1) o1.remove(); var o2 = v.querySelector("[data-jx]"); if (o2) o2.remove(); return; }
       jxTiles();
       var z = v.querySelector('[data-jx="z"]'), j = v.querySelector("[data-jcsq]");
       if (!j && document.getElementById("jcNavB")) { j = document.createElement("button"); j.type = "button"; j.className = "btn sm ghost"; j.dataset.jcsq = "1"; j.textContent = "الجرد"; v.appendChild(j); }
