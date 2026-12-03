@@ -2549,7 +2549,7 @@ function vPubSv(){
   var td=todayStr(),cyc=selCyc(),h='<div class="hero" style="margin-top:0;background:#3C3489;color:#EEEDFE"><b style="font-size:18px">مكافأة المشرفة</b><small style="display:block;color:#CECBF6">الدورة '+(cyc+1)+'، '+cycTo(cyc)+'</small></div>';
   var gs={};students.forEach(function(s){var g=s.halaqa||"المشرفة";(gs[g]=gs[g]||[]).push(s)});
   Object.keys(gs).forEach(function(g){var P=svPay(gs[g],cyc);
-    h+='<div class="card" style="margin-top:12px"><div style="display:flex;justify-content:space-between;font-size:18px;font-weight:600"><span>'+esc(g)+'</span><span style="color:#0F6E56">'+Math.floor(P.net)+'</span></div><div class="muted">'+svTxt(P)+'</div></div>'});
+    h+='<div class="card" style="margin-top:12px"><div style="display:flex;justify-content:space-between;font-size:18px;font-weight:600"><span>'+esc(g)+'</span><span style="color:#0F6E56">'+Math.floor(P.net)+'</span></div><div class="muted">'+svTxt(P)+'</div>'+paidTag(cyc,"sv:"+g,Math.floor(P.net),g)+'</div>'});/* 3 Dec owner «شلون اسلم آمنة»: تسليم مكافأة المجمع مثل غيرها */
   return h;
 }
 function vPubEn(){
