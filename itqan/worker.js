@@ -377,18 +377,18 @@ async function gAct(DB,a,o,cors,env){const J=x=>new Response(JSON.stringify(x),{
 /* تسجيل الطالب بنفسه عبر رابط الحلقة + موافقة المعلم */
 async function rqAct(DB,a,o,cors){const J=x=>new Response(JSON.stringify(x),{headers:{...cors,"Content-Type":"application/json","Cache-Control":"no-store"}});
   const e=String(o.e||"").trim().toLowerCase(),row=await lgOne(DB,"SELECT h FROM itq WHERE e=?",e),hh=await gHash(String(o.h||""));if(!row||!row.h||(row.h!==hh&&!(await lgSes(DB,e,hh))))return J({ok:false,err:"pw"});
-  await DB.prepare("CREATE TABLE IF NOT EXISTS itrq (g TEXT, e TEXT, nm TEXT, cid TEXT, k TEXT, at INTEGER, PRIMARY KEY (g,e))").run();
+  await DB.prepare("CREATE TABLE IF NOT EXISTS itrq (g TEXT, e TEXT, nm TEXT, cid TEXT, k TEXT, at INTEGER, PRIMARY KEY (g,e))").run();/* 4 Dec owner: رقم الجوال في الخطوة الأولى */try{await DB.prepare("ALTER TABLE itrq ADD COLUMN ph TEXT").run()}catch(z){}
   const g=String(o.g||"").toUpperCase().slice(0,20),G=await lgOne(DB,"SELECT g,n,t,p,nl,par FROM itg WHERE g=?",g);if(!G)return J({ok:false,err:"nogrp"});
   if(a==="myk"){const uk=await lgOne(DB,"SELECT v FROM itmeta WHERE k=?","ukey|"+e);return J({ok:true,k:uk?String(uk.v||""):""})}   if(a==="greq"){if(!G.t)return J({ok:false,err:"tw"});const nm=String(o.nm||"").replace(/\s+/g," ").trim().slice(0,80);if(nm.split(" ").length<3)return J({ok:false,err:"nm3"});
     const cid=String(o.cid||"").replace(/\D/g,"");if(lgPj(G.p).cid==="1"&&!/^\d{10}$/.test(cid))return J({ok:false,err:"cid"});if(cid&&!/^\d{10}$/.test(cid))return J({ok:false,err:"cid"});
     let k=String(o.k||"").trim();/* owner 27 Nov: a student who rejoins gets his saved key back */if(!k){const uk=await lgOne(DB,"SELECT v FROM itmeta WHERE k=?","ukey|"+e);if(uk)k=String(uk.v||"")}if(!/^gsk_[A-Za-z0-9]{20,}$/.test(k))return J({ok:false,err:"key"});if(await kTaken(DB,k,e,"u"))return J({ok:false,err:"dup"});const SJ=await sjGet(DB,o.sj);if(!SJ||SJ.g!==g)return J({ok:false,err:"sj"});const kst=await kTest(k);try{await kSet(DB,await kHash(k),kst,0)}catch(x){}if(kst==="bad")return J({ok:false,err:"key"});await DB.prepare("INSERT OR REPLACE INTO itmeta (k,v) VALUES (?,?)").bind("ukey|"+e,k).run();
     let L=[];try{L=JSON.parse(G.nl||"[]")}catch(x){}if(L.some(x=>x.e===e))return J({ok:false,err:"in"});if(await lgOne(DB,"SELECT g FROM itm WHERE e=?",e))return J({ok:false,err:"in"});
-    await DB.prepare("INSERT OR REPLACE INTO itrq (g,e,nm,cid,k,at) VALUES (?,?,?,?,?,?)").bind(g,e,nm,cid,k,Date.now()).run();if(SJ.m==="1")await DB.prepare("DELETE FROM itmeta WHERE k IN (?,?)").bind("sinv|"+SJ.tk,"sinvk|"+g+"|1").run();return J({ok:true})}
+    const ph=String(o.ph||"").replace(/\D/g,"").slice(0,10);if(ph&&!/^05\d{8}$/.test(ph))return J({ok:false,err:"ph"});await DB.prepare("INSERT OR REPLACE INTO itrq (g,e,nm,cid,k,at,ph) VALUES (?,?,?,?,?,?,?)").bind(g,e,nm,cid,k,Date.now(),ph).run();if(SJ.m==="1")await DB.prepare("DELETE FROM itmeta WHERE k IN (?,?)").bind("sinv|"+SJ.tk,"sinvk|"+g+"|1").run();return J({ok:true})}
   let can=G.t===e||SUP.includes(e);if(!can&&G.par){const P1=await lgOne(DB,"SELECT o,par,own,perm FROM ito WHERE o=?",G.par);if(P1){if(P1.own===e)can=true;else if(P1.par){const P2=await lgOne(DB,"SELECT own FROM ito WHERE o=?",P1.par);if(P2&&P2.own===e)can=true}}}
   if(!can)return J({ok:false,err:"perm"});
   if(a==="gcid"){const P=lgPj(G.p);P.cid=o.v==="1"?"1":"0";await DB.prepare("UPDATE itg SET p=? WHERE g=?").bind(JSON.stringify(P),g).run();return J({ok:true,cid:P.cid})}
-  if(a==="greqs"){const L=await lgAll(DB,"SELECT e,nm,cid,at FROM itrq WHERE g=? ORDER BY at",g);return J({ok:true,list:L})}
-  const se=String(o.s||"").trim().toLowerCase(),Q=await lgOne(DB,"SELECT e,nm,cid,k FROM itrq WHERE g=? AND e=?",g,se);if(!Q)return J({ok:false,err:"none"});
+  if(a==="greqs"){const L=await lgAll(DB,"SELECT e,nm,cid,ph,at FROM itrq WHERE g=? ORDER BY at",g);return J({ok:true,list:L})}
+  const se=String(o.s||"").trim().toLowerCase(),Q=await lgOne(DB,"SELECT e,nm,cid,k,ph FROM itrq WHERE g=? AND e=?",g,se);if(!Q)return J({ok:false,err:"none"});
   if(a==="greqno"){await DB.prepare("DELETE FROM itrq WHERE g=? AND e=?").bind(g,se).run();return J({ok:true})}
-  let L=[];try{L=JSON.parse(G.nl||"[]")}catch(x){}if(!L.some(x=>x.e===se)){L.push({i:"r"+Date.now().toString(36),n:Q.nm,e:se,k:Q.k,cid:Q.cid||""});await DB.prepare("UPDATE itg SET nl=? WHERE g=?").bind(JSON.stringify(L),g).run()}
+  let L=[];try{L=JSON.parse(G.nl||"[]")}catch(x){}if(!L.some(x=>x.e===se)){L.push({i:"r"+Date.now().toString(36),n:Q.nm,e:se,k:Q.k,cid:Q.cid||"",ph:Q.ph||""});await DB.prepare("UPDATE itg SET nl=? WHERE g=?").bind(JSON.stringify(L),g).run()}
   await DB.prepare("DELETE FROM itrq WHERE g=? AND e=?").bind(g,se).run();return J({ok:true})}
