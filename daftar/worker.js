@@ -1376,6 +1376,19 @@ async function posApi(env, req, me, p, q) {
     try { await writeDoc(env, "posvoid", ("xd" + id.slice(1, 15) + at.toString(36)).slice(0, 40), { kind: "del", lines: [["", "تحويل محذوف " + (d.amt || 0).toFixed(2) + (d.sender ? " · " + d.sender : "") + (d.t ? " · " + String(d.t).slice(0, 5) : ""), posR2(+d.amt || 0), 1]], amt: posR2(+d.amt || 0), n: 1, u: await posNm(env, me), by: me.email, br: d.br || "shop", day: posDay(at), t: posTime(at), at, seen: false }); } catch (e) { }
     return json({ ok: true });
   }
+  /* owner 4 Dec: the home page's «تحويل» square lists the transfer receipts of the chosen period — amount, time, invoice, the name it is registered under (the sender on the receipt), receiver, bank, cashier, warnings */
+  if (p === "/api/pos/xflist") {
+    if (!me.owner) return json({ ok: false }, 403);
+    const re = /^\d{4}-\d{2}-\d{2}$/, f = re.test(q.get("f") || "") ? q.get("f") : posDay(), t = re.test(q.get("t") || "") ? q.get("t") : f;
+    const rows = (await env.DB.prepare("SELECT id,data FROM docs WHERE col='postr' ORDER BY at DESC LIMIT 600").all()).results || [], list = [];
+    for (const x of rows) {
+      const d = JSON.parse(x.data), day = d.day || posDay(d.at || 0); if (day < f || day > t) continue; if (list.length >= 200) break;
+      let u = "", cust = d.cn || "";
+      if (d.inv && d.inv.cid && d.inv.day) { try { const iv = await env.DB.prepare("SELECT data FROM docs WHERE col=? AND id=?").bind("posinv/" + d.inv.day, d.inv.cid).first(); if (iv) { const o = JSON.parse(iv.data); u = o.u || ""; if (!cust) cust = o.cust || ""; } } catch (e) { } }
+      list.push({ id: x.id, day, t: d.t || "", amt: d.amt, sender: d.sender || "", receiver: d.receiver || "", bank: d.bank || "", ref: d.ref || "", inv: d.inv ? d.inv.no : null, br: d.inv ? d.inv.br : (d.br || ""), u, cust, mis: d.mis ? 1 : 0, warn: d.warn || [] });
+    }
+    return json({ ok: true, f, t, list });
+  }
   if (p === "/api/pos/xfimg") { const id = String(q.get("id") || ""); if (!/^x[a-f0-9]{20}$/.test(id)) return json({ ok: false }, 400); const r = await getAsset(env, "xf:" + id); return r || json({ ok: false }, 404); }
   if (p === "/api/pos/day") {
     const dq = /^\d{4}-\d{2}-\d{2}$/.test(q.get("d") || "") ? q.get("d") : "", day = dq || posDay(), own = !!me.owner;

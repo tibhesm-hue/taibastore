@@ -117,6 +117,63 @@
       });
     } catch (e) { } return X;
   }
+
+  /* owner 4 Dec: home sales cards — each figure with its percentage against yesterday at the same time (today) / yesterday / the previous period; yesterday's full day beside it; delivery fees in their own card; payment squares, and the «تحويل» square opens the period's transfer receipts */
+  function svYsum(list, cut) {
+    var z = function () { return { total: 0, n: 0, cash: 0, card: 0, tr: 0, aj: 0, f: 0, fn: 0 }; }, o = { all: z(), shop: z(), del: z() };
+    (list || []).forEach(function (d) {
+      if (cut && String(d.t || "") > cut) return;
+      [o.all, o[d.br] || (o[d.br] = z())].forEach(function (s) {
+        s.total += +d.total || 0; s.cash += +d.cash || 0; s.card += +d.card || 0; s.tr += +d.tr || 0; s.aj += +d.aj || 0;
+        if (d.kind === "ret") { if (+d.fee > 0) s.f -= +d.fee; } else { s.n++; if (d.dlv && +d.dlv.fee > 0) { s.f += +d.dlv.fee; s.fn++; } }
+      });
+    });
+    return o;
+  }
+  function svPct(c, p, on) { p = +p || 0; if (!(p > 0)) return ""; var x = Math.round(((+c || 0) - p) / p * 1000) / 10, dn = x < 0; return '<b style="color:' + (on ? (dn ? "#ffb4a8" : "#a5e8a8") : (dn ? "#b03a2e" : "#2e7d32")) + ';direction:ltr;unicode-bidi:isolate">' + (dn ? "▼ " : "▲ ") + Math.abs(x) + "%</b>"; }
+  function svCard(t, v, pc, subs, k, on, wide, gold) {
+    return '<div' + (k ? ' data-svbr="' + k + '"' : '') + ' style="min-width:0;border-radius:18px;padding:12px 14px;background:' + (on ? "#3C3489;color:#fff" : "#efede6") + (k ? ";cursor:pointer" : "") + (wide ? ";grid-column:1/-1" : "") + '"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><span class="small" style="' + (gold && !on ? "color:#a8821a;font-weight:700" : "opacity:.8") + '">' + t + '</span><span class="small">' + pc + '</span></div><div style="font-size:1.45em;font-weight:800;line-height:1.35;direction:ltr;text-align:right;white-space:nowrap;overflow:hidden' + (gold && !on ? ";color:#a8821a" : "") + '">' + v + '</div>' + subs.filter(Boolean).map(function (x) { return '<div class="small" style="opacity:.8">' + x + '</div>'; }).join("") + '</div>';
+  }
+  function svPay(t, v, pc, k, on) {
+    var s = String(v).length > 9 ? ".8em" : ".95em";
+    return '<div' + (k ? ' data-' + k + '="1"' : '') + ' style="min-width:0;border-radius:16px;padding:9px 2px;text-align:center;background:' + (on ? "#3C3489;color:#fff" : "#efede6") + (k ? ";cursor:pointer" : "") + '"><div class="small" style="opacity:.8">' + t + '</div><div style="font-size:' + s + ';font-weight:800;direction:ltr;white-space:nowrap;overflow:hidden">' + v + '</div><div class="small" style="min-height:1.3em;font-size:11px">' + pc + '</div></div>';
+  }
+  function svHome(a, sh, dl, A, one, dys, CM, lb) {
+    var key = A, c = CM ? (CM.cut[key] || {}) : null, fu = CM && CM.full ? (CM.full[key] || {}) : null, dA = function (o) { return one ? "" : "متوسط يومي " + f2((o.total || 0) / dys) + " · " + Math.round((o.n || 0) / dys) + " فاتورة"; };
+    var cmp = function (cc, ff, fld) { if (!cc) return []; return [lb + " " + f2(cc[fld || "total"]), ff ? "أمس كامل " + f2(ff[fld || "total"]) : ""]; };
+    var out = svCard(one ? (svDm(svRange().f) === svDm(new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10)) ? "مبيعات اليوم" : "مبيعات " + svDm(svRange().f)) : "المبيعات", f2(a.total), c ? svPct(a.total, c.total) : "", [(a.n || 0) + " فاتورة" + (a.n ? " · متوسط الفاتورة " + f2(a.total / a.n) : ""), one ? "" : dA(a)].concat(c ? cmp(c, fu) : []), "", false, true);
+    [["shop", sh], ["del", dl]].forEach(function (p) {
+      var cc = CM ? (CM.cut[p[0]] || {}) : null, ff = CM && CM.full ? (CM.full[p[0]] || {}) : null, on = A === p[0];
+      out += svCard(BRN[p[0]], f2(p[1].total), cc ? svPct(p[1].total, cc.total, on) : "", [(p[1].n || 0) + " فاتورة" + (p[1].rn ? " · " + p[1].rn + " مرتجع" : ""), dA(p[1])].concat(cc ? cmp(cc, ff) : []), p[0], on, false);
+    });
+    if (A !== "shop" && dl.f > 0) { var cd = CM ? (CM.cut.del || {}) : null, fd = CM && CM.full ? (CM.full.del || {}) : null;
+      out += svCard("رسوم التوصيل", f2(dl.f), cd ? svPct(dl.f, cd.f) : "", [(dl.fn || 0) + " طلب · ضمن مبيعات التوصيل", cd ? lb + " " + f2(cd.f) + (fd ? " · أمس كامل " + f2(fd.f) + " · " + (fd.fn || 0) + " طلب" : "") : ""], "", false, true, true); }
+    out += '<div style="grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px">'
+      + svPay("نقدي", f2(a.cash), c ? svPct(a.cash, c.cash) : "") + svPay("شبكة", f2(a.card), c ? svPct(a.card, c.card) : "")
+      + svPay("تحويل", f2(a.tr || 0), c ? svPct(a.tr || 0, c.tr, SV.xo) : "", "svx", !!SV.xo) + svPay("آجل", f2(a.aj || 0), c ? svPct(a.aj || 0, c.aj) : "") + '</div>';
+    return out;
+  }
+  function svX12(t) { t = String(t || ""); if (t.length < 5) return ""; var x = +t.slice(0, 2); return (x % 12 || 12) + ":" + t.slice(3, 5) + (x < 12 ? " ص" : " م"); }
+  function svXHtml(R, one) {
+    if (!SV.xo) return "";
+    if (!SV.xl || SV.xk !== R.f + "|" + R.t) return '<p class="empty">⏳ يحمّل…</p>';
+    var L = SV.xl, tot = 0; L.forEach(function (x) { tot += +x.amt || 0; });
+    var h = '<div class="small muted" style="margin:10px 0 0">' + (L.length ? "التحويلات " + L.length + " · " + f2(tot) : "ما فيه تحويلات") + '</div>';
+    L.forEach(function (x) {
+      var big = SV.xi === x.id, w = (x.warn || []).concat(x.mis ? ["المبلغ لا يطابق الفاتورة"] : []);
+      h += '<div style="background:#fff;border:1.5px solid #e0ddd4;border-radius:18px;padding:10px;margin-top:8px">'
+        + '<img data-svxi="' + esc(x.id) + '" loading="lazy" src="/api/pos/xfimg?id=' + esc(x.id) + '" onerror="this.style.display=\'none\'" style="width:100%;' + (big ? "" : "height:70px;object-fit:cover;") + 'border-radius:12px;background:#efede6;display:block;margin-bottom:8px;cursor:pointer">'
+        + '<div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:1.35em;direction:ltr">' + f2(x.amt) + '</b><span class="small muted">' + (one ? "" : svDm(x.day) + " · ") + svX12(x.t) + (x.inv ? " · فاتورة " + esc(x.inv) : " · بلا فاتورة") + '</span></div>'
+        + '<div style="font-size:15px;font-weight:700;margin-top:2px">' + esc(x.sender || "الاسم غير مقروء") + '</div>'
+        + '<div class="small muted" style="margin-top:2px">إلى ' + esc(x.receiver || "—") + (x.bank ? " · " + esc(x.bank) : "") + (x.u ? " · " + esc(x.u) : "") + (x.cust ? " · العميل " + esc(x.cust) : "") + '</div>'
+        + (w.length ? '<div class="small" style="color:#b03a2e;margin-top:3px">' + w.map(esc).join(" · ") + '</div>' : '') + '</div>';
+    });
+    return h;
+  }
+  function svXLoad() {
+    var R = svRange(), k = R.f + "|" + R.t; if (SV.xb) return; SV.xb = true;
+    fetch("/api/pos/xflist?f=" + R.f + "&t=" + R.t, { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) { if (j && j.ok) { SV.xl = j.list || []; SV.xk = k; } }).catch(function () { }).then(function () { SV.xb = false; svDraw(); });
+  }
   function svDraw() {
     var pb = document.getElementById("posBr"); if (!pb) return; var j = SV.data, A = svAcc(), R = svRange(), one = R.f === R.t, td = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);
     if (!j) { if (!pb.__h) pb.innerHTML = '<p class="empty">⏳ يحمّل…</p>'; return; }
@@ -124,12 +181,13 @@
     var XS = svSmart(j, R); if (XS.any) { sh = Object.assign({}, sh, { total: (sh.total || 0) + XS.s.t, n: (sh.n || 0) + XS.s.n }); dl = Object.assign({}, dl, { total: (dl.total || 0) + XS.d.t, n: (dl.n || 0) + XS.d.n, f: (dl.f || 0) + (XS.d.f || 0), fn: (dl.fn || 0) + (XS.d.fn || 0) }); a = A === "all" ? Object.assign({}, j.all, { total: (j.all.total || 0) + XS.s.t + XS.d.t, n: (j.all.n || 0) + XS.s.n + XS.d.n }) : (A === "shop" ? sh : dl); }
     var dys = Math.max(1, Math.floor((Date.parse(R.t < td ? R.t : td) - Date.parse(R.f)) / 864e5) + 1), dA = function (o) { return one ? "" : "<br>متوسط يومي " + f2((o.total || 0) / dys) + " · " + Math.round((o.n || 0) / dys) + " فاتورة"; };
     var lbl = one ? (R.f === td ? "مبيعات اليوم" : "مبيعات " + svDm(R.f)) : "المبيعات";
+    var CM = null, lbCut = "";
+    if (one && SV.hy && SV.hyk === R.f) { var isT = R.f === td, nt = new Date(Date.now() + 3 * 3600e3).toISOString().slice(11, 19); CM = { cut: svYsum(SV.hy, isT ? nt : ""), full: isT ? svYsum(SV.hy, "") : null }; lbCut = isT ? "أمس لنفس الساعة" : "اليوم السابق"; }
+    else if (!one && SV.pv && SV.pvk === SV.key && SV.pv.all) { CM = { cut: { all: SV.pv.all, shop: (SV.pv.br && SV.pv.br.shop) || {}, del: (SV.pv.br && SV.pv.br.del) || {} }, full: null }; lbCut = "الفترة السابقة"; }
+    if (SV.xo && SV.xk !== R.f + "|" + R.t && !SV.xb) svXLoad();
     var h = '<div class="small muted" style="margin:0 0 6px">' + svDm(R.f) + (one ? "" : " – " + svDm(R.t)) + (XS.any ? " · يشمل سمارت لايف قبل التحويل" : "") + ' · محدّث ' + (function (t) { var d = new Date(t), h = d.getHours(); return (h % 12 || 12) + ":" + String(d.getMinutes()).padStart(2, "0") + ":" + String(d.getSeconds()).padStart(2, "0") + (h < 12 ? " ص" : " م"); })(SV.got || Date.now()) + '</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'
-      + svBox(lbl, f2(a.total), "نقدي " + f2(a.cash) + "<br>شبكة " + f2(a.card) + (a.tr ? "<br>تحويل " + f2(a.tr) : "") + (a.aj ? "<br>آجل " + f2(a.aj) : "") + (one ? "" : "<br>متوسط يومي " + f2((a.total || 0) / dys)))
-      + svBox("عدد الفواتير", (a.n || 0).toLocaleString("en-US"), (a.n ? "متوسط الفاتورة " + f2((a.total) / a.n) : "") + (one ? "" : "<br>متوسط يومي " + Math.round((a.n || 0) / dys) + " فاتورة"))
-      + svBox(BRN.shop, f2(sh.total), (sh.n || 0) + " فاتورة" + (sh.rn ? " · " + sh.rn + " مرتجع" : "") + dA(sh), "shop", A === "shop")
-      + svBox(BRN.del, f2(dl.total), (dl.n || 0) + " فاتورة" + (dl.rn ? " · " + dl.rn + " مرتجع" : "") + dA(dl) + (dl.f > 0 ? '<div style="margin-top:6px;padding-top:6px;border-top:1px solid #d8d5ca;font-weight:700;color:#8a5a00">رسوم التوصيل ' + f2(dl.f) + " · " + (dl.fn || 0) + ' طلب</div><div>(ضمن مبيعات التوصيل)</div>' : ""), "del", A === "del")
-      + '</div><a class="btn sm ghost" href="/pos/" style="display:block;margin-top:8px;text-align:center">فتح نقاط البيع</a>';
+      + svHome(a, sh, dl, A, one, dys, CM, lbCut) + '</div>' + svXHtml(R, one)
+      + '<a class="btn sm ghost" href="/pos/" style="display:block;margin-top:8px;text-align:center">فتح نقاط البيع</a>';
     if (pb.__h !== h) { pb.innerHTML = h; pb.__h = h; }
     svChart();
   }
@@ -157,12 +215,15 @@
     var yTot = "";
     if (hasY && one) { var nowH = new Date(Date.now() + 3 * 3600e3).getUTCHours(), isTd = R.f === ymd(new Date(Date.now() + 3 * 3600e3)), tT = 0, yT = 0, yAll = 0; H.forEach(function (x, i) { tT += x.s + x.d; yAll += x.y || 0; if (!isTd || i <= nowH) yT += x.y || 0; }); var pc = yT > 0 ? Math.round((tT - yT) / yT * 1000) / 10 : null; yTot = '<div class="small" style="margin:0 0 4px"><b>اليوم ' + f2(tT) + '</b> · أمس ' + (isTd ? 'لنفس الساعة ' : '') + f2(yT) + (pc !== null ? ' <b style="color:' + (pc < 0 ? '#c0392b' : '#2e7d32') + '">' + (pc < 0 ? '▼ ' : '▲ ') + Math.abs(pc) + '%</b>' : '') + (isTd ? ' · أمس كامل ' + f2(yAll) : '') + '</div>'; }
     if (hasY && !one) { var cT = 0, pT = 0; bars.forEach(function (x) { cT += x.s + x.d; pT += x.y || 0; }); var PRx = svPrev(R), pc2 = pT > 0 ? Math.round((cT - pT) / pT * 1000) / 10 : null; yTot = '<div class="small" style="margin:0 0 4px"><b>' + svDm(R.f) + '–' + svDm(R.t) + ': ' + f2(cT) + '</b> · السابقة (' + svDm(PRx.f) + '–' + svDm(PRx.t) + ') ' + f2(pT) + (pc2 !== null ? ' <b style="color:' + (pc2 < 0 ? '#c0392b' : '#2e7d32') + '">' + (pc2 < 0 ? '▼ ' : '▲ ') + Math.abs(pc2) + '%</b>' : '') + '</div>'; }
+    yTot = "";
     var t = SV.tap >= 0 && bars[SV.tap] ? bars[SV.tap] : null;
     var cap = t ? '<b>' + t.l + '</b> · ' + f2(t.s + t.d) + (t.y !== undefined ? (one ? ' · أمس ' : ' · السابقة ') + f2(t.y) : '') + (A === "all" ? ' <span class="muted">(المبيعات ' + f2(t.s) + ' · التوصيل ' + f2(t.d) + ')</span>' : '') : (A === "all" ? '<i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#3C3489;vertical-align:middle"></i> المبيعات &nbsp; <i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#c9a227;vertical-align:middle"></i> التوصيل' : '') + (hasY && !t ? ' &nbsp; <i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#9a998f;opacity:.6;vertical-align:middle"></i> ' + (one ? 'أمس' : 'الفترة السابقة') : '');
     var h = yTot + '<div class="small" style="margin:0 0 4px;min-height:1.4em">' + cap + '</div><div class="scroll-x" style="overflow:hidden"><svg viewBox="-14 0 ' + (wd + 28) + ' ' + (Hh + 24) + '" width="' + (wd + 28) + '" height="' + (Hh + 24) + '" direction="ltr" style="display:block">' + g + '</svg></div>';
     if (el.__h !== h) { el.innerHTML = h; el.__h = h; var sx = el.querySelector(".scroll-x"); if (sx && SV.sk !== SV.key) { SV.sk = SV.key; sx.scrollLeft = -1e6; } }
   }
   document.addEventListener("click", function (e) {
+    var xb = e.target.closest && e.target.closest("[data-svx]"); if (xb) { SV.xo = !SV.xo; if (SV.xo) svXLoad(); else svDraw(); return; }
+    var xi = e.target.closest && e.target.closest("[data-svxi]"); if (xi) { var xid = xi.getAttribute("data-svxi"); SV.xi = SV.xi === xid ? null : xid; svDraw(); return; }
     var b = e.target.closest && e.target.closest("[data-svbr]"); if (b) { var k = b.getAttribute("data-svbr"); svSetAcc(svAcc() === k ? "all" : k); SV.tap = -1; setTimeout(svDraw, 50); return; }
     var g = e.target.closest && e.target.closest("[data-svbar]"); if (g) { var i = +g.getAttribute("data-svbar"); SV.tap = SV.tap === i ? -1 : i; svChart(); }
   }, true);
@@ -180,7 +241,7 @@
     var P = [fetch("/api/pos/range?f=" + R.f + "&t=" + R.t, { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.json(); })];
     if (R.f === R.t) { P.push(fetch("/api/pos/day?full=1&d=" + R.f, { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.json(); })); P.push(fetch("/api/pos/day?full=1&d=" + ymd(new Date(new Date(R.f + "T12:00:00").getTime() - 864e5)), { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.json(); })); }
     else { var PR0 = svPrev(R); P.push(null, null, fetch("/api/pos/range?f=" + PR0.f + "&t=" + PR0.t, { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.json(); })); }
-    Promise.all(P).then(function (A) { if (SV.key !== k) return; if (A[0] && A[0].ok) { SV.data = A[0]; SV.got = Date.now(); } if (A[1] && A[1].ok) { SV.hr = A[1].inv || []; SV.hk = R.f; } if (A[2] && A[2].ok) { SV.hy = A[2].inv || []; SV.hyk = R.f; } if (A[3] && A[3].ok) { SV.pv = A[3]; SV.pvk = k; } svDraw(); }).catch(function () { }).then(function () { SV.busy = false; });
+    Promise.all(P).then(function (A) { if (SV.key !== k) return; if (A[0] && A[0].ok) { SV.data = A[0]; SV.got = Date.now(); } if (A[1] && A[1].ok) { SV.hr = A[1].inv || []; SV.hk = R.f; } if (A[2] && A[2].ok) { SV.hy = A[2].inv || []; SV.hyk = R.f; } if (A[3] && A[3].ok) { SV.pv = A[3]; SV.pvk = k; } svDraw(); if (SV.xo) svXLoad(); }).catch(function () { }).then(function () { SV.busy = false; });
   }
   function svTick() {
     var c = document.getElementById("sgCard"); if (!c || c.offsetParent === null || !((typeof S !== "undefined" && S.owner) || document.documentElement.classList.contains("ownV"))) return;
