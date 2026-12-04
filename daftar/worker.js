@@ -834,7 +834,8 @@ document.addEventListener('click',function(e){try{var t=e.target;if(!t||!t.close
   P.push(["['t','exp','المصروفات'],['c','sk','المخزون'],", "['t','exp','المصروفات'],['c','sk','المخزون'],['c','ib','باركود داخلي'],"]);
   P.push(["#sxV [data-sxv=\"c|sk\"]{order:8}", "#sxV [data-sxv=\"c|sk\"]{order:8}#sxV [data-sxv=\"c|ib\"]{order:8}"]);
   /* owner 3 Dec: expiry dates are written by whoever counts the stock — the price-review wizard no longer asks for them, and a line is not "left" just because it has no date */
-  P.push(["||wzPend(x)||!(x.exp||x.noExp||x.fresh))))}", "||wzPend(x)||(x.fresh&&!/^\\d{8,}$/.test(String(x.bc||'')))||!(x.photoId||cphOf(x.p)))))}"]);
+  /* 4 Dec: «فريش له باركود» (kind dairy: bakery/dairy with the shop's own short code, e.g. 6630005) is not a weighed vegetable — with the same price and a photo it is finished, like any other item */
+  P.push(["||wzPend(x)||!(x.exp||x.noExp||x.fresh))))}", "||wzPend(x)||(x.fresh&&!(x.wz&&x.wz.kind==='dairy')&&!/^\\d{8,}$/.test(String(x.bc||'')))||!(x.photoId||cphOf(x.p)))))}"]);
   P.push(["function wzList(st){return st.items.map((x,k)=>k).filter(k=>!st.items[k].prev||st.showPrev)}", "function wzList(st){const vis=(st.wz=st.wz||{}).vis=st.wz.vis||{};if(st.wz.k!=null)vis[st.wz.k]=1;const LF=new Set(slLeft(st).map(x=>x.i));return st.items.map((x,k)=>k).filter(k=>(!st.items[k].prev||st.showPrev)&&(LF.has(st.items[k].i)||vis[k]))}"]);
   P.push(["if(z.kind==='exp'&&!(x.rcDone&&x.exp))s.push('exp')", "/* exp step removed (owner 3 Dec) */"]);
   /* owner 3 Dec: a line already matched to a catalogue item with its barcode is a normal dated item — the wizard does not ask «وش نوع هذا الصنف؟» for it (kind exp keeps its existing expiry untouched) */
