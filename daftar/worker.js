@@ -1620,7 +1620,7 @@ async function posRetApi(env, req, me, p, q, br, B) {
     if (d.mode === "aj") return json({ ok: false, err: "aj" });
     if (Object.keys(s.back).length || s.feeBack) return json({ ok: false, err: "ret" });
     const shc = await posShiftCur(env, me.email);
-    if (!me.owner) { const sw = d.sh ? await env.DB.prepare("SELECT data FROM docs WHERE col='posshift' AND id=?").bind(d.sh).first() : null, sd = sw ? JSON.parse(sw.data) : null; if (!sd || !["open", "joined"].includes(sd.st)) return json({ ok: false, err: "closed" }); }
+    if (!me.owner) { const sw = d.sh ? await env.DB.prepare("SELECT data FROM docs WHERE col='posshift' AND id=?").bind(d.sh).first() : null; let sd = sw ? JSON.parse(sw.data) : null; if (!d.sh && d.by) { const rs = await env.DB.prepare("SELECT data FROM docs WHERE col='posshift' AND json_extract(data,'$.by')=? AND json_extract(data,'$.day')=? AND json_extract(data,'$.br')=?").bind(d.by, d.day, d.br || "shop").all(); for (const r of (rs.results || [])) { const x = JSON.parse(r.data); if (["open", "joined"].includes(x.st)) { sd = x; break; } } } if (!sd || !["open", "joined"].includes(sd.st)) return json({ ok: false, err: "closed" }); }
     const total = posR2(+d.total || 0), M = String(o.mode || ""), part = posR2(+o.part || 0);
     if (!["cash", "card", "tr", "mix", "trc", "trk"].includes(M)) return json({ ok: false, err: "mode" });
     let cash = 0, card = 0, tr = 0;
