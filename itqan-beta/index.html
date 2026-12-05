@@ -3440,5 +3440,49 @@ OACT.obsv=function(p){var A=itAuth(),O=PTS.ob[p[1]];if(!A||!O)return;itErr("⏳ 
 var _rol=OVW.rolst;OVW.rolst=TVW.rolst=function(){var x=_rol.apply(this,arguments);return x.replace('<div class="card">','<div class="card">'+oqList())};
 })();
 
+
+/* 5 Dec owner: قائمة الانتظار (نسخة تجريبية) */
+(function(){var TRK=window.OQTRK||{h:"الحفظ",t:"التلاوة",r:"المراجعة"};
+var TD3={h:"تحفظ درساً جديداً كل يوم وتكرره من حفظك",t:"تقرأ نظراً من المصحف وتكرر لتتقن القراءة",r:"لمن ختم الحفظ: تراجع القرآن كاملاً بالترتيب"};
+var WLV=function(t){return t==="r"?[{k:"1",n:"المستوى 1",ln:1,rv:0},{k:"2",n:"المستوى 2",ln:2,rv:0},{k:"3",n:"المستوى 3",ln:3,rv:0}]:[{k:"1",n:"المستوى 1",ln:3,rv:15},{k:"2",n:"المستوى 2",ln:7,rv:30},{k:"3",n:"المستوى 3",ln:15,rv:60}]};
+function lvT(t,l){if(t==="r")return l.n+' · '+(l.ln==1?'جزء':l.ln==2?'جزءان':l.ln+' أجزاء')+' يومياً';return l.n+' · '+l.ln+(l.ln>=3&&l.ln<=10?' أسطر':' سطراً')+' يومياً'}
+function card(pt,t,s,on){return '<button class="btn sec" data-pt="'+pt+'" style="margin:0 0 8px;text-align:right;padding:12px 14px;border:2px solid '+(on?'#0F6E56':'#9FE1CB')+';background:'+(on?'#E1F5EE':'#F4FBF8')+'"><b style="font-size:17px">'+(on?'✓ ':'')+t+'</b>'+(s?'<div style="font-size:13px;font-weight:400;color:#5F5E5A">'+s+'</div>':'')+'</button>'}
+function wme(){if(PTS.wlm!==undefined||PTS.wlml)return;var A=itAuth();if(!A)return;PTS.wlml=1;itCall("wlme",{e:A.e,h:A.h}).then(function(r){PTS.wlml=0;PTS.wlm=r&&r.ok?r.w:null;render()}).catch(function(){PTS.wlml=0;PTS.wlm=null})}
+window.wlStat=function(){wme();var w=PTS.wlm;if(!w)return "";var l=WLV(w.trk).filter(function(z){return z.k===w.lv})[0]||{n:"",ln:0};return '<div style="background:#FAEEDA;color:#633806;border-radius:12px;padding:10px 12px;margin-bottom:12px"><b>⏳ أنت في قائمة الانتظار</b><div style="font-size:14px">'+TRK[w.trk]+' · '+lvT(w.trk,l)+' · رقمك '+w.pos+'</div><div style="font-size:13px">إذا اكتمل العدد فُتحت حلقة ونُقلت إليها تلقائياً، ثم تدخل من هنا</div></div>'};
+window.wlBtn=function(){return '<button class="btn sec" data-pt="wlgo" style="margin:4px 0 0;border:1.5px dashed #BA7517;background:#FFF8EC;color:#633806"><b>لم تجد مقعداً لمسارك ومستواك؟</b><div style="font-size:13px;font-weight:400">سجّل في قائمة الانتظار، ونفتح حلقة إذا اكتمل العدد</div></button>'};
+OACT.wlgo=function(){PTS.wls={};PTS.err="";PTS.v="wlj";render();window.scrollTo(0,0)};
+OACT.wlt=function(p){PTS.wls={trk:p[1]};render()};
+OACT.wll=function(p){PTS.wls.lv=p[1];render()};
+OACT.wllok=function(){if(PTS.wls.lv){PTS.wls.ok=1;render();window.scrollTo(0,0)}};
+OACT.wlbk=function(){var S=PTS.wls||{};if(S.done||!S.trk){PTS.v="rolst";PTS.wls=null}else if(S.ok)S.ok=0;else if(S.lv)S.lv="";else S.trk="";PTS.err="";render()};
+document.addEventListener("input",function(ev){var t=ev.target;if(t&&/^wl[npk]$/.test(t.id||"")&&PTS.wls)PTS.wls[t.id]=t.value},true);
+OVW.wlj=TVW.wlj=function(){var S=PTS.wls||{},A=itAuth();if(!A){PTS.v="rolst";return vPT()}var h='<div style="font-size:20px;font-weight:800;margin:0 0 4px">قائمة الانتظار</div>',BK='<a href="#" class="lb" data-pt="wlbk" style="display:block;text-align:center;margin-top:12px">↩️ رجوع</a>';
+  if(S.done)return itCard(h+'<div class="ok" style="text-align:center;font-size:17px;padding:12px">✓ سُجّلت في قائمة الانتظار، ورقمك '+S.done+'</div><div class="muted" style="text-align:center">إذا اكتمل العدد فُتحت حلقة ونُقلت إليها تلقائياً، وتدخلها من هنا</div><button class="btn sec" data-pt="out" style="margin-top:12px">خروج</button>');
+  if(!S.trk){h+='<div class="muted" style="margin-bottom:10px">اختر مسارك</div>';["h","t","r"].forEach(function(k){h+=card("wlt|"+k,TRK[k],TD3[k],0)});return itCard(h+BK)}
+  var L=WLV(S.trk);if(!S.ok){h+='<div class="muted" style="margin-bottom:10px">مسار '+TRK[S.trk]+' · اختر منهجيتك</div>';L.forEach(function(l){var on=S.lv===l.k;h+='<button class="btn sec" data-pt="wll|'+l.k+'" style="margin:0 0 8px;text-align:right;padding:12px 14px;border:2px solid '+(on?'#0F6E56':'#9FE1CB')+';background:'+(on?'#E1F5EE':'#F4FBF8')+'"><b style="font-size:17px">'+(on?'✓ ':'')+lvT(S.trk,l)+'</b>'+(on&&window.mSteps?mSteps(S.trk,l):'')+'</button>'});return itCard(h+itER()+(S.lv?'<button class="btn" data-pt="wllok">التالي</button>':'')+BK)}
+  var l0=L.filter(function(z){return z.k===S.lv})[0],IN='style="width:100%;font-size:18px;padding:10px;margin:4px 0 10px;box-sizing:border-box"';
+  h+='<div style="font-size:15px;margin-bottom:10px">'+TRK[S.trk]+' · <b>'+lvT(S.trk,l0)+'</b></div><div class="muted">اسمك الثلاثي</div><input id="wln" value="'+esc(S.wln||"")+'" '+IN+'><div class="muted">رقم جوالك</div><input id="wlp" inputmode="tel" dir="ltr" maxlength="14" placeholder="05xxxxxxxx" value="'+esc(S.wlp||"")+'" '+IN+'><div class="muted">مفتاح المطابقة</div>'+keyBlock("wlk",S.wlk||"");
+  return itCard(h+itER()+'<button class="btn" data-pt="wlsend">سجّلني في الانتظار</button>'+BK)};
+OACT.wlsend=function(){var S=PTS.wls,A=itAuth();if(!S||!A)return;["wln","wlp","wlk"].forEach(function(id){var e=document.getElementById(id);if(e)S[id]=e.value});var nm=String(S.wln||"").replace(/\s+/g," ").trim(),ph=(window.wzPh||function(v){return v})(S.wlp),k=String(S.wlk||"").trim();
+  if(nm.split(" ").length<3)return itErr("اكتب اسمك الثلاثي كاملاً");if(!ph)return itErr("اكتب رقم جوالك صحيحاً، مثل 0512345678");if(k&&!keyOk(k))return itErr(KEYERR);
+  itErr("⏳ لحظة…");itCall("wlreq",{e:A.e,h:A.h,trk:S.trk,lv:S.lv,nm:nm,ph:ph,k:k}).then(function(r){if(r&&r.ok){S.done=r.pos||1;PTS.wlm=undefined;PTS.err="";render();return}itErr(r&&r.err==="in"?"أنت مسجّل في حلقة من قبل":r&&r.err==="dup"?KDUP:r&&r.err==="key"?"مفتاح المطابقة غير صحيح أو لا يعمل، فانسخه من جديد من موقع Groq":"تعذّر التسجيل، فأعد المحاولة")}).catch(function(){itErr(itNet())})};
+var _ol=window.oqList;window.oqList=function(){var x=_ol();var st=wlStat();if(!PTS.oq)return st+x;return st+(x?x.replace('<div style="display:flex;align-items:center;gap:8px;margin:12px 0">',wlBtn()+'<div style="display:flex;align-items:center;gap:8px;margin:12px 0">'):wlBtn()+'<div style="height:12px"></div>')};
+/* لوحة المالك: قائمة الانتظار */
+function wlLoad(){if(PTS.wlol)return;var A=itAuth();if(!A)return;PTS.wlol=1;itCall("wlls",{e:A.e,h:A.h}).then(function(r){PTS.wlol=0;PTS.wlo=r&&r.ok?r:{list:[],min:10,groups:[]};render()}).catch(function(){PTS.wlol=0;PTS.wlo={list:[],min:10,groups:[]}})}
+window.wlBox=function(){if(!PTS.wlo){wlLoad();return ""}var D=PTS.wlo,G={};D.list.forEach(function(x){var k=x.trk+"|"+x.lv;(G[k]=G[k]||[]).push(x)});var ks=Object.keys(G);
+  var h='<div class="card"><div style="font-size:18px;font-weight:700">⏳ قائمة الانتظار</div><div class="muted" style="font-size:14px;margin-bottom:8px">إذا بلغ العدد '+D.min+' طلاب في مسار ومستوى، افتح لهم حلقة وانقلهم دفعة واحدة</div>';
+  if(!ks.length)h+='<div class="muted" style="text-align:center;padding:6px">لا أحد في الانتظار</div>';
+  ks.forEach(function(k){var p=k.split("|"),L=G[k],full=L.length>=D.min,l=WLV(p[0]).filter(function(z){return z.k===p[1]})[0]||{n:"المستوى "+p[1],ln:0},op=PTS.wlop===k;
+    h+='<div style="border:2px solid '+(full?'#E24B4A':'#9FE1CB')+';border-radius:12px;padding:10px;margin-bottom:8px;background:'+(full?'#FCEBEB':'#F4FBF8')+'"><button class="btn sec" data-pt="wlop|'+k+'" style="margin:0;background:none;border:0;padding:0;text-align:right;color:#1c1c1a"><b>'+TRK[p[0]]+' · '+lvT(p[0],l)+'</b><div style="font-size:14px;font-weight:400;color:'+(full?'#A32D2D':'#085041')+'">'+L.length+' من '+D.min+(full?' · اكتمل العدد، افتح حلقة':'')+'</div></button>';
+    if(op){h+='<div style="font-size:13px;color:#5F5E5A;margin:6px 0">'+L.map(function(x){return esc(x.nm)+' <span dir="ltr">'+esc(x.ph||"")+'</span>'}).join('<br>')+'</div><div class="muted" style="font-size:13px;margin:6px 0 4px">انقلهم إلى حلقة (أنشئها أولاً وعيّن معلمها، ثم اخترها هنا):</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">'+D.groups.map(function(g){var on=PTS.wlg===g.g;return '<button class="btn'+(on?'':' sec')+'" data-pt="wlg|'+g.g+'" style="margin:0;padding:8px 4px;font-size:14px'+(on?';background:#0F6E56;color:#fff':'')+'">'+esc(g.n)+'<div style="font-size:12px;font-weight:400">'+g.c+' طالباً</div></button>'}).join("")+'</div>'+(PTS.wlg?'<button class="btn" data-pt="wlmv|'+k+'" style="margin-top:8px">'+(PTS.wlcf===k?'اضغط مرة أخرى لتأكيد النقل':'انقل '+L.length+' طالباً إلى الحلقة')+'</button>':'')}
+    h+='</div>'});
+  return h+'<div style="display:flex;gap:6px;align-items:center;margin-top:6px"><span class="muted" style="font-size:14px">عدد الحلقة الجديدة:</span><input id="wlmin" inputmode="numeric" value="'+D.min+'" style="width:70px;font-size:16px;padding:6px"><button class="btn sec" data-pt="wlset" style="margin:0;width:auto;padding:6px 12px">حفظ</button></div></div>'};
+OACT.wlop=function(p){var k=p[1]+"|"+p[2];PTS.wlop=PTS.wlop===k?"":k;PTS.wlg="";PTS.wlcf="";render()};
+OACT.wlg=function(p){PTS.wlg=p[1];PTS.wlcf="";render()};
+OACT.wlmv=function(p){var k=p[1]+"|"+p[2];if(PTS.wlcf!==k){PTS.wlcf=k;render();return}var A=itAuth();itErr("⏳ ينقل…");itCall("wlmv",{e:A.e,h:A.h,g:PTS.wlg,trk:p[1],lv:p[2]}).then(function(r){if(r&&r.ok){ITS.note="✓ نُقل "+r.moved+" طالباً";PTS.wlo=null;PTS.wlop="";PTS.wlg="";PTS.wlcf="";PTS.err="";render()}else itErr("تعذّر النقل")}).catch(function(){itErr(itNet())})};
+OACT.wlset=function(){var A=itAuth(),v=itV("wlmin");itCall("wlset",{e:A.e,h:A.h,min:v}).then(function(r){if(r&&r.ok){PTS.wlo=null;render()}})};
+if(typeof oaPanel==="function"){var _oa=oaPanel;oaPanel=function(){var x=_oa.apply(this,arguments);try{if(OA.d)x+=wlBox()}catch(e){}return x}}
+})();
+
 </script></body>
 </html>
