@@ -1971,6 +1971,9 @@ async function posShiftApi(env, req, me, p, q, br, B) {
     }
     const o = await req.json().catch(() => ({})), noCnt = o.cash == null && o.card == null, cash = posR2(+o.cash), card = posR2(+o.card);
     if (!noCnt && (!(cash >= 0) || !(card >= 0))) return json({ ok: false, err: "num" });
+    /* owner 6 Dec: a shift closes only when the request names that same shift — a handover left in a device's queue, or sent from another account on a shared device, never closes someone else's shift */
+    if (o.sh) { if (String(o.sh) !== cur.id) return json({ ok: false, err: "stale" }); }
+    else if (!me.owner) { const own = await env.DB.prepare("SELECT json_extract(data,'$.st') st FROM docs WHERE col='posshift' AND json_extract(data,'$.by')=? AND json_extract(data,'$.st') IN ('open','joined') ORDER BY at DESC LIMIT 1").bind(me.email).first(); if (own && own.st === "joined") return json({ ok: false, err: "old" }); }
     const now = Date.now();
     const r = (await env.DB.prepare("SELECT data FROM docs WHERE col>=? AND col<=? AND json_extract(data,'$.sh')=?").bind("posinv/" + posDay(cur.openAt - 3 * 864e5), "posinv/" + posDay(now + 3 * 864e5), cur.id).all()).results || [];
     let sa = 0, sc = 0, sd = 0, st = 0, trx = 0, trn = 0, trb = 0, trm = 0, esc = 0, n = 0, rn = 0, sales = 0, ret = 0;
