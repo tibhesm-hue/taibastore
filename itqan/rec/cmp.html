@@ -11,7 +11,7 @@ input{font-size:18px;width:70px;padding:8px;text-align:center}
 pre{white-space:pre-wrap;word-break:break-all;font-size:13px;direction:ltr;text-align:left;margin:0}
 .m{font-size:14px;color:#555}
 </style></head><body>
-<h3 style="margin:0">اختبار دقة التصحيح (للمالك فقط) · النسخة 3</h3>
+<h3 style="margin:0">اختبار دقة التصحيح (للمالك فقط) · النسخة 4</h3>
 <div class="m">اقرأ مقطعاً، ويقارَن ترتيل (على الجوال) مع النموذج الكبير (Groq) بنص المصحف.</div>
 <div class="card">سورة <input id="su" type="number" value="1" min="1" max="114"> من آية <input id="a1" type="number" value="1" min="1"> إلى <input id="a2" type="number" value="7" min="1">
 <button class="b g" id="load">اعرض النص</button><div class="q" id="qt"></div></div>
@@ -59,7 +59,7 @@ function avg(a){return a.length?Math.round(10*a.reduce(function(s,x){return s+x}
 function summary(){var L=log(),o="runs: "+L.length+"\n",G=L.filter(function(r){return r.g}),D=L.filter(function(r){return r.d});
   o+="Groq  letters "+avg(G.map(function(r){return r.gL}))+"%  diacritics "+avg(G.map(function(r){return r.gT}))+"%\n";
   o+="Device letters "+avg(D.map(function(r){return r.dL}))+"%  diacritics "+avg(D.map(function(r){return r.dT}))+"%  (model "+ASRM+")\n";
-  L.forEach(function(r,i){o+=(i+1)+") s"+r.su+":"+r.a+" "+r.dur+"s | G "+(r.gL==null?"x":r.gL+"/"+r.gT)+" | D "+(r.dL==null?"x":r.dL+"/"+r.dT)+" ("+Math.round(r.ds||0)+"s)"+(r.ge?" GERR:"+String(r.ge).slice(0,90):"")+(r.de?" DERR:"+String(r.de).slice(0,90):"")+"\n"});$("sum").textContent=o}
+  L.forEach(function(r,i){o+=(i+1)+") s"+r.su+":"+r.a+" "+r.dur+"s | G "+(r.gL==null?"x":r.gL+"/"+r.gT)+" | D "+(r.dL==null?"x":r.dL+"/"+r.dT)+" ("+Math.round(r.ds||0)+"s)"+(r.ge?" GERR:"+String(r.ge).slice(0,90):"")+(r.de?" DERR:"+String(r.de).slice(0,90):"")+(r.d?"\n   DTXT: "+r.d.slice(0,160):"")+(r.g?"\n   GTXT: "+r.g.slice(0,160):"")+"\n"});$("sum").textContent=o}
 $("cp").onclick=function(){try{navigator.clipboard.writeText($("sum").textContent);$("cp").textContent="تم النسخ"}catch(e){}};
 $("clr").onclick=function(){localStorage.removeItem(LOGK);summary();$("res").style.display="none"};
 summary();$("load").onclick();
