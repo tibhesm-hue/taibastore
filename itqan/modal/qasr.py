@@ -30,27 +30,34 @@ class Q:
     @modal.enter()
     def load(self):
         import torch
-        from transformers import pipeline, GenerationConfig
-        self.p = pipeline("automatic-speech-recognition", model=MODEL,
-                          torch_dtype=torch.float16, device="cuda:0")
+        from transformers import WhisperForConditionalGeneration, WhisperProcessor, GenerationConfig
+        self.proc = WhisperProcessor.from_pretrained(BASE)
+        self.m = WhisperForConditionalGeneration.from_pretrained(MODEL, torch_dtype=torch.float16).to("cuda:0").eval()
         try:
-            g = GenerationConfig.from_pretrained(BASE)
-            self.p.model.generation_config = g
+            self.m.generation_config = GenerationConfig.from_pretrained(BASE)
         except Exception as e:
             print("gen config", e)
 
     @modal.method()
     def go(self, raw: bytes, sr: int):
         import numpy as np
+        import torch
         a = np.frombuffer(raw, dtype=np.float32)
-        x = {"raw": a, "sampling_rate": sr}
-        kw = {"chunk_length_s": 30, "batch_size": 4}
-        try:
-            r = self.p(x, generate_kwargs={"language": "arabic", "task": "transcribe"}, **kw)
-        except Exception as e:
-            print("lang fail", e)
-            r = self.p({"raw": a, "sampling_rate": sr}, **kw)
-        return {"text": (r or {}).get("text", "")}
+        if sr != 16000:
+            n = int(len(a) * 16000 / sr)
+            a = np.interp(np.linspace(0, len(a) - 1, max(n, 1)), np.arange(len(a)), a).astype(np.float32)
+        step = 16000 * 28
+        parts = [a[i:i + step] for i in range(0, max(len(a), 1), step)]
+        parts = [x for x in parts if len(x) > 1600] or [np.zeros(16000, dtype=np.float32)]
+        outs = []
+        for i in range(0, len(parts), 4):
+            ch = parts[i:i + 4]
+            f = self.proc.feature_extractor(ch, sampling_rate=16000, return_tensors="pt").input_features
+            f = f.to("cuda:0", dtype=torch.float16)
+            with torch.no_grad():
+                ids = self.m.generate(f, language="ar", task="transcribe", max_new_tokens=220, num_beams=1)
+            outs += self.proc.batch_decode(ids, skip_special_tokens=True)
+        return {"text": " ".join(t.strip() for t in outs).strip()}
 
 
 @app.function(secrets=[modal.Secret.from_name("itq-qasr")], timeout=180)
