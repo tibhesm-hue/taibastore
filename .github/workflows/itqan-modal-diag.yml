@@ -1,6 +1,10 @@
 # 6 Dec owner: قياس البدء البارد لخادم القرآن الكبير (524)
 name: itqan-modal-diag
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        default: itq-qasr
 permissions:
   contents: read
 jobs:
@@ -16,4 +20,4 @@ jobs:
       - run: pip install -q modal soundfile "numpy<2"
       - name: logs
         run: |
-          timeout 60 modal app logs itq-qasr 2>&1 | grep -E "POST|Error|Traceback|imeout|OOM|memory|cancel|Cancel|terminat|Runner|started|created|fail" | tail -60 || true
+          timeout 60 modal app logs ${{ inputs.app || 'itq-qasr' }} 2>&1 | grep -E "POST|Error|Traceback|imeout|OOM|memory|cancel|Cancel|terminat|Runner|started|created|fail|status|exit|Killed|error" | tail -60 || true
