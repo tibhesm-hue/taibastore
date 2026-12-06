@@ -1992,7 +1992,8 @@ async function posShiftApi(env, req, me, p, q, br, B) {
     /* owner 6 Dec (عاصف توصيل closed twice, 20 s after فوزي's handover, when the shared sales account signed in on the sales laptop): an account that only joined someone's shift, handing over from a device other than the one it joined on, leaves that shift instead of closing it; the shift stays open for its owner */
     if (!me.owner) {
       const ow = await env.DB.prepare("SELECT id,data FROM docs WHERE col='posshift' AND json_extract(data,'$.by')=? AND json_extract(data,'$.st') IN ('open','joined') ORDER BY at DESC LIMIT 1").bind(me.email).first(), od = ow ? JSON.parse(ow.data) : null, dv = String(o.dev || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40);
-      if (od && od.st === "joined" && (!dv || dv !== String(od.dev || ""))) {
+      /* owner 6 Dec («لا تسكر أي وردية إلا بإذن صاحب الوردية»): only the account that opened a shift closes it; an account that joined it only leaves */
+      if (od && od.st === "joined") {
         const lt = Date.now(), nn = await env.DB.prepare("SELECT COUNT(*) c FROM docs WHERE col>=? AND col<=? AND json_extract(data,'$.sh')=? AND json_extract(data,'$.by')=?").bind("posinv/" + posDay(cur.openAt - 3 * 864e5), "posinv/" + posDay(lt + 3 * 864e5), cur.id, me.email).first();
         await env.DB.prepare("UPDATE docs SET data=json_set(data,'$.st','left','$.leftAt',?,'$.leftDev',?), at=?, v=v+1 WHERE col='posshift' AND id=?").bind(lt, dv, lt, ow.id).run();
         return json({ ok: true, left: 1, shift: { u: "خرجت من وردية " + cur.u + " (تبقى مفتوحة له)", n: +(nn && nn.c) || 0, rn: 0 } });
