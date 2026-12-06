@@ -59,7 +59,7 @@ function avg(a){return a.length?Math.round(10*a.reduce(function(s,x){return s+x}
 function summary(){var L=log(),o="runs: "+L.length+"\n",G=L.filter(function(r){return r.g}),D=L.filter(function(r){return r.d});
   o+="Groq  letters "+avg(G.map(function(r){return r.gL}))+"%  diacritics "+avg(G.map(function(r){return r.gT}))+"%\n";
   o+="Device letters "+avg(D.map(function(r){return r.dL}))+"%  diacritics "+avg(D.map(function(r){return r.dT}))+"%  (model "+ASRM+")\n";
-  L.forEach(function(r,i){o+=(i+1)+") s"+r.su+":"+r.a+" "+r.dur+"s | G "+(r.gL==null?"x":r.gL+"/"+r.gT)+" | D "+(r.dL==null?"x":r.dL+"/"+r.dT)+" ("+Math.round(r.ds||0)+"s)\n"});$("sum").textContent=o}
+  L.forEach(function(r,i){o+=(i+1)+") s"+r.su+":"+r.a+" "+r.dur+"s | G "+(r.gL==null?"x":r.gL+"/"+r.gT)+" | D "+(r.dL==null?"x":r.dL+"/"+r.dT)+" ("+Math.round(r.ds||0)+"s)"+(r.ge?" GERR:"+String(r.ge).slice(0,90):"")+(r.de?" DERR:"+String(r.de).slice(0,90):"")+"\n"});$("sum").textContent=o}
 $("cp").onclick=function(){try{navigator.clipboard.writeText($("sum").textContent);$("cp").textContent="تم النسخ"}catch(e){}};
 $("clr").onclick=function(){localStorage.removeItem(LOGK);summary();$("res").style.display="none"};
 summary();$("load").onclick();
