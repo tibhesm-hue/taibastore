@@ -28,7 +28,7 @@ jobs:
           from onnxruntime.quantization import quantize_dynamic,QuantType
           D='itqan/rec/m/QSmall'; os.makedirs(D+'/onnx',exist_ok=True)
           for n in ['encoder_model','decoder_model_merged']:
-              quantize_dynamic('/tmp/ex/%s.onnx'%n, D+'/onnx/%s_quantized.onnx'%n, weight_type=QuantType.QUInt8)
+              quantize_dynamic('/tmp/ex/%s.onnx'%n, D+'/onnx/%s_quantized.onnx'%n, weight_type=QuantType.QUInt8, extra_options={'EnableSubgraph': True})
               print(n, os.path.getsize(D+'/onnx/%s_quantized.onnx'%n))
           for f in os.listdir('/tmp/ex'):
               if f.endswith('.json') or f.endswith('.txt'):
@@ -45,5 +45,5 @@ jobs:
           git config user.email "itqan-bot@users.noreply.github.com"
           git add itqan/rec/m/QSmall
           git commit -m "استذكار: نموذج قرآني متوسط للتجربة" || echo nothing
-          git pull --rebase origin main
-          git push origin HEAD:main
+          S=$(du -sm itqan/rec/m/QSmall | cut -f1); echo "size MB $S"; if [ $S -gt 400 ]; then echo "too big, not pushing"; exit 1; fi
+          for t in 1 2 3 4 5; do git pull --rebase origin main && git push origin HEAD:main && break; sleep 15; done
