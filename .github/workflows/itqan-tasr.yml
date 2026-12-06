@@ -1,0 +1,42 @@
+name: itqan-tasr
+# 7 Dec owner: تجربة نموذج ترتيل على معالج عادي (Modal، بلا كرت شاشة)، وتسليم رابطه لخادم استذكار
+on:
+  push:
+    branches: [main]
+    paths: ["itqan/modal/tasr.py", ".github/workflows/itqan-tasr.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+      MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -q modal "fastapi[standard]" soundfile "numpy<2"
+      - name: deploy
+        run: |
+          set -e
+          QK=$(printf '%s' "$MODAL_TOKEN_SECRET|itq-qasr" | sha256sum | cut -c1-40)
+          echo "::add-mask::$QK"
+          modal deploy itqan/modal/tasr.py 2>&1 | tee /tmp/d.txt
+          U=$(grep -o 'https://[A-Za-z0-9.-]*modal.run' /tmp/d.txt | head -1)
+          echo "url: $U"
+          echo "U=$U" >> $GITHUB_ENV
+          echo "QK=$QK" >> $GITHUB_ENV
+      - name: test (2s of silence, twice: cold then warm)
+        run: |
+          python3 -c "import numpy as np,soundfile as sf;sf.write('/tmp/s.wav',np.zeros(32000,dtype='float32'),16000,subtype='PCM_16')"
+          curl -s -m 600 -X POST "$U/run" -H "x-key: $QK" --data-binary @/tmp/s.wav; echo
+          curl -s -m 600 -X POST "$U/run" -H "x-key: $QK" --data-binary @/tmp/s.wav; echo
+      - name: hand to worker
+        run: |
+          for t in 1 2 3 4 5 6 7 8; do
+            R=$(curl -s -X POST "https://itqan.w-f-almateq.workers.dev/?it=ttseed&k=taj-48132d5dec65" --data-binary "{\"u\":\"$U\",\"k\":\"$QK\"}")
+            echo "$R"; echo "$R" | grep -q '"ok":true' && break; sleep 30
+          done
