@@ -1,0 +1,43 @@
+name: itqan-model
+# 6 Dec owner: نموذج ترتيل (Basira ONNX) يُحفظ داخل موقع استذكار نفسه، فيحمّله الجوال من موقعنا لا من موقع خارجي
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/itqan-model.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: download model files
+        run: |
+          set -e
+          D=itqan/rec/m/Basira
+          mkdir -p $D
+          curl -sL https://huggingface.co/api/models/iqbalaesthetic/Basira/tree/main?recursive=1 -o /tmp/tree.json
+          python3 - <<'EOF'
+          import json,subprocess,os
+          T=json.load(open('/tmp/tree.json'))
+          for f in T:
+              if f.get('type')!='file':continue
+              p=f['path'];sz=f.get('size') or (f.get('lfs') or {}).get('size') or 0
+              print(p,sz)
+              if p.startswith('.') or p.endswith('.md'):continue
+              if p.startswith('onnx/') and not any(x in p for x in ['_quantized','_q4','_fp16','_int8']):continue
+              if sz>95_000_000:print('skip big',p);continue
+              out='itqan/rec/m/Basira/'+p
+              os.makedirs(os.path.dirname(out),exist_ok=True)
+              subprocess.run(['curl','-sL','-o',out,'https://huggingface.co/iqbalaesthetic/Basira/resolve/main/'+p],check=True)
+          EOF
+          ls -laR $D | head -60
+      - name: commit
+        run: |
+          git config user.name "itqan-bot"
+          git config user.email "itqan-bot@users.noreply.github.com"
+          git add itqan/rec/m
+          git commit -m "استذكار: نموذج ترتيل محفوظ في الموقع" || echo nothing
+          git pull --rebase origin main
+          git push origin HEAD:main
