@@ -320,7 +320,7 @@ async function lgWrite(DB,a,o,j,pre){const e=String(o.e||"").trim().toLowerCase(
   else if(["okids","ope","operm","okdel","oren"].includes(a)){R=await lgRootO(DB,oo);if(!R)return;ctx=R.chain[0].n;const pn=pre&&pre.n||"";
     if(a==="okids"){let L=[];try{L=JSON.parse(String(o.names||"[]"))}catch(z){}if(!L.length)return;txt="أضاف: "+L.slice(0,8).join("، ")}
     else if(a==="ope")txt=(o.pe?"وضع إيميل المسؤول لـ«"+pn+"»: "+String(o.pe):"أزال إيميل المسؤول من «"+pn+"»");
-    else if(a==="operm")txt="غيّر صلاحيات «"+pn+"»";else if(a==="okdel")txt="حذف «"+pn+"»";else txt="غيّر اسم «"+pn+"» إلى «"+String(o.n||"")+"»"}
+    else if(a==="operm")txt="غيّر صلاحيات «"+(pn||(o.ck==="r"?R.chain[0].n:""))+"»";else if(a==="okdel")txt="حذف «"+pn+"»";else txt="غيّر اسم «"+pn+"» إلى «"+String(o.n||"")+"»"}
   else if(a==="cset"||a==="cdel"){const sc=a==="cset"?String(o.sc||""):String(pre&&pre.sc||"");if(!/^o:/.test(sc))return;R=await lgRootO(DB,sc.slice(2));if(!R)return;ctx=R.chain[0].n;const dn=a==="cset"?String((o.d&&o.d.n)||""):String(lgPj(pre&&pre.d).n||"");txt=(a==="cset"?"حفظ مسابقة":"حذف مسابقة")+(dn?" «"+dn+"»":"")}
   if(!R||!txt)return;await DB.prepare("CREATE TABLE IF NOT EXISTS itlog (id INTEGER PRIMARY KEY AUTOINCREMENT, root TEXT, at INTEGER, e TEXT, who TEXT, txt TEXT, ctx TEXT)").run();
   await DB.prepare("INSERT INTO itlog (root,at,e,who,txt,ctx) VALUES (?,?,?,?,?,?)").bind(R.root,Date.now(),e,await lgWho(DB,e,o.pn),txt.slice(0,300),String(ctx||"").slice(0,80)).run()}
