@@ -1,5 +1,4 @@
 {
-  "_attn_implementation_autoset": true,
   "_name_or_path": "AsemBadr/whisper-small-final",
   "activation_dropout": 0.0,
   "activation_function": "gelu",
@@ -8,7 +7,10 @@
     "WhisperForConditionalGeneration"
   ],
   "attention_dropout": 0.0,
-  "begin_suppress_tokens": null,
+  "begin_suppress_tokens": [
+    220,
+    50257
+  ],
   "bos_token_id": 50257,
   "classifier_proj_size": 256,
   "d_model": 768,
@@ -45,7 +47,7 @@
   "mask_time_length": 10,
   "mask_time_min_masks": 2,
   "mask_time_prob": 0.05,
-  "max_length": null,
+  "max_length": 448,
   "max_source_positions": 1500,
   "max_target_positions": 448,
   "median_filter_width": 7,
@@ -54,7 +56,8 @@
   "num_mel_bins": 80,
   "pad_token_id": 50257,
   "scale_embedding": false,
-  "transformers_version": "4.46.3",
+  "suppress_tokens": [],
+  "transformers_version": "4.40.2",
   "use_cache": true,
   "use_weighted_layer_sum": false,
   "vocab_size": 51865
