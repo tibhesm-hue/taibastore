@@ -1405,6 +1405,20 @@ async function posApi(env, req, me, p, q) {
     }
     return json({ ok: true, f, t, list });
   }
+  /* owner 6 Dec: the home squares نقدي / شبكة / آجل open their invoices for the chosen period and branch */
+  if (p === "/api/pos/paylist") {
+    if (!me.owner) return json({ ok: false }, 403);
+    const re = /^\d{4}-\d{2}-\d{2}$/, f = re.test(q.get("f") || "") ? q.get("f") : posDay(), t = re.test(q.get("t") || "") ? q.get("t") : f, m = String(q.get("m") || ""), bq = String(q.get("br") || "all");
+    if (!["cash", "card", "aj"].includes(m)) return json({ ok: false, err: "m" }, 400);
+    const r = (await env.DB.prepare("SELECT data FROM docs WHERE col>=? AND col<=?").bind("posinv/" + f, "posinv/" + t).all()).results || [], list = [];
+    for (const x of r) {
+      const d = JSON.parse(x.data); if (!d || !d.day || d.day < f || d.day > t) continue; if (bq !== "all" && d.br !== bq) continue;
+      const amt = posR2(+d[m] || 0); if (!amt) continue;
+      list.push({ no: d.no, day: d.day, t: d.t || "", u: d.u || "", br: d.br || "", amt, total: posR2(+d.total || 0), part: posR2(+d.total || 0) !== amt ? 1 : 0, ret: d.kind === "ret" ? 1 : 0, cust: d.cust || "" });
+    }
+    list.sort((a, b) => (b.day + b.t).localeCompare(a.day + a.t));
+    return json({ ok: true, f, t, list });
+  }
   if (p === "/api/pos/xfimg") { const id = String(q.get("id") || ""); if (!/^x[a-f0-9]{20}$/.test(id)) return json({ ok: false }, 400); const r = await getAsset(env, "xf:" + id); return r || json({ ok: false }, 404); }
   if (p === "/api/pos/day") {
     const dq = /^\d{4}-\d{2}-\d{2}$/.test(q.get("d") || "") ? q.get("d") : "", day = dq || posDay(), own = !!me.owner;

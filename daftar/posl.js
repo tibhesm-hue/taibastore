@@ -149,8 +149,8 @@
     if (A !== "shop" && dl.f > 0) { var cd = CM ? (CM.cut.del || {}) : null, fd = CM && CM.full ? (CM.full.del || {}) : null;
       out += svCard("رسوم التوصيل", f2(dl.f), cd ? svPct(dl.f, cd.f) : "", [(dl.fn || 0) + " طلب · ضمن مبيعات التوصيل", cd ? lb + " " + f2(cd.f) + (fd ? " · أمس كامل " + f2(fd.f) + " · " + (fd.fn || 0) + " طلب" : "") : ""], "", false, true, true); }
     out += '<div style="grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px">'
-      + svPay("نقدي", f2(a.cash), c ? svPct(a.cash, c.cash) : "") + svPay("شبكة", f2(a.card), c ? svPct(a.card, c.card) : "")
-      + svPay("تحويل", f2(a.tr || 0), c ? svPct(a.tr || 0, c.tr, SV.xo) : "", "svx", !!SV.xo) + svPay("آجل", f2(a.aj || 0), c ? svPct(a.aj || 0, c.aj) : "") + '</div>';
+      + svPay("نقدي", f2(a.cash), c ? svPct(a.cash, c.cash, SV.po === "cash") : "", "svpm=\"cash\" data-x", SV.po === "cash") + svPay("شبكة", f2(a.card), c ? svPct(a.card, c.card, SV.po === "card") : "", "svpm=\"card\" data-x", SV.po === "card")
+      + svPay("تحويل", f2(a.tr || 0), c ? svPct(a.tr || 0, c.tr, SV.xo) : "", "svx", !!SV.xo) + svPay("آجل", f2(a.aj || 0), c ? svPct(a.aj || 0, c.aj, SV.po === "aj") : "", "svpm=\"aj\" data-x", SV.po === "aj") + '</div>';
     return out;
   }
   function svX12(t) { t = String(t || ""); if (t.length < 5) return ""; var x = +t.slice(0, 2); return (x % 12 || 12) + ":" + t.slice(3, 5) + (x < 12 ? " ص" : " م"); }
@@ -170,6 +170,24 @@
     });
     return h;
   }
+  /* owner 6 Dec: tapping نقدي / شبكة / آجل opens that method's invoices for the same period and branch under the squares (like تحويل) */
+  function svPHtml(R, one, A) {
+    if (!SV.po) return "";
+    var k = SV.po + "|" + R.f + "|" + R.t + "|" + A;
+    if (!SV.pl || SV.pk !== k) return '<p class="empty">⏳ يحمّل…</p>';
+    var L = SV.pl, tot = 0, nm = { cash: "النقدي", card: "الشبكة", aj: "الآجل" }[SV.po]; L.forEach(function (x) { tot += +x.amt || 0; });
+    var h = '<div class="small muted" style="margin:10px 0 0">' + (L.length ? "فواتير " + nm + " " + L.length + " · " + f2(tot) : "ما فيه فواتير " + nm) + '</div>';
+    L.forEach(function (x) {
+      var top = SV.po === "aj" ? esc(x.cust || "—") : (x.ret ? "مرتجع " + esc(x.no) : "فاتورة " + esc(x.no));
+      var sub = (SV.po === "aj" ? (x.ret ? "مرتجع " : "فاتورة ") + esc(x.no) + " · " : "") + (one ? "" : svDm(x.day) + " · ") + svX12(x.t) + (x.u ? " · " + esc(x.u) : "") + (x.part ? " · جزء من " + f2(x.total) : "");
+      h += '<div style="background:#fff;border:1.5px solid #e0ddd4;border-radius:18px;padding:9px 12px;margin-top:6px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><b style="font-size:15px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + top + '</b><b style="font-size:15px;direction:ltr;white-space:nowrap' + (x.amt < 0 ? ";color:#b03a2e" : "") + '">' + f2(x.amt) + '</b></div><div class="small muted" style="margin-top:2px">' + sub + '</div></div>';
+    });
+    return h;
+  }
+  function svPLoad() {
+    var R = svRange(), A = svAcc(), m = SV.po, k = m + "|" + R.f + "|" + R.t + "|" + A; if (!m || SV.pb) return; SV.pb = true; svDraw();
+    fetch("/api/pos/paylist?m=" + m + "&br=" + A + "&f=" + R.f + "&t=" + R.t, { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) { if (j && j.ok) { SV.pl = j.list || []; SV.pk = k; } }).catch(function () { }).then(function () { SV.pb = false; svDraw(); });
+  }
   function svXLoad() {
     var R = svRange(), k = R.f + "|" + R.t; if (SV.xb) return; SV.xb = true;
     fetch("/api/pos/xflist?f=" + R.f + "&t=" + R.t, { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) { if (j && j.ok) { SV.xl = j.list || []; SV.xk = k; } }).catch(function () { }).then(function () { SV.xb = false; svDraw(); });
@@ -185,8 +203,9 @@
     if (one && SV.hy && SV.hyk === R.f) { var isT = R.f === td, nt = new Date(Date.now() + 3 * 3600e3).toISOString().slice(11, 19); CM = { cut: svYsum(SV.hy, isT ? nt : ""), full: isT ? svYsum(SV.hy, "") : null }; lbCut = isT ? "أمس لنفس الساعة" : "اليوم السابق"; }
     else if (!one && SV.pv && SV.pvk === SV.key && SV.pv.all) { CM = { cut: { all: SV.pv.all, shop: (SV.pv.br && SV.pv.br.shop) || {}, del: (SV.pv.br && SV.pv.br.del) || {} }, full: null }; lbCut = "الفترة السابقة"; }
     if (SV.xo && SV.xk !== R.f + "|" + R.t && !SV.xb) svXLoad();
+    if (SV.po && SV.pk !== SV.po + "|" + R.f + "|" + R.t + "|" + A && !SV.pb) svPLoad();
     var h = '<div class="small muted" style="margin:0 0 6px">' + svDm(R.f) + (one ? "" : " – " + svDm(R.t)) + (XS.any ? " · يشمل سمارت لايف قبل التحويل" : "") + ' · محدّث ' + (function (t) { var d = new Date(t), h = d.getHours(); return (h % 12 || 12) + ":" + String(d.getMinutes()).padStart(2, "0") + ":" + String(d.getSeconds()).padStart(2, "0") + (h < 12 ? " ص" : " م"); })(SV.got || Date.now()) + '</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'
-      + svHome(a, sh, dl, A, one, dys, CM, lbCut) + '</div>' + svXHtml(R, one)
+      + svHome(a, sh, dl, A, one, dys, CM, lbCut) + '</div>' + svXHtml(R, one) + svPHtml(R, one, A)
       + '<a class="btn sm ghost" href="/pos/" style="display:block;margin-top:8px;text-align:center">فتح نقاط البيع</a>';
     if (pb.__h !== h) { pb.innerHTML = h; pb.__h = h; }
     svChart();
@@ -222,7 +241,8 @@
     if (el.__h !== h) { el.innerHTML = h; el.__h = h; var sx = el.querySelector(".scroll-x"); if (sx && SV.sk !== SV.key) { SV.sk = SV.key; sx.scrollLeft = -1e6; } }
   }
   document.addEventListener("click", function (e) {
-    var xb = e.target.closest && e.target.closest("[data-svx]"); if (xb) { SV.xo = !SV.xo; if (SV.xo) svXLoad(); else svDraw(); return; }
+    var xb = e.target.closest && e.target.closest("[data-svx]"); if (xb) { SV.xo = !SV.xo; SV.po = ""; if (SV.xo) svXLoad(); else svDraw(); return; }
+    var pm = e.target.closest && e.target.closest("[data-svpm]"); if (pm) { var mk = pm.getAttribute("data-svpm"); SV.po = SV.po === mk ? "" : mk; SV.xo = false; if (SV.po) svPLoad(); else svDraw(); return; }
     var xi = e.target.closest && e.target.closest("[data-svxi]"); if (xi) { var xid = xi.getAttribute("data-svxi"); SV.xi = SV.xi === xid ? null : xid; svDraw(); return; }
     var b = e.target.closest && e.target.closest("[data-svbr]"); if (b) { var k = b.getAttribute("data-svbr"); svSetAcc(svAcc() === k ? "all" : k); SV.tap = -1; setTimeout(svDraw, 50); return; }
     var g = e.target.closest && e.target.closest("[data-svbar]"); if (g) { var i = +g.getAttribute("data-svbar"); SV.tap = SV.tap === i ? -1 : i; svChart(); }
