@@ -25,9 +25,6 @@ function hkHtml(c){if(!c||!c.n)return "";if(!c.errs.length)return '<div class="m
   var k=c.errs.length,t=k===1?"خطأ واحد":k===2?"خطآن":k+(k<=10?" أخطاء":" خطأً"),h='<div class="card" style="text-align:right"><div style="font-weight:700;color:#854F0B;font-size:17px">الحركات: '+t+'</div>';
   c.errs.slice(0,15).forEach(function(e){h+='<div style="background:#FAEEDA;border-radius:8px;padding:10px 12px;margin-top:8px"><div style="font-size:22px;line-height:1.9">'+esc(e.w)+'</div><div style="font-size:15px;color:#2C2C2A">قلتَ <b>'+HKNM[e.vh]+'</b> على '+(HKLT[e.l]||"الحرف")+'، والصواب <b>'+HKNM[e.ve]+'</b><span style="color:#888780;font-size:13px"> (الآية '+e.a+')</span></div></div>'});
   if(k>15)h+='<div class="m">… و'+(k-15)+' مواضع أخرى</div>';return h+'</div>'}
-async function hkCall(p,ms){var ac=new AbortController(),tm=setTimeout(function(){ac.abort()},ms);try{var r=await fetch(HKU,{method:"POST",body:wav16(p),signal:ac.signal});if(!r.ok)return null;return await r.json()}catch(e){return null}finally{clearTimeout(tm)}}
-function hkWarm(){if(!HKON||navigator.onLine===false)return;try{hkCall(new Float32Array(16000),60000)}catch(e){}}
-if(HKON)setTimeout(hkWarm,2500);
 
 var $=function(i){return document.getElementById(i)},lg=function(t){$("log").textContent=t};
 function p3(n){return String(n).padStart(3,"0")}
