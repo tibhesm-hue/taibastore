@@ -29,7 +29,7 @@ jobs:
           echo "url: $U"
           echo "U=$U" >> $GITHUB_ENV
           echo "QK=$QK" >> $GITHUB_ENV
-      - name: test (2s of silence, twice: cold then warm)
+      - name: "test (2s of silence, twice, cold then warm)"
         run: |
           python3 -c "import numpy as np,soundfile as sf;sf.write('/tmp/s.wav',np.zeros(32000,dtype='float32'),16000,subtype='PCM_16')"
           curl -s -m 600 -X POST "$U/run" -H "x-key: $QK" --data-binary @/tmp/s.wav; echo
