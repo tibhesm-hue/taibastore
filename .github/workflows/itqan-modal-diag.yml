@@ -1,4 +1,4 @@
-# 6 Dec owner: تشخيص خطأ خادم القرآن الكبير (Internal Server Error)
+# 6 Dec owner: فحص أن صفحة التجربة تُخدَّم من الموقع
 name: itqan-modal-diag
 on: workflow_dispatch
 permissions:
@@ -6,16 +6,8 @@ permissions:
 jobs:
   diag:
     runs-on: ubuntu-latest
-    env:
-      MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
-      MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
     steps:
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-      - run: pip install -q modal soundfile "numpy<2"
-      - name: via worker
-        run: |
-          python3 -c "import numpy as np,soundfile as sf;sf.write('/tmp/s.wav',np.random.randn(16000*8).astype('float32')*0.05,16000,subtype='PCM_16')"
-          ls -l /tmp/s.wav
-          curl -s -m 300 -i -X POST "https://itqan.w-f-almateq.workers.dev/?it=qasr&k=taj-48132d5dec65" -H "Origin: https://tibhesm-hue.github.io" -H "content-type: audio/wav" --data-binary @/tmp/s.wav | head -c 900; echo
+      - run: |
+          for f in t12 cmp; do
+            echo "== $f"; curl -s -o /tmp/p.html -w "%{http_code} %{size_download}\n" "https://tibhesm-hue.github.io/taibastore/itqan/rec/$f.html?x=$RANDOM"; grep -o "<title>[^<]*" /tmp/p.html
+          done
