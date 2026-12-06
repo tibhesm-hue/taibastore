@@ -14,11 +14,8 @@ jobs:
         with:
           python-version: "3.11"
       - run: pip install -q modal soundfile "numpy<2"
-      - name: call and logs
+      - name: via worker
         run: |
-          QK=$(printf '%s' "$MODAL_TOKEN_SECRET|itq-qasr" | sha256sum | cut -c1-40)
-          echo "::add-mask::$QK"
-          python3 -c "import numpy as np,soundfile as sf;sf.write('/tmp/s.wav',np.zeros(32000,dtype='float32'),16000,subtype='PCM_16')"
-          curl -s -m 400 -X POST "https://amalmateq1--itq-qasr-web.us-east.modal.run/run" -H "x-key: $QK" --data-binary @/tmp/s.wav; echo
-          sleep 5
-          timeout 60 modal app logs itq-qasr 2>&1 | tail -80 || true
+          python3 -c "import numpy as np,soundfile as sf;sf.write('/tmp/s.wav',np.random.randn(16000*8).astype('float32')*0.05,16000,subtype='PCM_16')"
+          ls -l /tmp/s.wav
+          curl -s -m 300 -i -X POST "https://itqan.w-f-almateq.workers.dev/?it=qasr&k=taj-48132d5dec65" -H "Origin: https://tibhesm-hue.github.io" -H "content-type: audio/wav" --data-binary @/tmp/s.wav | head -c 900; echo
