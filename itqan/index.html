@@ -3220,7 +3220,7 @@ function okAgo(t){if(!t)return "لم يُستعمل";var m=Math.round((Date.now(
 function okBox(){var h='<button class="btn sec" data-pt="okt" style="margin:0 0 10px;font-weight:700">🔑 مفاتيح المطابقة</button>';if(!OK2.open)return h;
   if(!OK2.d)return h+'<div class="muted" style="text-align:center;margin-bottom:10px">⏳ لحظة…</div>';
   var nk=OK2.nk||[],gl=OK2.gl||[],tb=OK2.tb||(nk.length?"n":"k"),B=function(pt,t,on){return '<button class="btn'+(on?'':' sec')+'" data-pt="'+pt+'" style="margin:0;padding:12px 4px;font-size:16px;font-weight:700'+(on?';background:#0F6E56;color:#fff':';background:#E1F5EE;color:#04342C;border:2px solid #0F6E56')+'">'+t+'</button>'};
-  h+='<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">'+B("okb|n","بلا مفتاح ("+nk.length+")",tb==="n")+B("okb|k","المفاتيح المسجّلة ("+OK2.d.length+")",tb==="k")+'</div>';
+  h+=sTabs([["okb|n","بلا مفتاح ("+nk.length+")",tb==="n"],["okb|k","المفاتيح المسجّلة ("+OK2.d.length+")",tb==="k"]]);
   var S={ok:["✓ يعمل","#0F6E56"],bad:["✗ باطل","#A32D2D"],lim:["⏳ وصل حدّه","#854F0B"],err:["؟ لم يُفحص","#5F5E5A"],"":["؟ لم يُفحص","#5F5E5A"]};
   if(tb==="k"){h+='<div style="background:#fff;border:1.5px solid #D3D1C7;border-radius:12px;padding:8px 10px;margin-bottom:10px">';
     if(!OK2.d.length)h+='<div class="muted" style="text-align:center">لا مفاتيح مسجّلة</div>';
@@ -3235,13 +3235,15 @@ function okBox(){var h='<button class="btn sec" data-pt="okt" style="margin:0 0 
     L.forEach(function(x){h+='<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid #eee;padding:6px 0"><div><b style="font-size:15px">'+esc(x.n)+'</b><div class="muted" style="font-size:13px">بلا مفتاح'+(G.nf?' · يُصحَّح بالمفتاح المشترك':'')+'</div></div>'+add("oka|"+G.g+"|"+x.i,"➕ أضف مفتاح")+'</div>'+form(G.g,x.i,x.n)});
     h+='</div>'});
   return h}
+/* 6 Dec owner («ابنه»): التبويب الفرعي داخل البطاقة شريط رمادي أصغر بلا أيقونة، يتميّز عن المربعات الرئيسية */
+function sTabs(L){return '<div style="display:flex;background:#EEEDE8;border-radius:10px;padding:3px;gap:3px;margin:0 0 12px">'+L.map(function(x){return '<button data-pt="'+x[0]+'" style="flex:1;border:0;margin:0;padding:9px 2px;border-radius:8px;font-family:inherit;font-size:14px;cursor:pointer;'+(x[2]?'background:#fff;color:#0F6E56;font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.15)':'background:transparent;color:#444;font-weight:500')+'">'+x[1]+'</button>'}).join('')+'</div>'}
 function jBtn(pt,t,on){return '<button class="btn'+(on?'':' sec')+'" data-pt="'+pt+'" style="margin:0;padding:10px 4px;font-size:15px'+(on?';background:#0F6E56;color:#fff':'')+'">'+t+'</button>'}
 OACT.okb=function(p){OK2.tb=p[1];OK2.f=null;render()};
 OACT.oka=function(p){var F=OK2.f;OK2.f=(F&&F.g===p[1]&&F.i===(p[2]||""))?null:{g:p[1],i:p[2]||"",m:p[2]?"s":"f"};PTS.err="";render();setTimeout(function(){var t=document.getElementById("okin");if(t)t.focus()},50)};
 OACT.okm=function(p){if(!OK2.f)return;OK2.f.k=itV("okin");OK2.f.m=p[1];render()};
 OACT.oks=function(){var A=itAuth(),F=OK2.f;if(!A||!F)return;var k=String(itV("okin")||"").replace(/\s+/g,"");F.k=k;if(!/^gsk_[A-Za-z0-9]{20,}$/.test(k))return itErr("الصق المفتاح كاملاً، يبدأ بـ gsk_");itErr("⏳ يفحص المفتاح…");itCall("okadd",{e:A.e,h:A.h,g:F.g,i:F.m==="f"?"":F.i,m:F.m==="f"?"f":"s",k:k}).then(function(r){if(r&&r.ok){OK2.f=null;PTS.err="";ITS.note="✓ أُضيف المفتاح";okLoad(0)}else itErr(r&&r.err==="dup"?"هذا المفتاح مستعمل عند غيره، فأنشئ مفتاحاً جديداً":r&&r.err==="key"?"المفتاح لا يعمل، فانسخه من جديد من موقع Groq":r&&r.err==="locked"?"لهذا الطالب مفتاح من قبل، ولا يُعدَّل":r&&r.err==="max"?"وصلت الحلقة أقصى عدد للمفاتيح المشتركة (10)":"تعذّر الحفظ")}).catch(function(){itErr(itNet())})};
 
-(function(){var _a=OVW.acc;OVW.acc=function(){var h=_a.apply(this,arguments),A=itAuth();if(!A||OAE.indexOf(A.e)<0)return h;var M=window.__accMode;if(M==="k"){if(!OK2.open){OK2.open=1;if(!OK2.d)setTimeout(function(){okLoad(0)},0)}return okBox().replace(/^<button class="btn sec" data-pt="okt"[^>]*>[\s\S]*?<\/button>/,"")+h}return (M?"":okBox())+h};try{TVW.acc=OVW.acc}catch(e){}})();
+(function(){var _a=OVW.acc;OVW.acc=function(){var h=_a.apply(this,arguments),A=itAuth();if(!A||OAE.indexOf(A.e)<0)return h;var M=window.__accMode;if(M==="k"){if(!OK2.open){OK2.open=1;if(!OK2.d)setTimeout(function(){okLoad(0)},0)}return '<div style="background:#fff;border:1.5px solid #D3D1C7;border-radius:14px;padding:12px;margin-bottom:12px">'+okBox().replace(/^<button class="btn sec" data-pt="okt"[^>]*>[\s\S]*?<\/button>/,"")+'</div>'+h}return (M?"":okBox())+h};try{TVW.acc=OVW.acc}catch(e){}})();
 var R0=itRoute;itRoute=function(){var S=PTS.gs,p=S&&S.pend&&window.ITG;R0.apply(this,arguments);var r0=arguments[0];try{var Ax=itAuth();if(r0&&r0.mine&&r0.mine.sup&&Ax)localStorage.setItem("itqSup",Ax.e);else if(r0&&r0.mine)localStorage.removeItem("itqSup")}catch(e){}if(!p&&r0&&r0.mine&&r0.mine.sup&&!window.ITG&&!window.ITO){PTS.v="acc";render()}if(p&&itAuth()){PTS.v="gself";render();setTimeout(function(){gsSend(1)},50)}};
 })();
 </script><script>(function(){
