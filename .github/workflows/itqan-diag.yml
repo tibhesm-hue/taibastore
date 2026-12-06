@@ -1,0 +1,16 @@
+name: itqan-diag
+# قراءة سجل أعطال التسجيل/التصحيح (للمراجعة فقط، لا يغيّر شيئاً)
+on:
+  workflow_dispatch:
+jobs:
+  d:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl -s -X POST "https://itqan.w-f-almateq.workers.dev/?it=uperl&k=taj-48132d5dec65" -H "content-type: text/plain" --data '{"e":"a@b.co"}' | python3 -c "
+          import json,sys,datetime
+          j=json.load(sys.stdin)
+          for x in j.get('r',[])[:40]:
+              t=datetime.datetime.utcfromtimestamp(x['at']/1000)+datetime.timedelta(hours=3)
+              print(t.strftime('%m-%d %H:%M'),x.get('sid'),x.get('d'),x.get('st'),x.get('on'),x.get('m'),'|',(x.get('ua') or '')[:40])
+          "
