@@ -14,3 +14,6 @@ jobs:
               t=datetime.datetime.utcfromtimestamp(x['at']/1000)+datetime.timedelta(hours=3)
               print(t.strftime('%m-%d %H:%M'),x.get('sid'),x.get('d'),x.get('st'),x.get('on'),x.get('m'),'|',(x.get('ua') or '')[:40])
           "
+      - name: audio CORS
+        run: |
+          for u in https://everyayah.com/data/Minshawy_Teacher_128kbps/038001.mp3 https://mirrors.quranicaudio.com/everyayah/Minshawy_Teacher_128kbps/038001.mp3 https://mirrors.quranicaudio.com/everyayah/Husary_Muallim_128kbps/038001.mp3; do echo "== $u"; curl -s -m 20 -o /dev/null -D - -H "Origin: https://tibhesm-hue.github.io" "$u" | grep -i -E "^HTTP|access-control|content-length|content-type"; done
