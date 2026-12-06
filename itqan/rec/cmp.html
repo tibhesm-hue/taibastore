@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>اختبار دقة التصحيح</title>
+<title>اختبار دقة التصحيح v12</title>
 <style>
 body{font-family:system-ui,sans-serif;margin:0;padding:14px;background:#faf8f3;color:#222;line-height:1.7}
 .card{background:#fff;border:1px solid #ddd;border-radius:10px;padding:12px;margin:10px 0}
@@ -54,7 +54,9 @@ var TASR=null;
 async function turbo(pcm,say){if(!navigator.gpu)throw new Error("no WebGPU");var tf=await import(new URL("lib/transformers.min.js",location.href).href);
   if(!TASR){say("يحمّل النموذج الكبير (مرة واحدة، نحو 760 م.ب)...");tf.env.allowLocalModels=false;TASR=await tf.pipeline("automatic-speech-recognition","Aymencca/whisper-turbo-coran-onnx",{device:"webgpu",dtype:{encoder_model:"q4",decoder_model_merged:"q4"},progress_callback:function(p){if(p&&p.status==="progress"&&p.total)say("يحمّل النموذج الكبير "+Math.round(p.loaded/1048576)+" من "+Math.round(p.total/1048576)+" م.ب")}})}
   say("النموذج الكبير يحلل...");var t0=performance.now(),o;try{o=await TASR(pcm,{chunk_length_s:30,stride_length_s:5,max_new_tokens:400,language:"arabic",task:"transcribe"})}catch(e){o=await TASR(pcm,{chunk_length_s:30,stride_length_s:5,max_new_tokens:400})}return{t:(o&&o.text)||"",s:(performance.now()-t0)/1000}}
-async function qsrv(pcm){var t0=performance.now(),r=await fetch("https://itqan.w-f-almateq.workers.dev/?it=qasr&k=taj-48132d5dec65",{method:"POST",body:wav16(pcm)}),j=await r.json();if(!r.ok||j.error)throw new Error("HTTP "+r.status+" "+(j.error||""));return{t:j.text||"",s:(performance.now()-t0)/1000}}
+async function qsrv(pcm){for(var n=0;;n++){try{return await qsrv1(pcm)}catch(e){if(n>=1||/HTTP/.test(String(e.message)))throw e;await new Promise(function(r){setTimeout(r,3000)})}}}
+try{setTimeout(function(){qsrv1(new Float32Array(16000)).catch(function(){})},1500)}catch(e){}
+async function qsrv1(pcm){var t0=performance.now(),r=await fetch("https://itqan.w-f-almateq.workers.dev/?it=qasr&k=taj-48132d5dec65",{method:"POST",body:wav16(pcm)}),j=await r.json();if(!r.ok||j.error)throw new Error("HTTP "+r.status+" "+(j.error||""));return{t:j.text||"",s:(performance.now()-t0)/1000}}
 async function groq(pcm){var fd=new FormData();fd.append("file",new File([wav16(pcm)],"t.wav",{type:"audio/wav"}));fd.append("model","whisper-large-v3");fd.append("language","ar");var t0=performance.now(),r=await fetch("https://itqan.w-f-almateq.workers.dev/?it=asr&k=taj-48132d5dec65",{method:"POST",body:fd}),j=await r.json();if(!r.ok||j.error)throw new Error("HTTP "+r.status+" "+(j.error||""));return{t:j.text||"",s:(performance.now()-t0)/1000}}
 $("load").onclick=async function(){var su=+$("su").value,a=+$("a1").value,z=+$("a2").value;try{var J=await (await fetch("q/"+su+".json")).json();EXP=J.slice(a-1,z).join(" ");$("qt").textContent=EXP}catch(e){$("qt").textContent="تعذّر تحميل النص";EXP=""}};
 var mr=null,ch=[],stream=null;
