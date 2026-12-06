@@ -1,0 +1,20 @@
+name: itqan-probe
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: list candidate model sizes
+        run: |
+          for R in Aymencca/whisper-turbo-coran-onnx tarteel-ai/whisper-base-ar-quran naazimsnh02/whisper-large-v3-turbo-ar-quran; do
+            echo "== $R"
+            curl -sL "https://huggingface.co/api/models/$R/tree/main?recursive=1" | python3 -c "
+          import json,sys
+          for f in json.load(sys.stdin):
+              if f.get('type')=='file':
+                  print(f['path'], (f.get('lfs') or {}).get('size') or f.get('size'))
+          "
+          done
