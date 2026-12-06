@@ -1,5 +1,5 @@
 name: itqan-small
-# 6 Dec owner: نموذج قرآني متوسط (Whisper Small مضبوط للقرآن) يُحوَّل ويُضغط ويُحفظ أجزاءً في موقع استذكار للتجربة
+# v2 (compatible exporter). 6 Dec owner: نموذج قرآني متوسط (Whisper Small مضبوط للقرآن) يُحوَّل ويُضغط ويُحفظ أجزاءً في موقع استذكار للتجربة
 on:
   push:
     branches: [main]
@@ -16,7 +16,7 @@ jobs:
         with:
           python-version: "3.11"
       - name: install
-        run: pip install -q "optimum[onnxruntime]==1.23.3" "transformers==4.46.3" "onnx" "onnxruntime==1.20.1" "torch==2.4.1" --extra-index-url https://download.pytorch.org/whl/cpu
+        run: pip install -q "optimum[onnxruntime]==1.19.2" "transformers==4.40.2" "onnx==1.16.1" "onnxruntime==1.18.1" "torch==2.2.2" "numpy<2" --extra-index-url https://download.pytorch.org/whl/cpu
       - name: export + quantize
         run: |
           set -e
@@ -26,7 +26,7 @@ jobs:
           python3 - <<'EOF'
           import os,shutil,json
           from onnxruntime.quantization import quantize_dynamic,QuantType
-          D='itqan/rec/m/QSmall'; os.makedirs(D+'/onnx',exist_ok=True)
+          D='itqan/rec/m/QSmall'; shutil.rmtree(D,ignore_errors=True); os.makedirs(D+'/onnx',exist_ok=True)
           for n in ['encoder_model','decoder_model_merged']:
               quantize_dynamic('/tmp/ex/%s.onnx'%n, D+'/onnx/%s_quantized.onnx'%n, weight_type=QuantType.QUInt8, extra_options={'EnableSubgraph': True})
               print(n, os.path.getsize(D+'/onnx/%s_quantized.onnx'%n))
@@ -38,12 +38,13 @@ jobs:
           curl -sL -o itqan/rec/m/QSmall/generation_config.json https://huggingface.co/openai/whisper-small/resolve/main/generation_config.json
           cd itqan/rec/m/QSmall/onnx
           for f in *.onnx; do s=$(stat -c%s $f); if [ $s -gt 47000000 ]; then split -b 45M -d $f $f.part; rm $f; fi; done
+          python3 -c "import os,json;print(json.dumps({f.split('.onnx')[0]:len([x for x in os.listdir('.') if x.startswith(f.split('.onnx')[0]+'.onnx')]) for f in os.listdir('.')}))" > ../parts.json; cat ../parts.json
           ls -la
       - name: commit
         run: |
           git config user.name "itqan-bot"
           git config user.email "itqan-bot@users.noreply.github.com"
-          git add itqan/rec/m/QSmall
+          git add -A itqan/rec/m/QSmall
           git commit -m "استذكار: نموذج قرآني متوسط للتجربة" || echo nothing
           S=$(du -sm itqan/rec/m/QSmall | cut -f1); echo "size MB $S"; if [ $S -gt 400 ]; then echo "too big, not pushing"; exit 1; fi
           for t in 1 2 3 4 5; do git pull --rebase origin main && git push origin HEAD:main && break; sleep 15; done
