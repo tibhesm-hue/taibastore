@@ -1,8 +1,10 @@
-/* v4: الصفحة تُجلب من الشبكة دائماً حتى يصل كل تحديث فوراً؛ وإذا تأخر النت أكثر من ثانية ونصف تُفتح آخر نسخة محفوظة بدل التعليق */
+/* v5: + ملفات المطابقة بلا نت. v4: الصفحة تُجلب من الشبكة دائماً حتى يصل كل تحديث فوراً؛ وإذا تأخر النت أكثر من ثانية ونصف تُفتح آخر نسخة محفوظة بدل التعليق */
 const C='itq-pages';
 self.addEventListener('install',e=>self.skipWaiting());
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET')return;const u=new URL(r.url);if(u.origin!==location.origin)return;
+  /* v5 (6 Dec owner «تحمله بلا نت»): ملفات ترتيل ومكتبته ونصوص السور تُحفظ في الجوال وتُقرأ منه، فتعمل المطابقة بلا نت */
+  if(/\/itqan\/rec\/(lib|m|q)\//.test(u.pathname)){e.respondWith((async()=>{const c=await caches.open('itq-dev');const k=u.origin+u.pathname;const o=await c.match(k);if(o)return o;const res=await fetch(r);if(res&&res.ok)try{await c.put(k,res.clone())}catch(x){}return res})());return}
   if(!(r.mode==='navigate'||/\.html$/.test(u.pathname)||u.pathname.endsWith('/')))return;
   const key=u.origin+u.pathname;
   e.respondWith((async()=>{
