@@ -11,7 +11,7 @@ input{font-size:18px;width:70px;padding:8px;text-align:center}
 pre{white-space:pre-wrap;word-break:break-all;font-size:13px;direction:ltr;text-align:left;margin:0}
 .m{font-size:14px;color:#555}
 </style></head><body>
-<h3 style="margin:0">اختبار دقة التصحيح (للمالك فقط) · النسخة 9</h3>
+<h3 style="margin:0">اختبار دقة التصحيح (للمالك فقط) · النسخة 10</h3>
 <div class="m">اقرأ مقطعاً، ويقارَن ترتيل (على الجوال) مع النموذج الكبير (Groq) بنص المصحف.</div>
 <div class="card">سورة <input id="su" type="number" value="1" min="1" max="114"> من آية <input id="a1" type="number" value="1" min="1"> إلى <input id="a2" type="number" value="7" min="1">
 <button class="b g" id="load">اعرض النص</button><div class="q" id="qt"></div></div>
@@ -64,13 +64,13 @@ $("rec").onclick=async function(){
   mr=new MediaRecorder(stream,mt?{mimeType:mt}:{});mr.ondataavailable=function(e){if(e.data.size)ch.push(e.data)};
   mr.onstop=async function(){stream.getTracks().forEach(function(t){t.stop()});var bl=new Blob(ch,{type:mr.mimeType});mr=null;$("rec").textContent="🎙️ ابدأ القراءة";$("rec").className="b";process(bl)};
   mr.start();$("rec").textContent="⏹️ انتهيت";$("rec").className="b r";$("st").textContent="يسجّل..."};
-async function process(bl){var say=function(t){$("st").textContent=t},R={e:EXP,su:+$("su").value,a:$("a1").value+"-"+$("a2").value};
+async function process(bl){var say=function(t){$("st").textContent=t;try{localStorage.setItem("cmpstage",new Date().toTimeString().slice(0,8)+" "+t)}catch(e){}},R={e:EXP,su:+$("su").value,a:$("a1").value+"-"+$("a2").value};
   try{say("يجهّز الصوت");var pcm=await pcm16(bl);R.dur=Math.round(pcm.length/16000);
     try{say("النموذج الكبير يصحّح...");var g=await groq(pcm);R.g=g.t;R.gs=g.s}catch(e){R.g="";R.ge=String(e.message||e)}
     try{var d=await dev(pcm,say);R.d=d.t;R.ds=d.s}catch(e){R.d="";R.de=String(e.message||e)}
     if($("mb").checked){try{var mm=await mid(pcm,say);R.m=mm.t;R.ms=mm.s}catch(e){R.m="";R.me=String(e.message||e)}}
     if($("tb").checked){try{var tt=await turbo(pcm,say);R.t=tt.t;R.ts=tt.s}catch(e){R.t="";R.te=String(e.message||e)}}
-    say("تم");
+    say("تم");try{localStorage.removeItem("cmpstage")}catch(e){}
     if(R.d){R.hk=harak(R.e,R.d)}if(R.m){R.hm=harak(R.e,R.m)}
     ["g","d","m","t"].forEach(function(k){if(R[k]){R[k+"L"]=sc(nrmL,R.e,R[k]);R[k+"T"]=sc(nrmT,R.e,R[k]);R[k+"M"]=nMarks(R[k])}});
     var L=log();L.push(R);localStorage.setItem(LOGK,JSON.stringify(L.slice(-30)));show(R);summary()}
@@ -83,5 +83,5 @@ function summary(){var L=log(),o="runs: "+L.length+"\n",G=L.filter(function(r){r
   L.forEach(function(r,i){o+=(i+1)+") s"+r.su+":"+r.a+" "+r.dur+"s | G "+(r.gL==null?"x":r.gL+"/"+r.gT)+" | D "+(r.dL==null?"x":r.dL+"/"+r.dT)+" ("+Math.round(r.ds||0)+"s)"+(r.ge?" GERR:"+String(r.ge).slice(0,90):"")+(r.de?" DERR:"+String(r.de).slice(0,90):"")+(r.m!=null?"\n   M "+(r.mL==null?"x":r.mL+"/"+r.mT)+" ("+Math.round(r.ms||0)+"s)"+(r.me?" MERR:"+String(r.me).slice(0,90):"")+(r.hm?" | حركات: متفقة "+r.hm.m+" من "+r.hm.n+"، مطابقة "+r.hm.a+(r.hm.bad.length?" ["+r.hm.bad.join(" ، ")+"]":""):"")+(r.m?"\n   MTXT: "+r.m.slice(0,160):""):"")+(r.t!=null?"\n   T "+(r.tL==null?"x":r.tL+"/"+r.tT)+" ("+Math.round(r.ts||0)+"s)"+(r.te?" TERR:"+String(r.te).slice(0,90):"")+(r.t?"\n   TTXT: "+r.t.slice(0,160):""):"")+(r.hk?"\n   H: كلمات متفقة بالحروف "+r.hk.m+" من "+r.hk.n+"، حركتها مطابقة "+r.hk.a+(r.hk.bad.length?" | مختلفة: "+r.hk.bad.join(" ، "):""):"")+(r.d?"\n   DTXT: "+r.d.slice(0,160):"")+(r.g?"\n   GTXT: "+r.g.slice(0,160):"")+"\n"});$("sum").textContent=o}
 $("cp").onclick=function(){try{navigator.clipboard.writeText($("sum").textContent);$("cp").textContent="تم النسخ"}catch(e){}};
 $("clr").onclick=function(){localStorage.removeItem(LOGK);summary();$("res").style.display="none"};
-summary();$("load").onclick();
+summary();try{var LS=localStorage.getItem("cmpstage");if(LS)$("st").innerHTML="<b>آخر مرحلة قبل الخروج:</b> "+LS.replace(/</g,"&lt;");localStorage.removeItem("cmpstage")}catch(e){}$("load").onclick();
 </script></body></html>
