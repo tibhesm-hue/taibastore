@@ -33,6 +33,17 @@ jobs:
               subprocess.run(['curl','-sL','-o',out,'https://huggingface.co/iqbalaesthetic/Basira/resolve/main/'+p],check=True)
           EOF
           ls -laR $D | head -60
+      - name: decoder q4 for phone GPU (split into parts under the 100MB limit)
+        run: |
+          set -e
+          D=itqan/rec/m/Basira/onnx
+          if [ ! -f $D/decoder_model_merged_q4.onnx.part00 ]; then
+            curl -sL -o /tmp/dq4.onnx https://huggingface.co/iqbalaesthetic/Basira/resolve/main/onnx/decoder_model_merged_q4.onnx
+            ls -la /tmp/dq4.onnx
+            split -b 47M -d /tmp/dq4.onnx $D/decoder_model_merged_q4.onnx.part
+            rm -f /tmp/dq4.onnx
+          fi
+          ls -la $D
       - name: commit
         run: |
           git config user.name "itqan-bot"
