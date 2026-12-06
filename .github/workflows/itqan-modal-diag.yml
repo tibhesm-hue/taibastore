@@ -1,0 +1,24 @@
+# 6 Dec owner: تشخيص خطأ خادم القرآن الكبير (Internal Server Error)
+name: itqan-modal-diag
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    env:
+      MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+      MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -q modal soundfile "numpy<2"
+      - name: call and logs
+        run: |
+          QK=$(printf '%s' "$MODAL_TOKEN_SECRET|itq-qasr" | sha256sum | cut -c1-40)
+          echo "::add-mask::$QK"
+          python3 -c "import numpy as np,soundfile as sf;sf.write('/tmp/s.wav',np.zeros(32000,dtype='float32'),16000,subtype='PCM_16')"
+          curl -s -m 400 -X POST "https://amalmateq1--itq-qasr-web.us-east.modal.run/run" -H "x-key: $QK" --data-binary @/tmp/s.wav; echo
+          sleep 5
+          timeout 60 modal app logs itq-qasr 2>&1 | tail -80 || true
