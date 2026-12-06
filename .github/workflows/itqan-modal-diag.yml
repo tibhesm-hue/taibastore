@@ -14,11 +14,6 @@ jobs:
         with:
           python-version: "3.11"
       - run: pip install -q modal soundfile "numpy<2"
-      - name: cold call timing
+      - name: logs
         run: |
-          python3 -c "import numpy as np,soundfile as sf;sf.write('/tmp/s.wav',(np.random.randn(16000*6)*0.05).astype('float32'),16000,subtype='PCM_16')"
-          sleep 190
-          for i in 1 2; do
-            curl -s -m 280 -o /tmp/o.txt -w "call $i: http %{http_code} time %{time_total}s\n" -X POST "https://itqan.w-f-almateq.workers.dev/?it=qasr&k=taj-48132d5dec65" --data-binary @/tmp/s.wav; head -c 200 /tmp/o.txt; echo
-          done
-          timeout 40 modal app logs itq-qasr 2>&1 | grep -v "^ *File\|^ *\^" | tail -25 || true
+          timeout 60 modal app logs itq-qasr 2>&1 | grep -E "POST|Error|Traceback|imeout|OOM|memory|cancel|Cancel|terminat|Runner|started|created|fail" | tail -60 || true
