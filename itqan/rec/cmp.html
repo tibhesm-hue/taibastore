@@ -11,10 +11,11 @@ input{font-size:18px;width:70px;padding:8px;text-align:center}
 pre{white-space:pre-wrap;word-break:break-all;font-size:13px;direction:ltr;text-align:left;margin:0}
 .m{font-size:14px;color:#555}
 </style></head><body>
-<h3 style="margin:0">اختبار دقة التصحيح (للمالك فقط) · النسخة 6</h3>
+<h3 style="margin:0">اختبار دقة التصحيح (للمالك فقط) · النسخة 7</h3>
 <div class="m">اقرأ مقطعاً، ويقارَن ترتيل (على الجوال) مع النموذج الكبير (Groq) بنص المصحف.</div>
 <div class="card">سورة <input id="su" type="number" value="1" min="1" max="114"> من آية <input id="a1" type="number" value="1" min="1"> إلى <input id="a2" type="number" value="7" min="1">
 <button class="b g" id="load">اعرض النص</button><div class="q" id="qt"></div></div>
+<label class="card" style="display:block"><input type="checkbox" id="mb" style="width:auto" checked> جرّب النموذج القرآني المتوسط على الجوال (أول مرة يحمّل نحو 287 م.ب، ثم يُحفظ)</label>
 <label class="card" style="display:block"><input type="checkbox" id="tb" style="width:auto"> جرّب أيضاً النموذج الكبير للقرآن (يحتاج كرت WebGPU، وأول مرة يحمّل نحو 760 م.ب: فقط على الواي فاي)</label>
 <button class="b" id="rec">🎙️ ابدأ القراءة</button>
 <div id="st" class="m"></div>
@@ -42,6 +43,12 @@ async function pcm16(bl){var ac=new (window.AudioContext||window.webkitAudioCont
 async function dev(pcm,say){var tf=await import(new URL("lib/transformers.min.js",location.href).href);try{tf.env.backends.onnx.wasm.wasmPaths=new URL("lib/",location.href).href}catch(e){}
   if(!ASR){tf.env.allowLocalModels=true;tf.env.localModelPath=new URL("m/",location.href).href;ASR=await tf.pipeline("automatic-speech-recognition","Basira",{device:"wasm",dtype:{encoder_model:"q8",decoder_model_merged:"q8"},local_files_only:true,progress_callback:function(p){if(p&&p.status==="progress"&&p.total)say("يحمّل النموذج "+Math.round(p.loaded/1048576)+" من "+Math.round(p.total/1048576)+" م.ب")}});ASRM="wasm/q8"}
   say("ترتيل يحلل على الجوال... (قد يطول)");var t0=performance.now(),o;try{o=await ASR(pcm,{chunk_length_s:30,stride_length_s:5,max_new_tokens:400,language:"arabic",task:"transcribe"})}catch(e){o=await ASR(pcm,{chunk_length_s:30,stride_length_s:5,max_new_tokens:400})}return{t:(o&&o.text)||"",s:(performance.now()-t0)/1000}}
+/* النموذج المتوسط: محفوظ في موقعنا أجزاءً، يُجمَّع مرة واحدة في ذاكرة المتصفح الدائمة ثم يُقرأ منها */
+var MASR=null,MID="QSmall",MFILES=[["onnx/encoder_model_quantized.onnx",2],["onnx/decoder_model_merged_quantized.onnx",5]];
+async function midPrep(say){var base=new URL("m/",location.href).href,c=await caches.open("transformers-cache");for(var f=0;f<MFILES.length;f++){var key=base+MID+"/"+MFILES[f][0];if(await c.match(key))continue;var P=[];for(var i=0;i<MFILES[f][1];i++){say("يحمّل النموذج المتوسط: ملف "+(f+1)+" من 2، جزء "+(i+1)+" من "+MFILES[f][1]);var r=await fetch(new URL("m/"+MID+"/"+MFILES[f][0]+".part0"+i,location.href).href,{cache:"no-store"});if(!r.ok)throw new Error("part "+MFILES[f][0]+" "+i+" HTTP "+r.status);P.push(await r.blob())}await c.put(key,new Response(new Blob(P),{headers:{"content-type":"application/octet-stream"}}))}}
+async function mid(pcm,say){var tf=await import(new URL("lib/transformers.min.js",location.href).href);try{tf.env.backends.onnx.wasm.wasmPaths=new URL("lib/",location.href).href}catch(e){}
+  if(!MASR){await midPrep(say);say("يجهّز النموذج المتوسط...");tf.env.allowLocalModels=true;tf.env.allowRemoteModels=false;tf.env.useBrowserCache=true;tf.env.localModelPath=new URL("m/",location.href).href;MASR=await tf.pipeline("automatic-speech-recognition",MID,{device:"wasm",dtype:"q8",local_files_only:true})}
+  say("النموذج المتوسط يحلل...");var t0=performance.now(),o;try{o=await MASR(pcm,{chunk_length_s:30,stride_length_s:5,max_new_tokens:400,language:"arabic",task:"transcribe"})}catch(e){o=await MASR(pcm,{chunk_length_s:30,stride_length_s:5,max_new_tokens:400})}return{t:(o&&o.text)||"",s:(performance.now()-t0)/1000}}
 var TASR=null;
 async function turbo(pcm,say){if(!navigator.gpu)throw new Error("no WebGPU");var tf=await import(new URL("lib/transformers.min.js",location.href).href);
   if(!TASR){say("يحمّل النموذج الكبير (مرة واحدة، نحو 760 م.ب)...");tf.env.allowLocalModels=false;TASR=await tf.pipeline("automatic-speech-recognition","Aymencca/whisper-turbo-coran-onnx",{device:"webgpu",dtype:{encoder_model:"q4",decoder_model_merged:"q4"},progress_callback:function(p){if(p&&p.status==="progress"&&p.total)say("يحمّل النموذج الكبير "+Math.round(p.loaded/1048576)+" من "+Math.round(p.total/1048576)+" م.ب")}})}
@@ -61,18 +68,19 @@ async function process(bl){var say=function(t){$("st").textContent=t},R={e:EXP,s
   try{say("يجهّز الصوت");var pcm=await pcm16(bl);R.dur=Math.round(pcm.length/16000);
     try{say("النموذج الكبير يصحّح...");var g=await groq(pcm);R.g=g.t;R.gs=g.s}catch(e){R.g="";R.ge=String(e.message||e)}
     try{var d=await dev(pcm,say);R.d=d.t;R.ds=d.s}catch(e){R.d="";R.de=String(e.message||e)}
+    if($("mb").checked){try{var mm=await mid(pcm,say);R.m=mm.t;R.ms=mm.s}catch(e){R.m="";R.me=String(e.message||e)}}
     if($("tb").checked){try{var tt=await turbo(pcm,say);R.t=tt.t;R.ts=tt.s}catch(e){R.t="";R.te=String(e.message||e)}}
     say("تم");
-    if(R.d){R.hk=harak(R.e,R.d)}
-    ["g","d","t"].forEach(function(k){if(R[k]){R[k+"L"]=sc(nrmL,R.e,R[k]);R[k+"T"]=sc(nrmT,R.e,R[k]);R[k+"M"]=nMarks(R[k])}});
+    if(R.d){R.hk=harak(R.e,R.d)}if(R.m){R.hm=harak(R.e,R.m)}
+    ["g","d","m","t"].forEach(function(k){if(R[k]){R[k+"L"]=sc(nrmL,R.e,R[k]);R[k+"T"]=sc(nrmT,R.e,R[k]);R[k+"M"]=nMarks(R[k])}});
     var L=log();L.push(R);localStorage.setItem(LOGK,JSON.stringify(L.slice(-30)));show(R);summary()}
   catch(e){say("خطأ: "+String(e.message||e))}}
-function show(R){var h="";[["g","النموذج الكبير (Groq)"],["d","ترتيل على الجوال"],["t","الكبير للقرآن على الجوال"]].forEach(function(x){var k=x[0];h+='<div style="margin:8px 0"><b>'+x[1]+'</b>'+(R[k]?' — بالحروف <b>'+R[k+"L"]+'%</b> · بالتشكيل <b>'+R[k+"T"]+'%</b> · حركات في الناتج: '+R[k+"M"]+' · '+Math.round(R[k+"s"])+' ث<div class="q" style="font-size:18px;max-height:none">'+R[k].replace(/</g,"&lt;")+'</div>':' — فشل: '+(R[k+"e"]||"")+'</div>')+'</div>'});$("res").innerHTML=h;$("res").style.display="block"}
+function show(R){var h="";[["g","النموذج الكبير (Groq)"],["d","ترتيل على الجوال"],["m","المتوسط للقرآن على الجوال"],["t","الكبير للقرآن على الجوال"]].forEach(function(x){var k=x[0];h+='<div style="margin:8px 0"><b>'+x[1]+'</b>'+(R[k]?' — بالحروف <b>'+R[k+"L"]+'%</b> · بالتشكيل <b>'+R[k+"T"]+'%</b> · حركات في الناتج: '+R[k+"M"]+' · '+Math.round(R[k+"s"])+' ث<div class="q" style="font-size:18px;max-height:none">'+R[k].replace(/</g,"&lt;")+'</div>':' — فشل: '+(R[k+"e"]||"")+'</div>')+'</div>'});$("res").innerHTML=h;$("res").style.display="block"}
 function avg(a){return a.length?Math.round(10*a.reduce(function(s,x){return s+x},0)/a.length)/10:"-"}
 function summary(){var L=log(),o="runs: "+L.length+"\n",G=L.filter(function(r){return r.g}),D=L.filter(function(r){return r.d});
   o+="Groq  letters "+avg(G.map(function(r){return r.gL}))+"%  diacritics "+avg(G.map(function(r){return r.gT}))+"%\n";
-  var HK=L.filter(function(r){return r.hk&&r.hk.m}),hm=0,ha=0;HK.forEach(function(r){hm+=r.hk.m;ha+=r.hk.a});o+="Harakat agree (on letter-matched words): "+(hm?Math.round(1000*ha/hm)/10+"% ("+ha+"/"+hm+")":"-")+"\n";o+="Device letters "+avg(D.map(function(r){return r.dL}))+"%  diacritics "+avg(D.map(function(r){return r.dT}))+"%  (model "+ASRM+")\n";
-  L.forEach(function(r,i){o+=(i+1)+") s"+r.su+":"+r.a+" "+r.dur+"s | G "+(r.gL==null?"x":r.gL+"/"+r.gT)+" | D "+(r.dL==null?"x":r.dL+"/"+r.dT)+" ("+Math.round(r.ds||0)+"s)"+(r.ge?" GERR:"+String(r.ge).slice(0,90):"")+(r.de?" DERR:"+String(r.de).slice(0,90):"")+(r.t!=null?"\n   T "+(r.tL==null?"x":r.tL+"/"+r.tT)+" ("+Math.round(r.ts||0)+"s)"+(r.te?" TERR:"+String(r.te).slice(0,90):"")+(r.t?"\n   TTXT: "+r.t.slice(0,160):""):"")+(r.hk?"\n   H: كلمات متفقة بالحروف "+r.hk.m+" من "+r.hk.n+"، حركتها مطابقة "+r.hk.a+(r.hk.bad.length?" | مختلفة: "+r.hk.bad.join(" ، "):""):"")+(r.d?"\n   DTXT: "+r.d.slice(0,160):"")+(r.g?"\n   GTXT: "+r.g.slice(0,160):"")+"\n"});$("sum").textContent=o}
+  var HK=L.filter(function(r){return r.hk&&r.hk.m}),hm=0,ha=0;HK.forEach(function(r){hm+=r.hk.m;ha+=r.hk.a});o+="Harakat agree (on letter-matched words): "+(hm?Math.round(1000*ha/hm)/10+"% ("+ha+"/"+hm+")":"-")+"\n";var MM=L.filter(function(r){return r.m}),mh=0,ma=0;MM.forEach(function(r){if(r.hm){mh+=r.hm.m;ma+=r.hm.a}});o+="Medium letters "+avg(MM.map(function(r){return r.mL}))+"%  harakat agree "+(mh?Math.round(1000*ma/mh)/10+"% ("+ma+"/"+mh+")":"-")+"\n";o+="Device letters "+avg(D.map(function(r){return r.dL}))+"%  diacritics "+avg(D.map(function(r){return r.dT}))+"%  (model "+ASRM+")\n";
+  L.forEach(function(r,i){o+=(i+1)+") s"+r.su+":"+r.a+" "+r.dur+"s | G "+(r.gL==null?"x":r.gL+"/"+r.gT)+" | D "+(r.dL==null?"x":r.dL+"/"+r.dT)+" ("+Math.round(r.ds||0)+"s)"+(r.ge?" GERR:"+String(r.ge).slice(0,90):"")+(r.de?" DERR:"+String(r.de).slice(0,90):"")+(r.m!=null?"\n   M "+(r.mL==null?"x":r.mL+"/"+r.mT)+" ("+Math.round(r.ms||0)+"s)"+(r.me?" MERR:"+String(r.me).slice(0,90):"")+(r.hm?" | حركات: متفقة "+r.hm.m+" من "+r.hm.n+"، مطابقة "+r.hm.a+(r.hm.bad.length?" ["+r.hm.bad.join(" ، ")+"]":""):"")+(r.m?"\n   MTXT: "+r.m.slice(0,160):""):"")+(r.t!=null?"\n   T "+(r.tL==null?"x":r.tL+"/"+r.tT)+" ("+Math.round(r.ts||0)+"s)"+(r.te?" TERR:"+String(r.te).slice(0,90):"")+(r.t?"\n   TTXT: "+r.t.slice(0,160):""):"")+(r.hk?"\n   H: كلمات متفقة بالحروف "+r.hk.m+" من "+r.hk.n+"، حركتها مطابقة "+r.hk.a+(r.hk.bad.length?" | مختلفة: "+r.hk.bad.join(" ، "):""):"")+(r.d?"\n   DTXT: "+r.d.slice(0,160):"")+(r.g?"\n   GTXT: "+r.g.slice(0,160):"")+"\n"});$("sum").textContent=o}
 $("cp").onclick=function(){try{navigator.clipboard.writeText($("sum").textContent);$("cp").textContent="تم النسخ"}catch(e){}};
 $("clr").onclick=function(){localStorage.removeItem(LOGK);summary();$("res").style.display="none"};
 summary();$("load").onclick();
