@@ -25,9 +25,10 @@ image = (
 app = modal.App("itq-tasr", image=image)
 
 
-@app.cls(cpu=4.0, memory=4096, scaledown_window=120, timeout=180,
+# 7 Dec: حاوية واحدة تحمل النموذج وتستقبل الطلب (كان اثنتين فيتضاعف البدء البارد: 76 ثانية على جوال المالك)، وتبقى 5 دقائق بعد آخر طلب
+@app.cls(cpu=4.0, memory=4096, scaledown_window=300, timeout=180,
          secrets=[modal.Secret.from_name("itq-qasr")])
-class T:
+class W:
     @modal.enter()
     def load(self):
         import torch
@@ -40,13 +41,11 @@ class T:
             self.proc = WhisperProcessor.from_pretrained(BASE)
         self.m = WhisperForConditionalGeneration.from_pretrained(MODEL).eval()
 
-    @modal.method()
-    def go(self, raw: bytes, sr: int):
+    def go(self, a, sr):
         import time
         import numpy as np
         import torch
         t0 = time.time()
-        a = np.frombuffer(raw, dtype=np.float32)
         if sr != 16000:
             n = int(len(a) * 16000 / sr)
             a = np.interp(np.linspace(0, len(a) - 1, max(n, 1)), np.arange(len(a)), a).astype(np.float32)
@@ -66,35 +65,32 @@ class T:
         return {"text": " ".join(t.strip() for t in outs).strip(),
                 "cpu_ms": int((time.time() - t0) * 1000), "sec": round(len(a) / 16000, 1)}
 
+    @modal.asgi_app()
+    def web(self):
+        import io
+        import numpy as np
+        import soundfile as sf
+        from fastapi import FastAPI, Request
+        from fastapi.responses import JSONResponse
+        from starlette.concurrency import run_in_threadpool
 
-@app.function(secrets=[modal.Secret.from_name("itq-qasr")], timeout=180)
-@modal.asgi_app()
-def web():
-    import io
-    import time
-    import numpy as np
-    import soundfile as sf
-    from fastapi import FastAPI, Request
-    from fastapi.responses import JSONResponse
+        api = FastAPI()
 
-    api = FastAPI()
+        @api.post("/run")
+        async def run(request: Request):
+            if request.headers.get("x-key", "") != os.environ.get("QKEY", "-"):
+                return JSONResponse({"error": "key"}, status_code=403)
+            b = await request.body()
+            if len(b) > 12_000_000:
+                return JSONResponse({"error": "big"}, status_code=413)
+            try:
+                a, sr = sf.read(io.BytesIO(b), dtype="float32")
+            except Exception as e:
+                return JSONResponse({"error": "audio " + str(e)[:80]}, status_code=400)
+            if a.ndim > 1:
+                a = a.mean(axis=1)
+            out = await run_in_threadpool(self.go, a.astype(np.float32), int(sr))
+            out["ms"] = out["cpu_ms"]
+            return out
 
-    @api.post("/run")
-    async def run(request: Request):
-        if request.headers.get("x-key", "") != os.environ.get("QKEY", "-"):
-            return JSONResponse({"error": "key"}, status_code=403)
-        b = await request.body()
-        if len(b) > 12_000_000:
-            return JSONResponse({"error": "big"}, status_code=413)
-        try:
-            a, sr = sf.read(io.BytesIO(b), dtype="float32")
-        except Exception as e:
-            return JSONResponse({"error": "audio " + str(e)[:80]}, status_code=400)
-        if a.ndim > 1:
-            a = a.mean(axis=1)
-        t0 = time.time()
-        out = T().go.remote(a.astype(np.float32).tobytes(), int(sr))
-        out["ms"] = int((time.time() - t0) * 1000)
-        return out
-
-    return api
+        return api
