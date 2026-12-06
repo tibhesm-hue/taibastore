@@ -11,7 +11,7 @@ input{font-size:18px;width:70px;padding:8px;text-align:center}
 pre{white-space:pre-wrap;word-break:break-all;font-size:13px;direction:ltr;text-align:left;margin:0}
 .m{font-size:14px;color:#555}
 </style></head><body>
-<h3 style="margin:0">اختبار دقة التصحيح (للمالك فقط) · النسخة 5</h3>
+<h3 style="margin:0">اختبار دقة التصحيح (للمالك فقط) · النسخة 6</h3>
 <div class="m">اقرأ مقطعاً، ويقارَن ترتيل (على الجوال) مع النموذج الكبير (Groq) بنص المصحف.</div>
 <div class="card">سورة <input id="su" type="number" value="1" min="1" max="114"> من آية <input id="a1" type="number" value="1" min="1"> إلى <input id="a2" type="number" value="7" min="1">
 <button class="b g" id="load">اعرض النص</button><div class="q" id="qt"></div></div>
@@ -28,6 +28,12 @@ function nrmL(w){return w.replace(/[ً-ٰۖ-ۭـ‌-‏]/g,"").replace(/[أإآ�
 function nrmT(w){w=w.normalize("NFC").replace(/[ۖ-ۭـ‌-‏]/g,"").replace(/ٰ/g,"").replace(/[أإآٱٲٳ]/g,"ا").replace(/[ىیےېي]/g,"ي").replace(/[کڪك]/g,"ك").replace(/[^ء-يً-ْ]/g,"");
   /* ترتيب الحركات داخل الحرف الواحد حتى لا يختلف ترتيب الشدة والفتحة */
   var o="",i=0;while(i<w.length){var c=w[i++],m=[];while(i<w.length&&/[ً-ْ]/.test(w[i]))m.push(w[i++]);o+=c+m.sort().join("")}return o.replace(/ء/g,"")}
+/* قياس الحركات: على الكلمات المتفقة بالحروف فقط، هل حركة ما سمعه الجهاز تطابق المصحف؟ (السكون لا يُحتسب لأن المصحف يتركه أحياناً) */
+function nrmH(w){return nrmT(w.replace(/\u06E1/g,"\u0652")).replace(/\u0652/g,"")}
+function wd(t){return t.split(/\s+/).filter(Boolean)}
+function harak(e,h){var E=wd(e),H=wd(h),en=E.map(nrmL),hn=H.map(nrmL),n=E.length,m=H.length,D=[],i,j;for(i=0;i<=n;i++)D.push(new Uint16Array(m+1));
+  for(i=n-1;i>=0;i--)for(j=m-1;j>=0;j--)D[i][j]=(en[i]&&en[i]===hn[j])?D[i+1][j+1]+1:Math.max(D[i+1][j],D[i][j+1]);
+  i=0;j=0;var mt=0,ag=0,bad=[];while(i<n&&j<m){if(en[i]&&en[i]===hn[j]){mt++;if(nrmH(E[i])===nrmH(H[j]))ag++;else bad.push(E[i]+" ≠ "+H[j]);i++;j++}else if(D[i+1][j]>=D[i][j+1])i++;else j++}return{n:n,m:mt,a:ag,bad:bad.slice(0,8)}}
 function lcs(a,b){var n=a.length,m=b.length,p=new Uint16Array(m+1),c=new Uint16Array(m+1),i,j;for(i=1;i<=n;i++){for(j=1;j<=m;j++)c[j]=a[i-1]===b[j-1]?p[j-1]+1:(p[j]>c[j-1]?p[j]:c[j-1]);var t=p;p=c;c=t}return p[m]}
 function sc(f,e,h){var E=f(e),H=f(h);return E.length?Math.round(1000*lcs(E,H)/E.length)/10:0}
 function nMarks(s){return (s.match(/[ً-ْ]/g)||[]).length}
@@ -57,6 +63,7 @@ async function process(bl){var say=function(t){$("st").textContent=t},R={e:EXP,s
     try{var d=await dev(pcm,say);R.d=d.t;R.ds=d.s}catch(e){R.d="";R.de=String(e.message||e)}
     if($("tb").checked){try{var tt=await turbo(pcm,say);R.t=tt.t;R.ts=tt.s}catch(e){R.t="";R.te=String(e.message||e)}}
     say("تم");
+    if(R.d){R.hk=harak(R.e,R.d)}
     ["g","d","t"].forEach(function(k){if(R[k]){R[k+"L"]=sc(nrmL,R.e,R[k]);R[k+"T"]=sc(nrmT,R.e,R[k]);R[k+"M"]=nMarks(R[k])}});
     var L=log();L.push(R);localStorage.setItem(LOGK,JSON.stringify(L.slice(-30)));show(R);summary()}
   catch(e){say("خطأ: "+String(e.message||e))}}
@@ -64,8 +71,8 @@ function show(R){var h="";[["g","النموذج الكبير (Groq)"],["d","تر
 function avg(a){return a.length?Math.round(10*a.reduce(function(s,x){return s+x},0)/a.length)/10:"-"}
 function summary(){var L=log(),o="runs: "+L.length+"\n",G=L.filter(function(r){return r.g}),D=L.filter(function(r){return r.d});
   o+="Groq  letters "+avg(G.map(function(r){return r.gL}))+"%  diacritics "+avg(G.map(function(r){return r.gT}))+"%\n";
-  o+="Device letters "+avg(D.map(function(r){return r.dL}))+"%  diacritics "+avg(D.map(function(r){return r.dT}))+"%  (model "+ASRM+")\n";
-  L.forEach(function(r,i){o+=(i+1)+") s"+r.su+":"+r.a+" "+r.dur+"s | G "+(r.gL==null?"x":r.gL+"/"+r.gT)+" | D "+(r.dL==null?"x":r.dL+"/"+r.dT)+" ("+Math.round(r.ds||0)+"s)"+(r.ge?" GERR:"+String(r.ge).slice(0,90):"")+(r.de?" DERR:"+String(r.de).slice(0,90):"")+(r.t!=null?"\n   T "+(r.tL==null?"x":r.tL+"/"+r.tT)+" ("+Math.round(r.ts||0)+"s)"+(r.te?" TERR:"+String(r.te).slice(0,90):"")+(r.t?"\n   TTXT: "+r.t.slice(0,160):""):"")+(r.d?"\n   DTXT: "+r.d.slice(0,160):"")+(r.g?"\n   GTXT: "+r.g.slice(0,160):"")+"\n"});$("sum").textContent=o}
+  var HK=L.filter(function(r){return r.hk&&r.hk.m}),hm=0,ha=0;HK.forEach(function(r){hm+=r.hk.m;ha+=r.hk.a});o+="Harakat agree (on letter-matched words): "+(hm?Math.round(1000*ha/hm)/10+"% ("+ha+"/"+hm+")":"-")+"\n";o+="Device letters "+avg(D.map(function(r){return r.dL}))+"%  diacritics "+avg(D.map(function(r){return r.dT}))+"%  (model "+ASRM+")\n";
+  L.forEach(function(r,i){o+=(i+1)+") s"+r.su+":"+r.a+" "+r.dur+"s | G "+(r.gL==null?"x":r.gL+"/"+r.gT)+" | D "+(r.dL==null?"x":r.dL+"/"+r.dT)+" ("+Math.round(r.ds||0)+"s)"+(r.ge?" GERR:"+String(r.ge).slice(0,90):"")+(r.de?" DERR:"+String(r.de).slice(0,90):"")+(r.t!=null?"\n   T "+(r.tL==null?"x":r.tL+"/"+r.tT)+" ("+Math.round(r.ts||0)+"s)"+(r.te?" TERR:"+String(r.te).slice(0,90):"")+(r.t?"\n   TTXT: "+r.t.slice(0,160):""):"")+(r.hk?"\n   H: كلمات متفقة بالحروف "+r.hk.m+" من "+r.hk.n+"، حركتها مطابقة "+r.hk.a+(r.hk.bad.length?" | مختلفة: "+r.hk.bad.join(" ، "):""):"")+(r.d?"\n   DTXT: "+r.d.slice(0,160):"")+(r.g?"\n   GTXT: "+r.g.slice(0,160):"")+"\n"});$("sum").textContent=o}
 $("cp").onclick=function(){try{navigator.clipboard.writeText($("sum").textContent);$("cp").textContent="تم النسخ"}catch(e){}};
 $("clr").onclick=function(){localStorage.removeItem(LOGK);summary();$("res").style.display="none"};
 summary();$("load").onclick();
