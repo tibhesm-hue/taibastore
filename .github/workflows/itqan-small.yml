@@ -16,7 +16,7 @@ jobs:
         with:
           python-version: "3.11"
       - name: install
-        run: pip install -q "optimum[onnxruntime]==1.23.3" "transformers==4.46.3" "onnx" "onnxruntime==1.20.1" torch --extra-index-url https://download.pytorch.org/whl/cpu
+        run: pip install -q "optimum[onnxruntime]==1.23.3" "transformers==4.46.3" "onnx" "onnxruntime==1.20.1" "torch==2.4.1" --extra-index-url https://download.pytorch.org/whl/cpu
       - name: export + quantize
         run: |
           set -e
