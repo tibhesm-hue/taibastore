@@ -1,0 +1,49 @@
+name: itqan-small
+# 6 Dec owner: نموذج قرآني متوسط (Whisper Small مضبوط للقرآن) يُحوَّل ويُضغط ويُحفظ أجزاءً في موقع استذكار للتجربة
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/itqan-small.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: install
+        run: pip install -q "optimum[onnxruntime]==1.23.3" "transformers==4.46.3" "onnx" "onnxruntime==1.20.1" torch --extra-index-url https://download.pytorch.org/whl/cpu
+      - name: export + quantize
+        run: |
+          set -e
+          M=AsemBadr/whisper-small-final
+          optimum-cli export onnx --model $M --task automatic-speech-recognition-with-past /tmp/ex
+          ls -la /tmp/ex
+          python3 - <<'EOF'
+          import os,shutil,json
+          from onnxruntime.quantization import quantize_dynamic,QuantType
+          D='itqan/rec/m/QSmall'; os.makedirs(D+'/onnx',exist_ok=True)
+          for n in ['encoder_model','decoder_model_merged']:
+              quantize_dynamic('/tmp/ex/%s.onnx'%n, D+'/onnx/%s_quantized.onnx'%n, weight_type=QuantType.QUInt8)
+              print(n, os.path.getsize(D+'/onnx/%s_quantized.onnx'%n))
+          for f in os.listdir('/tmp/ex'):
+              if f.endswith('.json') or f.endswith('.txt'):
+                  shutil.copy('/tmp/ex/'+f, D+'/'+f)
+          EOF
+          # generation_config من whisper-small الأصلي (فيه رموز اللغة والمهمة)
+          curl -sL -o itqan/rec/m/QSmall/generation_config.json https://huggingface.co/openai/whisper-small/resolve/main/generation_config.json
+          cd itqan/rec/m/QSmall/onnx
+          for f in *.onnx; do s=$(stat -c%s $f); if [ $s -gt 47000000 ]; then split -b 45M -d $f $f.part; rm $f; fi; done
+          ls -la
+      - name: commit
+        run: |
+          git config user.name "itqan-bot"
+          git config user.email "itqan-bot@users.noreply.github.com"
+          git add itqan/rec/m/QSmall
+          git commit -m "استذكار: نموذج قرآني متوسط للتجربة" || echo nothing
+          git pull --rebase origin main
+          git push origin HEAD:main
