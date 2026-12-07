@@ -604,7 +604,7 @@ setInterval(cdTick,1000);setTimeout(cdTick,0);
 function stuTop(s,td,TL){mApplyId(s.id);
   if(TL.done||isRest(td)||td!==todayStr())return "";
   var l=logs.filter(function(y){return y.sid===s.id&&y.date===td})[0],rv=!!lget(rkey(s.id,td))||!reviewFor(s,td),ls=listenState(s.id,td).st==="done",rp=!!lget(pdkey(s.id,td)),snt=!!l;
-  if(snt)rv=ls=rp=true;
+  if(snt&&!(rv||ls||rp))rv=ls=rp=true;/* 7 Dec owner: وجود سجل لا يعني اكتمال المرات؛ تُعلَّم الخطوات بما سُجّل فعلاً */
   var cur=!rv?1:!ls?2:!rp?3:!snt?4:0;
   function st(ok,t,n,ic,sub){var on=cur===n;return '<div style="text-align:center;border-radius:14px;padding:10px 4px;'+(ok?'background:#E1F5EE;border:2px solid #0F6E56':on?'background:#EEEDFE;border:2px solid #534AB7':'background:#fff;border:1px solid #D3D1C7;opacity:.55')+'"><div style="font-size:34px;line-height:1.2">'+ic+'</div><div style="font-weight:600;font-size:15px;color:'+(ok?'#085041':on?'#3C3489':'#444')+'">'+n+'. '+t+'</div><div style="font-size:12px;color:'+(ok?'#0F6E56':on?'#534AB7':'#888')+'">'+(ok?'✓ تمّت':on?'الآن':sub)+'</div></div>'}
   var h='<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 12px">'+st(rv,"المراجعة",1,"📖",rvWord(+(lvOf(s)||{}).rv||0))+st(ls,"الاستماع",2,"🎧",(+cfg.listenReps||5)+" مرات")+st(rp,"الدرس",3,"📖",timesW(+cfg.lesReps||35))+st(snt,"الإرسال",4,"📤","للمشرفة")+'</div>';
