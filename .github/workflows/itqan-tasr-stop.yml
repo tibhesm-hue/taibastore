@@ -1,0 +1,21 @@
+name: itqan-tasr-stop
+# 7 Dec owner (خيار 2): إيقاف خادم تجربة ترتيل نهائياً
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/itqan-tasr-stop.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  stop:
+    runs-on: ubuntu-latest
+    env:
+      MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+      MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -q modal
+      - run: modal app stop itq-tasr -y || modal app stop itq-tasr
