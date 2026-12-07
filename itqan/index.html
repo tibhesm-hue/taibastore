@@ -362,6 +362,7 @@ function wdOf(s){return wds[s.id]&&wds[s.id].date||""}
 function activeOn(s,d){var w=wdOf(s);return !w||d<w}
 function goneBefore(s,cyc){var w=wdOf(s);return !!w&&w<=cycStart(cyc)}
 function wdIn(s,cyc){var w=wdOf(s);return !!w&&w>cycStart(cyc)&&w<=cycEnd(cyc)}
+/* 7 Dec owner: عنوان شهادات الطالب ورسائله يحمل اسم حلقته لا «مسابقة تاج الوقار» */function hqN(s){return (s&&String(s.halaqa||"").trim())||"استذكار"}
 function secOf(s){return s.section==="f"?"f":"m"}
 function secName(k){return k==="f"?"المتنافسات":"المتنافسون"}
 function weeksWord(n){return n===1?"أسبوع واحد":(n===2?"أسبوعان":n+" أسابيع")}
@@ -534,7 +535,7 @@ function drawKhatm(st,su,d){
   c.fillStyle="#F4FAF7";c.fillRect(0,0,W,H);
   c.strokeStyle="#0F6E56";c.lineWidth=10;rrect(c,40,40,W-80,H-80,30);c.stroke();
   c.strokeStyle="#BA7517";c.lineWidth=4;rrect(c,66,66,W-132,H-132,22);c.stroke();
-  T("مسابقة تاج الوقار",W/2,200,52,"#0F6E56","700");
+  T(hqN(st),W/2,200,52,"#0F6E56","700");
   T("شهادة ختم سورة",W/2,330,90,"#854F0B","700");
   c.fillStyle="#BA7517";c.fillRect(W/2-160,370,320,6);
   T(F?"أتمّت الطالبة":"أتمّ الطالب",W/2,480,42,"#444","400");
@@ -607,7 +608,7 @@ function stuTop(s,td,TL){mApplyId(s.id);
   return h}
 function waText(s,td,K,xk,TL,RV2,rdw,rvS,rvE,lm,ls,le){mApplyId(s.id);var B="• ",L=[],dd=xk||td,ptl=lget(ptk("l",s.id,K)),ptp=lget(ptk("p",s.id,K)),rp=repDur(s.id,K),pt=0;["r","l","p"].forEach(function(ph){pt+=lget(ptk(ph,s.id,K))});
   L.push("*🏆 إنجاز "+s.name+"*");
-  L.push("*مسابقة تاج الوقار، درس يوم "+DAYN[dow(dd)]+" "+fmt(dd)+"*"+(xk&&xk>td?" (مقدّماً)":""));
+  L.push("*"+hqN(s)+"، درس يوم "+DAYN[dow(dd)]+" "+fmt(dd)+"*"+(xk&&xk>td?" (مقدّماً)":""));
   L.push("");
   if(RV2){L.push("*✅ المراجعة:* "+RV2.txt);L.push(B+timesW(+cfg.revReps||5)+(rdw?" في "+minW(rdw):""));if(rdw)L.push(B+"من "+hm(rvS)+" إلى "+hm(rvE));L.push("")}
   L.push("*✅ الاستماع:* "+dayText(TL.old,TL.nw));L.push(B+(+cfg.listenReps||5)+" مرات في "+minW(lm));L.push(B+"من "+hm(ls-ptl)+" إلى "+hm(le));L.push("");
@@ -646,7 +647,7 @@ function pendBox(s){var L=savesList().filter(function(kk){return kk.indexOf(s.id
 /* owner 23 Nov: الخطوات تتبع حساب الطالبة: إن كانت مراجعتها مكتملة على السيرفر (من جوال آخر) تُعتبر منجزة هنا */
 var _lcI=lessonCard;lessonCard=function(s,td){var h=_lcI.apply(this,arguments);try{if(h&&s&&s.id&&!s.pt)h+=injBox(s,td)}catch(e){}return h};
 function injList(s,td){mApplyId(s.id);var out=[];if(!(tjOn(s.id)||(window.__EMB&&window.__TSID===s.id)))return out;var lo=addDays(td,-3);if(s.lvFrom&&lo<s.lvFrom)lo=s.lvFrom;logs.forEach(function(l){if(l.sid===s.id&&l.rep===true&&l.time===false&&l.date<td&&l.date>=lo&&!isRest(l.date)&&!lget("qinj|"+s.id+"|"+l.date))out.push(l)});out.sort(function(a,b){return a.date<b.date?1:-1});return out.slice(0,3)}
-function injText(s,l){mApplyId(s.id);var d=l.date,F=s.section==="f",TL=null;try{TL=todayLesson(s,d)}catch(e){}var B="• ",R=[];R.push("*🏆 إنجاز "+s.name+"*");R.push("*مسابقة تاج الوقار، درس يوم "+DAYN[dow(d)]+" "+fmt(d)+"*");R.push("*⏰ إنجاز متأخر عن موعده*");R.push("");
+function injText(s,l){mApplyId(s.id);var d=l.date,F=s.section==="f",TL=null;try{TL=todayLesson(s,d)}catch(e){}var B="• ",R=[];R.push("*🏆 إنجاز "+s.name+"*");R.push("*"+hqN(s)+"، درس يوم "+DAYN[dow(d)]+" "+fmt(d)+"*");R.push("*⏰ إنجاز متأخر عن موعده*");R.push("");
   var reps=+cfg.listenReps||5,heard=lget(arkey(s.id,d))>=reps||!!lget("qld|"+s.id+"|"+d);
   if(heard)R.push("*✅ الاستماع:* "+reps+" مرات");
   R.push("*✅ التكرار:* "+timesW(+cfg.lesReps||35)+(l.time===false?" (بعد الموعد)":""));
@@ -2175,7 +2176,7 @@ function drawCert(st,prize,rank,cyc,sec){
   c.fillStyle="#FBF8F0";c.fillRect(0,0,W,H);
   c.strokeStyle="#BA7517";c.lineWidth=10;rrect(c,40,40,W-80,H-80,30);c.stroke();
   c.strokeStyle="#0F6E56";c.lineWidth=4;rrect(c,66,66,W-132,H-132,22);c.stroke();
-  T("مسابقة تاج الوقار",W/2,200,52,"#0F6E56","700");
+  T(hqN(st),W/2,200,52,"#0F6E56","700");
   T("شهادة تميز",W/2,330,96,"#854F0B","700");
   c.fillStyle="#BA7517";c.fillRect(W/2-160,370,320,6);
   T(F?"تُمنح هذه الشهادة للطالبة المتميزة":"تُمنح هذه الشهادة للطالب المتميز",W/2,470,40,"#444","400");
