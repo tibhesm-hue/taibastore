@@ -25,6 +25,7 @@ image = (
 app = modal.App("itq-tasr", image=image)
 
 
+# 7 Dec (ت6): بحث أوسع (5 احتمالات بدل 1) لرفع الدقة بعد أن أعطى 16–26% على قراءة المالك
 # 7 Dec: حاوية واحدة تحمل النموذج وتستقبل الطلب (كان اثنتين فيتضاعف البدء البارد: 76 ثانية على جوال المالك)، وتبقى 5 دقائق بعد آخر طلب
 @app.cls(cpu=4.0, memory=4096, scaledown_window=300, timeout=180,
          secrets=[modal.Secret.from_name("itq-qasr")])
@@ -58,9 +59,9 @@ class W:
             f = self.proc.feature_extractor(ch, sampling_rate=16000, return_tensors="pt").input_features
             with torch.no_grad():
                 try:
-                    ids = self.m.generate(f, language="ar", task="transcribe", max_new_tokens=220, num_beams=1)
+                    ids = self.m.generate(f, language="ar", task="transcribe", max_new_tokens=220, num_beams=5, no_repeat_ngram_size=0)
                 except Exception:
-                    ids = self.m.generate(f, max_new_tokens=220, num_beams=1)
+                    ids = self.m.generate(f, max_new_tokens=220, num_beams=5)
             outs += self.proc.batch_decode(ids, skip_special_tokens=True)
         return {"text": " ".join(t.strip() for t in outs).strip(),
                 "cpu_ms": int((time.time() - t0) * 1000), "sec": round(len(a) / 16000, 1)}
