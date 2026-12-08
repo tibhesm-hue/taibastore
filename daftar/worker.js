@@ -480,6 +480,8 @@ async function gemStat(env, ok, err) {
   } catch (e) {}
 }
 async function gemRead(env, prompt, images, wantJson, fast) {
+  /* 8 Dec: «خله أساسي» — Claude (meta.ant_key) reads first; if it fails the Gemini keys/models then OpenAI follow */
+  let antErr = ""; try { const o = await antRead(env, prompt, images, wantJson); if (o) return o; } catch (e) { antErr = " | ant " + String(e && e.message || e).slice(0, 120); }
   const kr = await env.DB.prepare("SELECT v FROM meta WHERE k='gem_keys'").first();
   const keys = kr ? JSON.parse(kr.v) : []; if (!keys.length) throw Object.assign(new Error("no_keys"), { code: "unavailable" });
   const mr = await env.DB.prepare("SELECT v FROM meta WHERE k='gem_model'").first();
@@ -512,8 +514,7 @@ async function gemRead(env, prompt, images, wantJson, fast) {
   }
   /* 8 Dec: احتياط OpenAI — إذا فشلت كل مفاتيح جمناي ونماذجها يقرأ بمفتاح OpenAI (meta.oai_key) */
   try { const o = await oaiRead(env, prompt, images, wantJson); if (o) return o; } catch (e) { lastErr = (lastErr + " | oai " + String(e && e.message || e)).slice(0, 200); }
-  try { const o = await antRead(env, prompt, images, wantJson); if (o) return o; } catch (e) { lastErr = (lastErr + " | ant " + String(e && e.message || e)).slice(0, 260); }
-  throw Object.assign(new Error(lastErr || "failed"), { code: rate ? "rate_limited" : "unavailable" });
+  throw Object.assign(new Error((lastErr + antErr).slice(0, 300) || "failed"), { code: rate ? "rate_limited" : "unavailable" });
 }
 async function oaiRead(env, prompt, images, wantJson) {
   const kr = await env.DB.prepare("SELECT v FROM meta WHERE k='oai_key'").first(); const key = kr && kr.v; if (!key) return null;
