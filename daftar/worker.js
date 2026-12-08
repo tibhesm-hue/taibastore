@@ -537,7 +537,7 @@ async function antRead(env, prompt, images, wantJson) {
   const content = [];
   for (const im of (images || []).slice(0, 12)) if (im && im.b64) content.push({ type: "image", source: { type: "base64", media_type: im.mime || "image/jpeg", data: im.b64 } });
   content.push({ type: "text", text: String(prompt || "") + (wantJson ? "\nReturn ONLY a valid JSON object, no other text." : "") });
-  const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" }, body: JSON.stringify({ model, max_tokens: 8000, temperature: 0, messages: [{ role: "user", content }] }), signal: AbortSignal.timeout(50000) });
+  const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" }, body: JSON.stringify({ model, max_tokens: 8000, messages: [{ role: "user", content }] }), signal: AbortSignal.timeout(50000) });
   const t = await r.text(); if (!r.ok) throw new Error(r.status + " " + t.slice(0, 120));
   const txt = ((JSON.parse(t).content || []).map(x => x.text || "")).join(""); if (!txt) throw new Error("empty");
   if (!wantJson) return { text: txt, model };
