@@ -479,9 +479,21 @@ async function gemStat(env, ok, err) {
     await env.DB.prepare("INSERT OR REPLACE INTO meta (k,v) VALUES (?,?)").bind(k, JSON.stringify(o)).run();
   } catch (e) {}
 }
+/* owner 8 Dec: per-provider reading counters (Claude / Gemini / OpenAI) per day in meta.prov_stat_<day> */
+async function provStat(env, who, ok, err) {
+  try {
+    const k = "prov_stat_" + rday(0), r = await env.DB.prepare("SELECT v FROM meta WHERE k=?").bind(k).first();
+    const o = r ? JSON.parse(r.v) : {}; const q = o[who] || (o[who] = { ok: 0, fail: 0 }); if (ok) q.ok++; else { q.fail++; q.last = String(err || "").slice(0, 160); }
+    await env.DB.prepare("INSERT OR REPLACE INTO meta (k,v) VALUES (?,?)").bind(k, JSON.stringify(o)).run();
+  } catch (e) { }
+}
 async function gemRead(env, prompt, images, wantJson, fast) {
+  try { const o = await gemRead0(env, prompt, images, wantJson, fast); const m = String(o && o.model || ""); await provStat(env, m.indexOf("claude") === 0 ? "ant" : m.indexOf("gpt") === 0 ? "oai" : "gem", true); return o; }
+  catch (e) { await provStat(env, "all_failed", false, e && e.message); throw e; }
+}
+async function gemRead0(env, prompt, images, wantJson, fast) {
   /* 8 Dec: «خله أساسي» — Claude (meta.ant_key) reads first; if it fails the Gemini keys/models then OpenAI follow */
-  let antErr = ""; try { const o = await antRead(env, prompt, images, wantJson); if (o) return o; } catch (e) { antErr = " | ant " + String(e && e.message || e).slice(0, 120); }
+  let antErr = ""; try { const o = await antRead(env, prompt, images, wantJson); if (o) return o; } catch (e) { antErr = " | ant " + String(e && e.message || e).slice(0, 120); await provStat(env, "ant", false, antErr); }
   const kr = await env.DB.prepare("SELECT v FROM meta WHERE k='gem_keys'").first();
   const keys = kr ? JSON.parse(kr.v) : []; if (!keys.length) throw Object.assign(new Error("no_keys"), { code: "unavailable" });
   const mr = await env.DB.prepare("SELECT v FROM meta WHERE k='gem_model'").first();
