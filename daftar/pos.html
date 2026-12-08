@@ -510,7 +510,7 @@ document.addEventListener("click",async e=>{const t=e.target;
   const ex=DC.find(x=>x.phone===ph.replace(/\D/g,"").replace(/^0+/,"").replace(/^966/,""));if(ex&&ex.hasLoc&&!confirm("العميل «"+ex.name+"» عنده موقع محفوظ. تحديثه بالموقع الجديد؟"))return;
   try{const j=await api("/api/pos/dcust",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:n,phone:ph,loc:LSEL,old:EDID})});if(j&&j.ok){CPU=false;EDID="";toast("حُفظ العميل");await dcLoad();await xfLoad();DCSEL=j.id;LSEL="";DCQ="";render();custDraw()}else toast("لم يُحفظ: "+((j&&j.err)||""))}catch(x){toast("تعذّر الحفظ — تأكد من النت")}}
 });
-async function xfLoad(){try{const j=await api("/api/pos/xfer");if(j&&j.ok){XF=(j.list||[]).filter(x=>x.free);LOCS=(j.locs||[]).filter(x=>x.free);STRICT=!!j.strict;if(isDel()){const t=totals();dlvDraw();custDraw()}XST=j.stale||0;xfDraw()}}catch(e){}}
+async function xfLoad(){try{const j=await api("/api/pos/xfer");if(j&&j.ok){XF=(j.list||[]).filter(x=>x.free);LOCS=(j.locs||[]).filter(x=>x.free);STRICT=!!j.strict;if(isDel()){const t=totals();dlvDraw();custDraw()}XST=j.stale||0;xfDraw();try{if(PE.no){const k=XF.map(z=>z.id).join();if(k!==PE.xk){PE.xk=k;const ae=document.activeElement;if(!(ae&&ae.closest&&ae.closest("#peBox")))lastDraw()}}}catch(e){}}}catch(e){}}
 function xfDraw(){if(!ME)return;try{trxDraw()}catch(e){}const bar=$("xfBar"),tb=document.querySelector('.pm[data-m="tr"]');if(!bar||!tb)return;let t=0;try{t=totals().t}catch(e){}
  if(XSEL)XSEL=xsA().filter(i=>XF.some(x=>x.id===i)).join(",");
  if(!XSEL&&t>0&&XAUTO!==t){const m=XF.filter(x=>Math.abs(x.amt-t)<=0.5);if(m.length){XSEL=m[0].id;XAUTO=t}}
