@@ -512,6 +512,7 @@ async function gemRead(env, prompt, images, wantJson, fast) {
   }
   /* 8 Dec: احتياط OpenAI — إذا فشلت كل مفاتيح جمناي ونماذجها يقرأ بمفتاح OpenAI (meta.oai_key) */
   try { const o = await oaiRead(env, prompt, images, wantJson); if (o) return o; } catch (e) { lastErr = (lastErr + " | oai " + String(e && e.message || e)).slice(0, 200); }
+  try { const o = await antRead(env, prompt, images, wantJson); if (o) return o; } catch (e) { lastErr = (lastErr + " | ant " + String(e && e.message || e)).slice(0, 260); }
   throw Object.assign(new Error(lastErr || "failed"), { code: rate ? "rate_limited" : "unavailable" });
 }
 async function oaiRead(env, prompt, images, wantJson) {
@@ -530,17 +531,32 @@ async function oaiRead(env, prompt, images, wantJson) {
   if (o === undefined) throw new Error("bad_json");
   return { json: o, model };
 }
+async function antRead(env, prompt, images, wantJson) {
+  const kr = await env.DB.prepare("SELECT v FROM meta WHERE k='ant_key'").first(); const key = kr && kr.v; if (!key) return null;
+  const mr = await env.DB.prepare("SELECT v FROM meta WHERE k='ant_model'").first(); const model = (mr && mr.v) || "claude-sonnet-5-5";
+  const content = [];
+  for (const im of (images || []).slice(0, 12)) if (im && im.b64) content.push({ type: "image", source: { type: "base64", media_type: im.mime || "image/jpeg", data: im.b64 } });
+  content.push({ type: "text", text: String(prompt || "") + (wantJson ? "\nReturn ONLY a valid JSON object, no other text." : "") });
+  const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" }, body: JSON.stringify({ model, max_tokens: 8000, temperature: 0, messages: [{ role: "user", content }] }), signal: AbortSignal.timeout(50000) });
+  const t = await r.text(); if (!r.ok) throw new Error(r.status + " " + t.slice(0, 120));
+  const txt = ((JSON.parse(t).content || []).map(x => x.text || "")).join(""); if (!txt) throw new Error("empty");
+  if (!wantJson) return { text: txt, model };
+  const c = txt.replace(/^\s*```(?:json)?/i, "").replace(/```\s*$/, "").trim(); let o;
+  try { o = JSON.parse(c); } catch (e) { const x = c.indexOf("{"), y = c.lastIndexOf("}"); if (x >= 0 && y > x) { try { o = JSON.parse(c.slice(x, y + 1)); } catch (e2) { } } }
+  if (o === undefined) throw new Error("bad_json");
+  return { json: o, model };
+}
 
 
 
 async function gemSelf(env) {
-  const f = await env.DB.prepare("SELECT v FROM meta WHERE k='gem_selftest'").first(); if (!f || f.v !== "1") return;
+  const f = await env.DB.prepare("SELECT v FROM meta WHERE k='gem_selftest'").first(); if (!f || ["1", "oai", "ant"].indexOf(f.v) < 0) return; const mode = f.v;
   await env.DB.prepare("DELETE FROM meta WHERE k='gem_selftest'").run();
   let out = {};
   try {
     const row = await env.DB.prepare("SELECT id, json_extract(data,'$.photo[0]') ph, json_extract(data,'$.ai.amount') amt, json_extract(data,'$.ai.name') nm FROM docs WHERE col='ledger' AND json_extract(data,'$.ai.amount')>100 AND json_extract(data,'$.ai.sumMatch')=1 AND json_extract(data,'$.photo[0]') IS NOT NULL ORDER BY at DESC LIMIT 1").first();
     const res = await getAsset(env, row.ph); const buf = new Uint8Array(await res.arrayBuffer()); let bin = ""; for (let i = 0; i < buf.length; i += 8192) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 8192));
-    const t0 = Date.now(); const r = await gemRead(env, 'Read this supplier invoice photo. Return ONLY JSON {"supplier":string,"total":number,"lines":number}.', [{ mime: res.headers.get("Content-Type") || "image/jpeg", b64: btoa(bin) }], true);
+    const t0 = Date.now(); const SP = 'Read this supplier invoice photo. Return ONLY JSON {"supplier":string,"total":number,"lines":number}.', SI = [{ mime: res.headers.get("Content-Type") || "image/jpeg", b64: btoa(bin) }]; const r = mode === "oai" ? await oaiRead(env, SP, SI, true) : mode === "ant" ? await antRead(env, SP, SI, true) : await gemRead(env, SP, SI, true);
     out = { id: row.id, stored: { amt: row.amt, nm: row.nm }, gem: r.json, model: r.model, ms: Date.now() - t0 };
   } catch (e) { out = { err: String(e && e.message || e).slice(0, 300), code: e && e.code }; }
   await env.DB.prepare("INSERT OR REPLACE INTO meta (k,v) VALUES ('gem_selftest_res',?)").bind(JSON.stringify(out).slice(0, 3000)).run();
