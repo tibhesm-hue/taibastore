@@ -510,7 +510,25 @@ async function gemRead(env, prompt, images, wantJson, fast) {
       } catch (e) { if (e && e.stop) throw e; lastErr = String(e && e.message || e).slice(0, 120); }
     }
   }
+  /* 8 Dec: احتياط OpenAI — إذا فشلت كل مفاتيح جمناي ونماذجها يقرأ بمفتاح OpenAI (meta.oai_key) */
+  try { const o = await oaiRead(env, prompt, images, wantJson); if (o) return o; } catch (e) { lastErr = (lastErr + " | oai " + String(e && e.message || e)).slice(0, 200); }
   throw Object.assign(new Error(lastErr || "failed"), { code: rate ? "rate_limited" : "unavailable" });
+}
+async function oaiRead(env, prompt, images, wantJson) {
+  const kr = await env.DB.prepare("SELECT v FROM meta WHERE k='oai_key'").first(); const key = kr && kr.v; if (!key) return null;
+  const mr = await env.DB.prepare("SELECT v FROM meta WHERE k='oai_model'").first(); const model = (mr && mr.v) || "gpt-4o";
+  const content = [{ type: "text", text: String(prompt || "") + (wantJson ? "\nReturn ONLY a valid JSON object." : "") }];
+  for (const im of (images || []).slice(0, 12)) if (im && im.b64) content.push({ type: "image_url", image_url: { url: "data:" + (im.mime || "image/jpeg") + ";base64," + im.b64, detail: "high" } });
+  const body = { model, messages: [{ role: "user", content }], temperature: 0, max_tokens: 8000 };
+  if (wantJson) body.response_format = { type: "json_object" };
+  const r = await fetch("https://api.openai.com/v1/chat/completions", { method: "POST", headers: { "Authorization": "Bearer " + key, "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(50000) });
+  const t = await r.text(); if (!r.ok) throw new Error(r.status + " " + t.slice(0, 120));
+  const txt = (((JSON.parse(t).choices || [])[0] || {}).message || {}).content || ""; if (!txt) throw new Error("empty");
+  if (!wantJson) return { text: txt, model };
+  const c = txt.replace(/^\s*```(?:json)?/i, "").replace(/```\s*$/, "").trim(); let o;
+  try { o = JSON.parse(c); } catch (e) { const x = c.indexOf("{"), y = c.lastIndexOf("}"); if (x >= 0 && y > x) { try { o = JSON.parse(c.slice(x, y + 1)); } catch (e2) { } } }
+  if (o === undefined) throw new Error("bad_json");
+  return { json: o, model };
 }
 
 
