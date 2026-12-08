@@ -1866,7 +1866,7 @@ async function shRecFixClosing(env, d, cash, me) {
   return { c: u, month: row.col.split("/")[1] };
 }
 async function shRecOf(env, pr) {
-  if (pr.left != null) return +pr.left;
+  if (pr.left != null) { if (pr.rec && pr.rec.closingId) { try { const cr = await env.DB.prepare("SELECT json_extract(data,'$.leave') lv FROM docs WHERE id=? AND col LIKE 'months/%/closings'").bind(String(pr.rec.closingId)).first(); if (cr && cr.lv != null && +cr.lv >= 0) return +cr.lv; } catch (e) { } } return +pr.left; }
   if (pr.hv) { if (pr.rec && pr.rec.closingId) { try { const cr = await env.DB.prepare("SELECT json_extract(data,'$.leave') lv FROM docs WHERE id=? AND col LIKE 'months/%/closings'").bind(String(pr.rec.closingId)).first(); if (cr && cr.lv != null) return +cr.lv; } catch (e) {} } return null; }
   if (pr.rec && pr.rec.cash != null) return +pr.rec.cash;
   const ym = posDay(pr.closeAt).slice(0, 7), nm = String(pr.u || "").replace(/\s+(مبيعات|توصيل)$/, "").trim(), sh = pr.br === "del" ? "توصيل" : "مبيعات";
@@ -2107,14 +2107,15 @@ async function posShiftApi(env, req, me, p, q, br, B) {
     if (amt == null) return json({ ok: true, st: "wait", from });
     const recAt = shKey(pr), now = Date.now(), base = Math.max(recAt, +cur.openAt || 0);
     let acc = !recAt || !!(cur.fAck && cur.fAck.recAt === recAt), rej = cur.fRej && cur.fRej.recAt === recAt ? cur.fRej : null;
-    if (!acc && !rej && now - base > 300000) { await env.DB.prepare("UPDATE docs SET data=json_set(data,'$.fAck',json(?)), v=v+1, at=? WHERE col='posshift' AND id=? AND json_extract(data,'$.st')='open'").bind(JSON.stringify({ at: now, recAt, auto: true }), now, cur.id).run(); acc = true; }
-    return json({ ok: true, st: "ok", from, amt, acc, rej, left: acc || rej ? 0 : Math.max(0, 300000 - (now - base)) });
+    if (!acc && !rej && now - base > 300000) { await env.DB.prepare("UPDATE docs SET data=json_set(data,'$.fAck',json(?)), v=v+1, at=? WHERE col='posshift' AND id=? AND json_extract(data,'$.st')='open'").bind(JSON.stringify({ at: now, recAt, auto: true, amt }), now, cur.id).run(); acc = true; }
+    const fa = cur.fAck, chg = acc && fa && fa.amt != null && Math.abs(+fa.amt - amt) > 0.004 ? { from: +fa.amt, to: amt } : null;
+    return json({ ok: true, st: "ok", from, amt, acc, rej, chg, left: acc || rej ? 0 : Math.max(0, 300000 - (now - base)) });
   }
   if (p === "/api/pos/float/ack" && req.method === "POST") {
     const cur = await posShiftCur(env, me.email); if (!cur) return json({ ok: false, err: "noshift" });
     const pr = await shPred(env, cur); if (!pr || !shKey(pr)) return json({ ok: false, err: "none" });
     const o = await req.json().catch(() => ({})), recAt = shKey(pr), id = cur.id; delete cur.id;
-    if (o.ok) { cur.fAck = { at: Date.now(), recAt }; if (cur.fRej && cur.fRej.recAt === recAt) delete cur.fRej; } else { if (cur.fAck && cur.fAck.recAt === recAt) delete cur.fAck; } if (!o.ok) cur.fRej = { at: Date.now(), recAt, why: String(o.why || "").slice(0, 40), n: ((cur.fRej && cur.fRej.n) || 0) + 1, amt: await shRecOf(env, pr) };
+    if (o.ok) { cur.fAck = { at: Date.now(), recAt, amt: await shRecOf(env, pr) }; if (cur.fRej && cur.fRej.recAt === recAt) delete cur.fRej; } else { if (cur.fAck && cur.fAck.recAt === recAt) delete cur.fAck; } if (!o.ok) cur.fRej = { at: Date.now(), recAt, why: String(o.why || "").slice(0, 40), n: ((cur.fRej && cur.fRej.n) || 0) + 1, amt: await shRecOf(env, pr) };
     await writeDoc(env, "posshift", id, cur); return json({ ok: true });
   }
   if (p === "/api/pos/shifts") {

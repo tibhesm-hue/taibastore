@@ -781,13 +781,15 @@ function flDraw(){if(FL.rej)return;let b=$("flBan");if(!b){b=document.createElem
  if(!d||d.st==="none"){b.style.display="none";return}b.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 20px;font-size:17px;font-weight:600;"+(d.st==="wait"||d.rej?"background:#fff3e0;color:#b45309":!d.acc?"background:#e3eefa;color:#1b4d80":"background:#E1F5EE;color:#085041");
  if(d.st==="wait"){b.dataset.k="";b.innerHTML="<span>العهدة: بانتظار عدّ "+esc(d.from||"")+"…</span>";return}
  if(d.rej){b.dataset.k="";b.innerHTML="<span>رفضت العهدة ("+esc(d.rej.why||"")+") — عدّوها مع بعض، و"+esc(d.from||"")+" يعدّل رقمه من جواله</span>";return}
- if(d.acc){b.style.display="none";return}
+ if(d.acc&&d.chg){b.dataset.k="";b.style.background="#fff3e0";b.style.color="#b45309";b.innerHTML="<span>تم تعديل العهدة: من "+f2(d.chg.from)+" إلى "+f2(d.chg.to)+"</span><button type=\"button\" id=\"flChg\" style=\""+bs+"background:#b45309;color:#fff\">حسناً</button>";return}
+if(d.acc){b.style.display="none";return}
  const left=Math.max(0,(d.left||0)-(Date.now()-FL.at)),m=Math.floor(left/60000),sx=Math.floor(left%60000/1000),sh=FL.show>Date.now();
  if(left<=0){b.style.display="none";if(!FL.re){FL.re=1;setTimeout(()=>{FL.re=0;flLoad()},1500)}return}
  b.style.background="#fde8e8";b.style.color="#991b1b";
  if($("flOk")&&b.dataset.k==="ask")return;b.dataset.k="ask";b.innerHTML="<span>تم تسليم لك عهدة</span><span style=\"display:flex;gap:8px\"><button type=\"button\" id=\"flOk\" style=\""+bs+"background:#085041;color:#fff\">استلام</button><button type=\"button\" id=\"flNo\" style=\""+bs+"background:#991b1b;color:#fff\">رفض</button></span>"}
 async function flAck(o){let j=null;try{j=await api("/api/pos/float/ack",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(o)})}catch(e){}FL.rej=0;if(j&&j.ok){toast(o.ok?"✓ استلمت العهدة":"انرسل الرفض",2500)}else toast("ما انرسل، جرّب مرة ثانية",2500);flLoad()}
-document.addEventListener("click",async e=>{const t=e.target;if(t.id==="flShow"){FL.show=FL.show>Date.now()?0:Date.now()+5000;flDraw();if(FL.show)setTimeout(flDraw,5100);return}
+document.addEventListener("click",async e=>{const t=e.target;if(t.id==="flChg"){flAck({ok:true});return}
+  if(t.id==="flShow"){FL.show=FL.show>Date.now()?0:Date.now()+5000;flDraw();if(FL.show)setTimeout(flDraw,5100);return}
  if(t.id==="flOk"){flAck({ok:true});return}
  if(t.id==="flNo"){FL.rej=1;const b=$("flBan");const bs="border-radius:10px;padding:7px 14px;font-size:15px;";b.innerHTML='<span>ليش ترفض العهدة؟</span><span style="display:flex;gap:8px"><button type="button" data-flwhy="ناقصة" style="'+bs+'background:#991b1b;color:#fff">ناقصة</button><button type="button" data-flwhy="زايدة" style="'+bs+'background:#b45309;color:#fff">زايدة</button><button type="button" id="flBack" style="'+bs+'background:#fff;border:1px solid #cfd8df">رجوع</button></span>';return}
  if(t.id==="flBack"){FL.rej=0;flDraw();return}
