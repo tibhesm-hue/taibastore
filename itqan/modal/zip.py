@@ -53,6 +53,34 @@ class Z:
         self.za = za
         self.time = time
 
+    def slow(self, s, fin):
+        import numpy as np
+        za = self.za
+        try:
+            pend = np.frombuffer(bytes(s["pcm"][s["pos"] * 2:]), dtype=np.int16).astype(np.float32) / 32768.0
+            while len(pend) >= 64000 or (fin and len(pend) > 800):
+                if fin and len(pend) < 96000:
+                    cut = len(pend)
+                else:
+                    seg = pend[48000:64000]
+                    fr = (seg[:15680].reshape(-1, 320) ** 2).sum(axis=1)
+                    cut = 48000 + int(fr.argmin()) * 320 + 160
+                blk = pend[:cut]
+                for tp in SLOW:
+                    y = _stretch(blk, tp)
+                    st = s["slow"][tp]
+                    st.accept_waveform(16000, y)
+                    if fin and cut == len(pend):
+                        st.accept_waveform(16000, np.zeros(6000, dtype=np.float32)); st.input_finished()
+                    while self.rec.is_ready(st):
+                        self.rec.decode_stream(st)
+                    rr = self.rec.get_result(st)
+                    s["stok"][tp] = list(getattr(rr, "tokens", [])) if not isinstance(rr, str) else za.tokenize(rr, self.units)
+                s["pos"] += cut
+                pend = pend[cut:]
+        except Exception as e:
+            s["slowerr"] = str(e)[:120]
+
     @modal.asgi_app()
     def web(self):
         import numpy as np
@@ -119,31 +147,17 @@ class Z:
             r = self.rec.get_result(s["stream"])
             toks = list(getattr(r, "tokens", [])) if not isinstance(r, str) else za.tokenize(r, self.units)
             s["t"] = self.time.time()
-            # 9 Dec: سماعات مُبطَّأة للصوت نفسه (النموذج يضيّع الحروف في القراءة السريعة)؛ تُغذّى كتلاً تُقطع عند أهدأ نقطة
-            try:
-                pend = np.frombuffer(bytes(s["pcm"][s["pos"] * 2:]), dtype=np.int16).astype(np.float32) / 32768.0
-                while len(pend) >= 64000 or (fin and len(pend) > 800):
-                    if fin and len(pend) < 96000:
-                        cut = len(pend)
-                    else:
-                        seg = pend[48000:64000]
-                        fr = (seg[:15680].reshape(-1, 320) ** 2).sum(axis=1)
-                        cut = 48000 + int(fr.argmin()) * 320 + 160
-                    blk = pend[:cut]
-                    for tp in SLOW:
-                        y = _stretch(blk, tp)
-                        st = s["slow"][tp]
-                        st.accept_waveform(16000, y)
-                        if fin and cut == len(pend):
-                            st.accept_waveform(16000, np.zeros(6000, dtype=np.float32)); st.input_finished()
-                        while self.rec.is_ready(st):
-                            self.rec.decode_stream(st)
-                        rr = self.rec.get_result(st)
-                        s["stok"][tp] = list(getattr(rr, "tokens", [])) if not isinstance(rr, str) else za.tokenize(rr, self.units)
-                    s["pos"] += cut
-                    pend = pend[cut:]
-            except Exception as e:
-                s["slowerr"] = str(e)[:120]
+            # 9 Dec: السماعات المُبطَّأة تعمل في الخلفية حتى لا تؤخّر التتبّع الحي؛ وعند الإنهاء يُنتظر اكتمالها
+            import asyncio
+            if fin:
+                if s.get("task"):
+                    try:
+                        await s["task"]
+                    except Exception:
+                        pass
+                await asyncio.to_thread(self.slow, s, True)
+            elif (not s.get("task") or s["task"].done()) and s["n"] - s["pos"] >= 64000:
+                s["task"] = asyncio.create_task(asyncio.to_thread(self.slow, s, False))
             out = za.judge_multi(s["exp"], [toks] + [s["stok"][tp] for tp in SLOW], s["bounds"], 3, s["loose"])
             out["heard"] = "".join(toks)
             out["sec"] = round(s["n"] / 16000, 1)
