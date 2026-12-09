@@ -23,7 +23,7 @@ function twLoad(){if(TWP)return TWP;var t0=Date.now();TWP=import("https://esm.sh
 try{twLoad().catch(function(){})}catch(e){}
 function zStart(){ZQ=[];TWS=null;TWK={};TWE={};TWN=0;TWT0=Date.now();var W=[];HME.forEach(function(e,i){if(e[1]){TWK[e[0]]=i;W.push(e[0].split(":").map(Number))}});if(!W.length)return;
  var a=W[0],b=W[W.length-1],P=a[0]===b[0]?{surah:a[0],fromAyah:a[1],toAyah:b[1]}:null;
- twLoad().then(function(t){if(!HMRUN)return;TWS=P?t.startMemorization(P,{confirm:{after:"next-word"}}):t.startFreeRecitation();TWS.subscribe(zEv);hmSt("تشتغل داخل الجوال… اقرأ");try{UPR("z","tilawa start "+JSON.stringify(P))}catch(e){}})
+ twLoad().then(function(t){if(!HMRUN)return;TWS=P?t.startMemorization(P,{confirm:{after:"next-word"}}):t.startFreeRecitation();TWS.subscribe(zEv);hmSt("ت1 · تشتغل داخل الجوال… اقرأ");try{UPR("z","tilawa start "+JSON.stringify(P))}catch(e){}})
   .catch(function(e){hmSt("تعذّر تحميل النموذج: "+(e&&e.message))})}
 function zTick(fin){var s=TWS;if(!s){if(fin)ZQ=[];return}var n=0,i;for(i=0;i<ZQ.length;i++)n+=ZQ[i].length;if(n){var a=new Float32Array(n),p=0;for(i=0;i<ZQ.length;i++){a.set(ZQ[i],p);p+=ZQ[i].length}ZQ=[];try{s.pushAudio(a,16000)}catch(e){}}
  if(fin){TWS=null;try{s.end().then(function(){var m=s.mistakes()||[];try{UPR("z","tilawa end n="+TWN+" mistakes="+m.length+" "+m.map(function(x){return x.errorClass+"@"+x.location.ayah+":"+x.location.word}).join(","))}catch(e){}})}catch(e){}}}
@@ -37,6 +37,6 @@ function zEv(e){if(!HMRUN||!HME)return;TWN++;
   else if((e.state==="resolved"||e.state==="uncertain")&&HMERR[k]){delete HMERR[k];hmPaint()}}}
 function hmStart(){'''
 rep('\nfunction hmStart(){', Z)
-rep('VER="ن172"', 'VER="ن172 · تجربة"')
+rep('VER="ن172"', 'VER="تجربة ت1"')
 io.open("try.html", "w", encoding="utf8").write(s)
 print("ok", len(s))
