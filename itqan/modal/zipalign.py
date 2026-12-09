@@ -72,7 +72,15 @@ def align(E, H):
     return end, ops
 
 
+def nt(x):
+    """المدّ يُتسامح في طوله: تُختصر تكرارات ۦ ۥ ا إلى اثنتين."""
+    return x[0] * 2 if len(x) > 2 and set(x) <= set("\u06E6\u06E5\u0627") else x
+
+
 def judge(E, H, bounds):
+    E0 = E
+    E = [nt(x) for x in E]
+    H = [nt(x) for x in H]
     if not H:
         return {"w": ["p"] * len(bounds), "errs": [], "end": 0}
     end, ops = align(E, H)
@@ -89,6 +97,6 @@ def judge(E, H, bounds):
         else:
             w.append("o" if len(bad) == 1 and len(bad) / max(1, len(span)) < 0.34 else "r")
             for k in bad:
-                errs.append({"w": wi, "exp": E[k], "got": ops[k][1] or "—"})
+                errs.append({"w": wi, "exp": E0[k], "got": ops[k][1] or "—"})
         start = b
     return {"w": w, "errs": errs, "end": end}
