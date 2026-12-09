@@ -16,7 +16,7 @@ jobs:
         with:
           python-version: "3.11"
       - run: pip install -q modal
-      - run: cd itqan/modal && modal run zipexp.py
+      - run: cd itqan/modal && modal run zipexp2.py
       - if: always()
         env: {CF_TOKEN: "${{ secrets.CF_TOKEN }}"}
         run: |
