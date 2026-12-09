@@ -1971,7 +1971,15 @@ async function posJardApi(env, req, me, p, q) {
   if (p === "/api/pos/jard/car" && req.method === "POST") {
     const o = await req.json().catch(() => ({})), pc = String(o.pc || "").trim().slice(0, 40), wp = c.by.get(pc), n = Math.round((+o.n || 0) * 1000) / 1000;
     let wc = c.by.get(String(o.cc || "").trim().slice(0, 40)); if (!wc) { const z = String(o.cc || "").trim().replace(/^0+/, ""); if (z) for (const x of c.by.values()) if (String(x[0]).replace(/^0+/, "") === z) { wc = x; break; } }
-    if (!wp) return json({ ok: false, err: "pc" }); if (!wc) return json({ ok: false, err: "nf" }); const cc = String(wc[0]); if (cc === String(wp[0])) return json({ ok: false, err: "same" });
+    if (!wp) return json({ ok: false, err: "pc" });
+    /* owner 9 Dec: a wholesale barcode that is not registered is registered here — the piece item's name with «×N», and the sale price the cashier types (suggested: piece price × N) */
+    if (!wc) { const raw = String(o.cc || "").trim(), nmN = (String(wp[1] || "").replace(/\s+/g, " ").trim() + " ×" + n).slice(0, 80), sp = Math.round((+wp[2] || 0) * n * 100) / 100, pp = Math.round((+o.p || 0) * 100) / 100, now0 = Date.now(), un0 = me.name || me.email;
+      if (o.del) return json({ ok: false, err: "nf" }); if (!/^\d{6,14}$/.test(raw)) return json({ ok: false, err: "bc" }); if (!(n > 1 && n <= 5000)) return json({ ok: false, err: "n" });
+      if (!(pp > 0 && pp <= 5000)) return json({ ok: false, err: "nf", name: nmN, sp });
+      const nr0 = await env.DB.prepare("SELECT data FROM docs WHERE col='posnm' AND id='main'").first(); let no0 = { m: {} }; try { if (nr0) no0 = JSON.parse(nr0.data); } catch (e) { } no0.m = no0.m || {}; no0.p = no0.p || {}; no0.n = no0.n || {}; no0.pb = no0.pb || {};
+      wc = [raw, nmN, pp, Math.round((+wp[3] || 0) * n * 100) / 100, 0, 0, pp]; no0.n[raw] = wc; no0.at = now0; await writeDoc(env, "posnm", "main", no0); POSCAT = null; try { c.by.set(raw, wc); } catch (e) { }
+      try { await writeDoc(env, "positem", "e" + now0.toString(36) + "c" + Math.random().toString(36).slice(2, 5), { code: raw, u: un0, by: me.email || "", br: "shop", src: "jard", day: posDay(now0), t: posTime(now0), at: now0, seen: false, k: "new", n1: nmN, p1: pp }); } catch (e) { } }
+    const cc = String(wc[0]); if (cc === String(wp[0])) return json({ ok: false, err: "same" });
     const cr = await env.DB.prepare("SELECT data FROM docs WHERE col='stockq' AND id='car'").first(), doc = cr ? JSON.parse(cr.data) : { pairs: [] }; doc.pairs = doc.pairs || [];
     const ex = doc.pairs.find(x => String(x.cc) === cc);
     if (o.del) { if (!me.owner) return json({ ok: false, err: "auth" }, 403); doc.pairs = doc.pairs.filter(x => !(String(x.cc) === cc && String(x.pc) === pc)); }
