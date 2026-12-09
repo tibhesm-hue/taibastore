@@ -1,0 +1,23 @@
+name: itqan-tilawa
+# 10 Dec: اختبار Tilawa v3 lite (مفتوح) على فاتحة المالك والعفاسي، والتأكد من رابط التحميل في المتصفح
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  d:
+    runs-on: ubuntu-latest
+    env:
+      MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+      MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11"}
+      - uses: actions/setup-node@v4
+        with: {node-version: "22"}
+      - run: pip install -q modal; sudo apt-get install -y -q ffmpeg >/dev/null
+      - run: cd itqan/modal/tw && python3 dump.py
+      - run: cd itqan/modal/tw && curl -sL -o a.mp3 https://everyayah.com/data/Alafasy_128kbps/001001.mp3 && for i in 2 3 4 5 6 7; do curl -sL -o a$i.mp3 https://everyayah.com/data/Alafasy_128kbps/00100$i.mp3; done && ffmpeg -loglevel error -i "concat:a.mp3|a2.mp3|a3.mp3|a4.mp3|a5.mp3|a6.mp3|a7.mp3" -ar 16000 -ac 1 alafasy.wav && ls -la *.wav
+      - run: cd itqan/modal/tw && npm init -y >/dev/null && npm i -s @tilawa/core@2.3.0 onnxruntime-node && node t.mjs owner.wav alafasy.wav
+      - run: curl -s -o /dev/null -w "esm.sh %{http_code}\n" "https://esm.sh/@tilawa/core@2.3.0/web?deps=onnxruntime-web@1.30.0"; curl -s https://tilawa.dev/v3/manifest.json | head -c 600

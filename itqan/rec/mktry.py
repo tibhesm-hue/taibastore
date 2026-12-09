@@ -1,5 +1,5 @@
 # 9 Dec: يولّد صفحة تجربة المالك rec/try.html من صفحة التسجيل الحقيقية rec/index.html (نسخة طبق الأصل)
-# مع استبدال محرّك المتابعة الحية بالنموذج القرآني الصغير (خادم Modal). صفحة الطلاب نفسها لا تُمسّ.
+# مع استبدال محرّك المتابعة الحية بنموذج Tilawa المفتوح داخل متصفح الجوال (10 Dec). صفحة الطلاب نفسها لا تُمسّ.
 import io
 s = io.open("index.html", encoding="utf8").read()
 
@@ -13,25 +13,28 @@ def rep(a, b, n=1):
 rep('var HMS=(function(){', 'var HMS=true||(function(){')
 rep('HMB.push(out);HMN+=out.length;', 'HMB.push(out);ZQ.push(out);HMN+=out.length;')
 rep('try{fetch(HMU,{method:"POST",body:wav16(new Float32Array(16000))}).catch(function(){})}catch(e){}HMIV=setInterval(hmTick,1000);hmPaint();hmSt("تشتغل (قريب)… اقرأ");',
-    'zStart();HMIV=setInterval(function(){zTick(0)},500);hmPaint();hmSt("يجهّز النموذج الصغير…");')
+    'zStart();HMIV=setInterval(function(){zTick(0)},300);hmPaint();hmSt("يجهّز النموذج داخل الجوال…");')
 rep('function hmStop(){if(!HMRUN&&!HMON)return;', 'function hmStop(){if(!HMRUN&&!HMON)return;try{zTick(1)}catch(z){}')
 Z = r'''
-/* 9 Dec owner («حط لي مربع التجربة كأني أقرأ حقيقة»): محرّك المتابعة في صفحة التجربة = النموذج القرآني الصغير بست سماعات */
-var ZU="https://amalmateq1--itq-zip-z-web.us-east.modal.run",ZT="itqzip-7c41e9a0b3d85f26",ZQ=[],ZSID=null,ZB=0,ZM=[],ZAL={},ZW=[];
-/* إيقاظ الخادم عند فتح الصفحة حتى يكون جاهزاً قبل بدء القراءة (أول تشغيل بعد خمول يأخذ ثوانيَ) */
-var ZN=0,ZER=0,ZT0=Date.now();try{fetch(ZU+"/start?t="+ZT,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({ref:["1:1"]})}).then(function(){try{UPR("z","warm "+(Date.now()-ZT0)+"ms")}catch(e){}}).catch(function(e){try{UPR("zerr","warm "+(e&&e.message))}catch(z){}})}catch(e){}
-function zStart(){ZQ=[];ZSID=null;ZB=0;ZM=[];ZAL={};ZW=[];ZN=0;ZER=0;var zt=Date.now(),R=[],per={};HME.forEach(function(e,i){if(!e[1])return;var q=e[0].split(":"),a=q[0]+":"+q[1];if(!per[a]){per[a]=[];R.push(a)}per[a].push(i)});
- fetch(ZU+"/start?t="+ZT,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({ref:R})}).then(function(r){return r.json()}).then(function(j){if(j.error){hmSt("تعذّر: "+j.error);try{UPR("zerr","start "+j.error)}catch(e){}return}try{UPR("z","start ok "+(Date.now()-zt)+"ms w="+j.words.length)}catch(e){}
-  var m=[];R.forEach(function(a,ai){var n=j.wc[ai],L=per[a];for(var k=0;k<n;k++)m.push(L[Math.min(L.length-1,Math.floor(k*L.length/n))])});ZM=m;ZW=j.words;ZSID=j.sid;hmSt("تشتغل… اقرأ")}).catch(function(e){hmSt("تعذّر الاتصال بالنموذج الصغير: "+(e&&e.message));try{UPR("zerr","startnet "+(e&&e.message))}catch(z){}})}
-function zTick(fin){if(!ZSID){if(fin)try{UPR("zerr","fin without session q="+ZQ.length)}catch(e){}return}if(ZB&&!fin)return;var n=0,i;for(i=0;i<ZQ.length;i++)n+=ZQ[i].length;if(!fin&&n<4000)return;var a=new Float32Array(n),p=0;for(i=0;i<ZQ.length;i++){a.set(ZQ[i],p);p+=ZQ[i].length}ZQ=[];
- var o=new Int16Array(n);for(i=0;i<n;i++){var v=Math.max(-1,Math.min(1,a[i]));o[i]=v<0?v*32768:v*32767}var sid=ZSID,t0=Date.now();if(fin)ZSID=null;else ZB=1;
- fetch(ZU+"/step?sid="+sid+"&t="+ZT+(fin?"&fin=1":""),{method:"POST",body:o.buffer}).then(function(r){return r.json()}).then(function(j){ZB=0;if(j.error){ZER++;try{UPR("zerr","step "+j.error)}catch(e){}return}ZN++;if(fin){try{UPR("z","fin n="+ZN+" er="+ZER+" w="+j.w.join("").replace(/p+$/,"")+" slow="+j.slow)}catch(e){}return}if(!HMRUN)return;try{zApply(j,Date.now()-t0)}catch(e){try{UPR("zerr","apply "+(e&&e.message))}catch(z){}}}).catch(function(e){ZB=0;ZER++;try{UPR("zerr","stepnet "+(e&&e.message))}catch(z){}})}
-function zApply(j,dt){var E=HME,mx=-1,RD={},MS={};if(!E)return;j.w.forEach(function(c,i){var h=ZM[i];if(h==null)return;if(c!=="p"&&h>mx)mx=h;if(c==="r")RD[h]=1});
- (j.errs||[]).forEach(function(x){if(x.got==="—")return;var h=ZM[x.w];if(h==null)return;(MS[h]=MS[h]||[]).push("سُمع «"+x.got+"» والمتوقع «"+x.exp+"»")});
- if(mx+1>HMP)HMP=mx+1;while(HMP<E.length&&!E[HMP][1])HMP++;
- HMERR={};HMEL=[];HMEK={};var nw=[];Object.keys(MS).forEach(function(h){var wd=E[h][2].replace(/[ۖ-ۭ]/g,"").replace(/\s*[٠-٩0-9]+$/,"").trim();if(RD[h]){HMERR[E[h][0]]=1;if(!ZAL[h]){ZAL[h]=1;nw.push("«"+wd+"»")}}hmEL(E[h][0],(RD[h]?"":"راجع ")+"«"+wd+"»: "+MS[h].join("، "))});
- if(!HMEL.length){try{var oe=document.getElementById("hmel");if(oe)oe.innerHTML=""}catch(e){}}
- if(nw.length)hmAlert(nw.join(" "));hmPaint();hmSt("كُشف "+HMP+" من "+E.length+" · رد الخادم "+Math.round(dt/100)/10+"ث")}
+/* 10 Dec owner («ثبت لي اللي تقول حقت الجوال… يصير مجاني»): محرّك المتابعة في صفحة التجربة = Tilawa v3 lite (مفتوح، رخصة CC BY 4.0)
+   يعمل داخل متصفح الجوال نفسه: لا خادم ولا تكلفة. يُنزَّل النموذج (25 ميجا) مرة ويُحفظ في الجوال. Tilawa (tilawa.dev) */
+var ZQ=[],TWP=null,TWS=null,TWK={},TWE={},TWN=0,TWT0=0;
+function twLoad(){if(TWP)return TWP;var t0=Date.now();TWP=import("https://esm.sh/@tilawa/core@2.3.0/web?deps=onnxruntime-web@1.30.0").then(function(m){return m.createTilawa({tier:"lite",telemetry:false,onProgress:function(p){try{if(!HMRUN&&p&&p.fraction<1)hmSt("ينزّل النموذج داخل الجوال… "+Math.round(100*p.fraction)+"٪")}catch(e){}}})}).then(function(t){try{UPR("z","tilawa ready "+(Date.now()-t0)+"ms")}catch(e){}return t},function(e){TWP=null;try{UPR("zerr","tilawa load "+(e&&e.message))}catch(z){}throw e});return TWP}
+try{twLoad().catch(function(){})}catch(e){}
+function zStart(){ZQ=[];TWS=null;TWK={};TWE={};TWN=0;TWT0=Date.now();var W=[];HME.forEach(function(e,i){if(e[1]){TWK[e[0]]=i;W.push(e[0].split(":").map(Number))}});if(!W.length)return;
+ var a=W[0],b=W[W.length-1],P=a[0]===b[0]?{surah:a[0],fromAyah:a[1],toAyah:b[1]}:null;
+ twLoad().then(function(t){if(!HMRUN)return;TWS=P?t.startMemorization(P,{confirm:{after:"next-word"}}):t.startFreeRecitation();TWS.subscribe(zEv);hmSt("تشتغل داخل الجوال… اقرأ");try{UPR("z","tilawa start "+JSON.stringify(P))}catch(e){}})
+  .catch(function(e){hmSt("تعذّر تحميل النموذج: "+(e&&e.message))})}
+function zTick(fin){var s=TWS;if(!s){if(fin)ZQ=[];return}var n=0,i;for(i=0;i<ZQ.length;i++)n+=ZQ[i].length;if(n){var a=new Float32Array(n),p=0;for(i=0;i<ZQ.length;i++){a.set(ZQ[i],p);p+=ZQ[i].length}ZQ=[];try{s.pushAudio(a,16000)}catch(e){}}
+ if(fin){TWS=null;try{s.end().then(function(){var m=s.mistakes()||[];try{UPR("z","tilawa end n="+TWN+" mistakes="+m.length+" "+m.map(function(x){return x.errorClass+"@"+x.location.ayah+":"+x.location.word}).join(","))}catch(e){}})}catch(e){}}}
+function zKey(w){return w?w.surah+":"+w.ayah+":"+w.word:""}
+var TWC={wrong_word:"كلمة خاطئة",omitted_word:"كلمة متروكة",added_word:"كلمة زائدة",skipped_passage:"مقطع متروك"};
+function zEv(e){if(!HMRUN||!HME)return;TWN++;
+ if(e.type==="position"&&e.observed&&e.observed[0]){var i=TWK[zKey(e.observed[0].word)];if(i!=null&&i+1>HMP){HMP=i+1;while(HMP<HME.length&&!HME[HMP][1])HMP++}
+  hmPaint();hmSt("كُشف "+Object.keys(TWK).filter(function(k){return TWK[k]<HMP}).length+" من "+Object.keys(TWK).length)}
+ else if(e.type==="checker"){var k=zKey(e.location);if(TWK[k]==null)return;
+  if(e.state==="confirmed"){HMERR[k]=1;var wd=HME[TWK[k]][2].replace(/[ۖ-ۭ]/g,"").replace(/\s*[٠-٩0-9]+$/,"").trim();hmEL(k,"«"+wd+"»: "+(TWC[e.errorClass]||e.errorClass));if(!TWE[e.id]){TWE[e.id]=1;hmAlert("«"+wd+"»")}hmPaint()}
+  else if((e.state==="resolved"||e.state==="uncertain")&&HMERR[k]){delete HMERR[k];hmPaint()}}}
 function hmStart(){'''
 rep('\nfunction hmStart(){', Z)
 rep('VER="ن172"', 'VER="ن172 · تجربة"')
