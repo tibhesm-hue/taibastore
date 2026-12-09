@@ -15,4 +15,5 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      - run: sudo apt-get install -y -qq ffmpeg
       - run: python3 itqan/modal/zipsmoke.py
