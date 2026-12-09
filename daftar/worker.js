@@ -1975,6 +1975,12 @@ async function posJardApi(env, req, me, p, q) {
   const c = await posCat(env), total = c.by.size;
   if (p === "/api/pos/jard/ph") { const code = String(q.get("code") || "").trim().slice(0, 40), w = c.by.get(code), nm = w ? String(w[1] || "") : String(q.get("name") || ""); let cnt = null; try { const cj = await jdCur(env); if (cj && code) { const ex = await env.DB.prepare("SELECT data FROM docs WHERE col=? AND id=?").bind("jardc/" + cj.id, code).first(); if (ex) { const r0 = JSON.parse(ex.data); if (r0 && r0.at) { cnt = { q: +r0.q || 0, at: +r0.at, by: Object.keys(r0.by || {}).slice(0, 3), fresh: Date.now() - (+r0.at) <= 8 * 3600e3, sold: 0 }; try { cnt.sold = await jdSold(env, code, +r0.at); } catch (e) { } } } } } catch (e) { } return json({ ok: true, has: await jdHasPh(env, code, nm), cnt, car: await jdCarOf(env, c, code) }); }
   /* owner 9 Dec: «يجرد بالحبة ويحط باركود الجملة» — while counting a piece item the cashier scans its wholesale barcode and says how many pieces it holds; a sale of that barcode then takes that many pieces off (pairs in stockq/car) */
+  /* owner 9 Dec: a wholesale barcode whose piece item is not registered is not added by the cashier — it goes to the owner (alerts) to decide */
+  if (p === "/api/pos/jard/carreq" && req.method === "POST") {
+    const o = await req.json().catch(() => ({})), cc = String(o.cc || "").trim().slice(0, 40), pc = String(o.pc || "").trim().slice(0, 40), n = Math.round((+o.n || 0) * 1000) / 1000, now = Date.now(); if (!cc) return json({ ok: false });
+    try { const ad = await env.DB.prepare("SELECT data FROM docs WHERE col='diag' AND id='alerts'").first(); let a0 = {}; try { if (ad) a0 = JSON.parse(ad.data); } catch (e) { } const items = (a0.items || []).slice(); items.unshift({ at: now, t: "باركود جملة يحتاج اعتمادك: " + cc + " (×" + n + ") — باركود الحبة " + (pc || "ما انكتب") + " غير مسجل — من " + (me.name || me.email) }); a0.items = items.slice(0, 200); await writeDoc(env, "diag", "alerts", a0); } catch (e) { return json({ ok: false }); }
+    return json({ ok: true });
+  }
   if (p === "/api/pos/jard/car" && req.method === "POST") {
     const o = await req.json().catch(() => ({})), pc = String(o.pc || "").trim().slice(0, 40), wp = c.by.get(pc), n = Math.round((+o.n || 0) * 1000) / 1000;
     let wc = c.by.get(String(o.cc || "").trim().slice(0, 40)); if (!wc) { const z = String(o.cc || "").trim().replace(/^0+/, ""); if (z) for (const x of c.by.values()) if (String(x[0]).replace(/^0+/, "") === z) { wc = x; break; } }
@@ -2085,7 +2091,7 @@ async function jardLedger(env, req, me, p, q) {
   }
   if (p === "/api/jard/find") {
     const c = await posCat(env), code = String(q.get("code") || "").trim();
-    if (code) { let w = c.by.get(code); if (!w) { const z = code.replace(/^0+/, ""); for (const x of c.by.values()) if (String(x[0]).replace(/^0+/, "") === z) { w = x; break; } } return json({ ok: true, hit: w ? [String(w[0]), String(w[1] || "")] : null }); }
+    if (code) { let w = c.by.get(code); if (!w) { const z = code.replace(/^0+/, ""); for (const x of c.by.values()) if (String(x[0]).replace(/^0+/, "") === z) { w = x; break; } } /* owner 9 Dec: a wholesale barcode scanned in the stocktake opens its piece item (the count is by the piece) and says how many pieces the pack holds */ if (w) { try { const cr = await env.DB.prepare("SELECT data FROM docs WHERE col='stockq' AND id='car'").first(), pr = cr ? (JSON.parse(cr.data).pairs || []).find(x => String(x.cc) === String(w[0]) && +x.n > 1) : null, wp = pr ? c.by.get(String(pr.pc)) : null; if (wp) return json({ ok: true, hit: [String(wp[0]), String(wp[1] || "")], ws: { cc: String(w[0]), n: +pr.n } }); } catch (e) { } } return json({ ok: true, hit: w ? [String(w[0]), String(w[1] || "")] : null }); }
     const t = posNormName(q.get("q") || ""), L = []; if (t.length < 2) return json({ ok: true, list: [] });
     const dg = /^\d+$/.test(String(q.get("q") || "").trim()) ? String(q.get("q")).trim() : "";
     for (const x of c.by.values()) { if ((dg && String(x[0]).includes(dg)) || (!dg && posNormName(x[1]).includes(t))) { L.push([String(x[0]), String(x[1] || "")]); if (L.length >= 12) break; } }

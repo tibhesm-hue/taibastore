@@ -470,12 +470,36 @@
     var g = function (id) { return document.getElementById(id); };
     g("jcList").innerHTML = ""; g("jcCur").hidden = false; g("jcName").textContent = name || ""; g("jcName").hidden = !!isNew; g("jcNameIn").hidden = !isNew; g("jcNameIn").value = isNew ? "" : (name || ""); g("jcCode").textContent = code;
     document.querySelector("[data-jcren]").hidden = !!isNew; g("jcN").value = set && q != null ? q : ""; g("jcQL").textContent = set ? "العدد الصحيح (يستبدل اللي قبله)" : "العدد الموجود على الرف (ينضاف على اللي قبله)";
-    if (isNew) { g("jcWarn").innerHTML = "🔊 باركود <b dir=ltr>" + esc(code) + "</b> غير مسجل — اكتب اسمه وسعره وعدده وينضاف"; g("jcWarn").hidden = false; jcBeep(false); g("jcNameIn").focus(); }
+    jcKind(isNew ? "" : null);
+    if (isNew) { g("jcWarn").innerHTML = "باركود <b dir=ltr>" + esc(code) + "</b> غير مسجل — اختر: حبة أو جملة"; g("jcWarn").hidden = false; jcBeep(false); }
     else { g("jcWarn").hidden = true; jcBeep(true); setTimeout(function () { g("jcN").focus(); }, 50); }
     g("jcCur").scrollIntoView({ block: "center", behavior: "smooth" });
     jcPhCheck(code, name);
   }
   /* owner 30 Nov: an item with no photo cannot be counted until the counter photographs it */
+  /* owner 9 Dec: a new barcode is a piece or a wholesale pack — the cashier says which. A piece is added as before; a wholesale pack is never typed: he gives the piece barcode and the number of pieces, and it takes the piece item's name ×N. A pack whose piece is not registered goes to the owner */
+  function jcKind(k) {
+    var C = document.getElementById("jcCur"); if (!C) return; var W = document.getElementById("jcKindW"), F = document.getElementById("jcWsW");
+    if (!document.getElementById("jcKSt")) { var st = document.createElement("style"); st.id = "jcKSt"; st.textContent = "#jcCur.jcK0 #jcNameIn,#jcCur.jcK0 #jcPW,#jcCur.jcK0 #jcQL,#jcCur.jcK0 #jcN,#jcCur.jcK0 [data-jcsave],#jcCur.jcK0 #jcPh,#jcCur.jcKc #jcNameIn,#jcCur.jcKc #jcPW,#jcCur.jcKc #jcQL,#jcCur.jcKc #jcN,#jcCur.jcKc [data-jcsave],#jcCur.jcKc #jcPh{display:none!important}"; document.head.appendChild(st); }
+    C.classList.remove("jcK0", "jcKc"); JC.kind = k;
+    if (k === null) { if (W) W.hidden = true; if (F) F.hidden = true; return; }
+    var bs = "flex:1;padding:12px 6px;border-radius:12px;font-weight:800;font-size:1.05em";
+    if (!W) { W = document.createElement("div"); W.id = "jcKindW"; W.style.cssText = "display:flex;gap:8px;margin-bottom:8px"; C.insertBefore(W, C.firstChild); }
+    W.hidden = false; W.innerHTML = '<button type="button" class="btn' + (k === "p" ? "" : " ghost") + '" data-jck="p" style="' + bs + '">حبة</button><button type="button" class="btn' + (k === "c" ? "" : " ghost") + '" data-jck="c" style="' + bs + '">جملة</button>';
+    if (!F) { F = document.createElement("div"); F.id = "jcWsW"; var is = "padding:10px 6px;font-size:1em;border-radius:10px;min-width:0"; F.innerHTML = '<div class="small">باركود الحبة اللي داخل الجملة</div><div style="display:flex;gap:6px;margin-top:4px"><input type="text" id="jcWsP" inputmode="numeric" dir="ltr" placeholder="باركود الحبة" style="flex:1;' + is + '"><input type="text" id="jcWsN" inputmode="decimal" placeholder="العدد" style="flex:none;width:64px;text-align:center;font-weight:800;' + is + '"><button type="button" class="btn" data-jcwc style="flex:none;padding:10px 10px;border-radius:10px;font-weight:700">الكاميرا</button></div><button type="button" class="btn" data-jcws style="width:100%;margin-top:8px;padding:12px;border-radius:12px;font-weight:800">اربط بالحبة</button><div class="small" id="jcWsS" style="margin-top:4px;color:#b91c1c"></div>'; W.parentNode.insertBefore(F, W.nextSibling); }
+    F.hidden = k !== "c"; if (k === "") C.classList.add("jcK0"); else if (k === "c") { C.classList.add("jcKc"); var a = document.getElementById("jcWsP"); if (a) { a.value = ""; document.getElementById("jcWsN").value = ""; document.getElementById("jcWsS").textContent = ""; } } else { var ni = document.getElementById("jcNameIn"); if (ni) ni.focus(); }
+  }
+  function jcWsSend() {
+    var dg = function (v) { return String(v || "").trim().replace(/[٠-٩]/g, function (d) { return d.charCodeAt(0) - 1632; }).replace(/[٫,]/g, "."); }, S0 = document.getElementById("jcWsS"), c0 = JC.c && JC.c.c; if (!c0 || JC.wsBusy) return;
+    var pc = dg(document.getElementById("jcWsP").value).replace(/\s/g, ""), n = +dg(document.getElementById("jcWsN").value); if (!pc) { S0.textContent = "اكتب أو امسح باركود الحبة"; return; } if (!(n > 1)) { S0.textContent = "اكتب عدد الحبات (أكثر من 1)"; return; }
+    JC.wsBusy = 1; S0.textContent = ""; var post = function (u, b) { return fetch(jcQ(u), { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) }).then(function (r) { return r.json(); }); };
+    post("/api/jard/car", { pc: pc, cc: c0, n: n }).then(function (j) {
+      if (!JC.c || JC.c.c !== c0) return;
+      if (j && j.ok) { var P = document.getElementById("jcProg"); if (P) P.innerHTML = '<b style="color:#15803d">✓ انربطت الجملة بالحبة (×' + esc(n) + ')</b>'; jcBeep(true); document.getElementById("jcIn").value = pc; jcFind(pc); return; }
+      if (j && j.err === "pc") { return post("/api/jard/carreq", { cc: c0, pc: pc, n: n }).then(function (k) { if (k && k.ok) { var P2 = document.getElementById("jcProg"); if (P2) P2.innerHTML = '<b style="color:#9a3412">باركود الحبة غير مسجل — انرسلت للمالك للاعتماد</b>'; document.getElementById("jcCur").hidden = true; document.getElementById("jcWarn").hidden = true; JC.c = null; } else S0.textContent = "ما انرسل، جرّب مرة ثانية"; }); }
+      S0.textContent = { same: "هذا نفس الباركود", n: "اكتب عدد الحبات (أكثر من 1)", ispc: "هذا الباركود صنف حبة له جملة مربوطة", bc: "الباركود غير صحيح", nf: "صنف الحبة ما له سعر — سجّل سعره أولاً" }[j && j.err] || (j && j.err === "used" ? "مربوط بصنف آخر: " + (j.name || "") : "ما انحفظ، جرّب مرة ثانية");
+    }).catch(function () { S0.textContent = "تعذّر الاتصال، جرّب مرة ثانية"; }).then(function () { JC.wsBusy = 0; });
+  }
   function jcPhUi(need, id) {
     var g = function (id2) { return document.getElementById(id2); }, B = g("jcPh"); if (!B) return; JC.needPh = !!need;
     if (need) { B.hidden = false; B.innerHTML = '<div style="background:#fef2f2;border:1px solid #fca5a5;color:#991b1b;border-radius:10px;padding:8px"><b>الصنف بلا صورة، صوّره أولاً</b><button type="button" class="btn" data-jcph style="display:block;width:100%;margin-top:6px;padding:14px 12px;border-radius:12px;font-size:1.1em;font-weight:800;text-align:center">صوّر الصنف</button><div class="small" id="jcPhS" style="margin-top:4px"></div></div>'; }
@@ -545,7 +569,7 @@
     jm("find");
     t = String(t || "").trim().replace(/[٠-٩]/g, function (d) { return d.charCodeAt(0) - 1632; }).replace(/[۰-۹]/g, function (d) { return d.charCodeAt(0) - 1776; }); if (!t) return; var L = document.getElementById("jcList");
     /* owner 24 Nov: a full barcode that is not in the catalogue is a new item; part of a barcode lists the matches (never a wrong «new item») */
-    if (/^\d{4,}$/.test(t)) { jcGet("/api/jard/find?code=" + encodeURIComponent(t)).then(function (j) { if (!j.ok) return; if (j.hit) { jcShow(j.hit[0], j.hit[1], false); return; }
+    if (/^\d{4,}$/.test(t)) { jcGet("/api/jard/find?code=" + encodeURIComponent(t)).then(function (j) { if (!j.ok) return; if (j.hit) { jcShow(j.hit[0], j.hit[1], false); if (j.ws) { var wr = document.getElementById("jcWarn"); if (wr) { wr.innerHTML = "هذا باركود جملة (×" + esc(j.ws.n) + ") — الجرد على الحبة: اكتب عدد <b>الحبات</b> (الكرتون = " + esc(j.ws.n) + " حبة)"; wr.hidden = false; } } return; }
         jcGet("/api/jard/find?q=" + encodeURIComponent(t)).then(function (k) { var A = (k && k.list) || []; JC.hits = A;
           if (A.length === 1 && t.length < 8) { jcShow(A[0][0], A[0][1], false); return; }
           if (A.length && t.length < 8) { L.innerHTML = A.map(function (x, i) { return '<div data-jch="' + i + '" style="padding:10px 4px;border-bottom:1px solid var(--line,#e5e7eb);cursor:pointer">' + esc(x[1]) + ' <span class="small muted" dir="ltr">' + esc(x[0]) + '</span></div>'; }).join(""); return; }
@@ -570,7 +594,7 @@
     if (JC.cam) { jcCamStop(); jcSt(""); return; }
     var w = document.getElementById("jcCamW"), v = document.getElementById("jcVid"); w.hidden = false; jcSt("⏳ يفتح الكاميرا…"); jm("camAsk"); var nd = 0;
     var done = false, busyS = false, lastS = 0, t0 = Date.now(), bd = null, rd = null;
-    var hit = function (code) { code = String(code || "").replace(/\s/g, ""); if (!code || done) return; done = true; jm("hit"); jcCamStop(); jcSt(""); if (JC.camFor === "car") { JC.camFor = null; var ci = document.getElementById("jcCarC"); if (ci) { ci.value = code; jcBeep(true); var cn = document.getElementById("jcCarN"); if (cn) { cn.scrollIntoView({ block: "center" }); cn.focus(); } return; } } document.getElementById("jcIn").value = code; jcFind(code); };
+    var hit = function (code) { code = String(code || "").replace(/\s/g, ""); if (!code || done) return; done = true; jm("hit"); jcCamStop(); jcSt(""); if (JC.camFor === "ws") { JC.camFor = null; var wi = document.getElementById("jcWsP"); if (wi) { wi.value = code; jcBeep(true); var wn = document.getElementById("jcWsN"); if (wn) { wn.scrollIntoView({ block: "center" }); wn.focus(); } return; } } if (JC.camFor === "car") { JC.camFor = null; var ci = document.getElementById("jcCarC"); if (ci) { ci.value = code; jcBeep(true); var cn = document.getElementById("jcCarN"); if (cn) { cn.scrollIntoView({ block: "center" }); cn.focus(); } return; } } document.getElementById("jcIn").value = code; jcFind(code); };
     /* owner 29 Nov: «الباركود يكفي انه يقرا الرقم» — the live scan only reads the barcode number: the phone's own barcode reader on the video (no frame copies, no image sent to the server). The old loop (full-HD frames, ZXing ×2 and an upload every 3 s, 5 times a second) froze the new 4 GB phone. ZXing stays only for a phone without a barcode reader, on a small crop. */
     navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }).then(function (st0) {
       JC.cam = st0; jm("camOk"); v.srcObject = st0; v.play();
@@ -673,6 +697,9 @@
     if (t.closest("[data-jccam]")) { JC.camFor = null; jcCam(); return; } if (t.closest("[data-jcphoto]")) { /* owner 29 Nov: every barcode read is live like «امسح بالكاميرا» */ if (!JC.cam) jcCam(); return; jcCamStop(); var fi = document.getElementById("jcFile"); if (!fi) { fi = document.createElement("input"); fi.type = "file"; fi.accept = "image/*"; fi.setAttribute("capture", "environment"); fi.id = "jcFile"; fi.style.display = "none"; document.body.appendChild(fi); fi.addEventListener("change", function () { var f = fi.files && fi.files[0]; fi.value = ""; if (f) jcRead(f); }); } fi.click(); return; }
     if (t.closest("[data-jcfind]")) { jcFind(document.getElementById("jcIn").value); return; }
     if (t.closest("[data-jcsave]")) { jcSave(); return; }
+    var kb = t.closest("[data-jck]"); if (kb) { jcKind(kb.dataset.jck); return; }
+    if (t.closest("[data-jcwc]")) { JC.camFor = "ws"; if (!JC.cam) jcCam(); try { document.getElementById("jcCamW").scrollIntoView({ block: "center" }); } catch (e8) { } return; }
+    if (t.closest("[data-jcws]")) { jcWsSend(); return; }
     if (t.closest("[data-jcmore]")) { JC.cap = (JC.cap || 10) + 10; jcMineDraw(); return; }
     if (t.closest("[data-jcct]")) { JC.carOpen = !JC.carOpen; jcCar(JC.car || []); return; }
     if (t.closest("[data-jccc]")) { JC.camFor = "car"; if (!JC.cam) jcCam(); try { document.getElementById("jcCamW").scrollIntoView({ block: "center" }); } catch (e9) { } return; }
