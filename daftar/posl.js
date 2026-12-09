@@ -988,7 +988,7 @@
      الدرج = الدرج، الموازنات، السندات، عملاء التوصيل · الأصناف = الجرد، تعديل الأسعار، الأسعار، الصلاحية، المخزون، الملصقات · الموردون والمصروفات = الموردون، المصروف، خصومات الشركات · المزيد = المكافآت + نقاط البيع.
      The ledger asks «أنت مين؟» once when it opens; فوزي and محمد اليمني work on المبيعات only (no branch question). Staff only — the owner's screen is untouched. */
   var NB = { g: "D", who: 0, sel: 0, css: null }, SALES_ONLY = ["فوزي", "محمد اليمني"];
-  var NBH = { D: ["xp", "sk", "as", "exp", "sup", "dsc", "nbx-jc", "nbx-sl", "nbx-lb"], I: ["drw", "mon", "rcpt", "dc", "exp", "sup", "dsc"], V: ["drw", "mon", "rcpt", "dc", "xp", "sk", "as", "nbx-jc", "nbx-sl", "nbx-lb"] };
+  var NBH = { D: ["xp", "sk", "as", "ib", "exp", "sup", "dsc", "nbx-jc", "nbx-sl", "nbx-lb"], I: ["drw", "mon", "rcpt", "dc", "exp", "sup", "dsc"], V: ["drw", "mon", "rcpt", "dc", "xp", "sk", "as", "ib", "nbx-jc", "nbx-sl", "nbx-lb"] }; /* owner 9 Dec (redundant squares go): «باركود داخلي» was shown in all three sections; it is an items tool, so it stays under الأصناف only */
   function nbStaff() { try { return typeof S !== "undefined" && !S.owner && !!S.permsReady && !!S.me; } catch (e) { return false; } }
   function nbCss() {
     if (NB.css) return; NB.css = document.createElement("style");
@@ -1019,12 +1019,14 @@
       it.addEventListener("click", function () { nbGo("I"); try { if (S.tab !== "close") go("close"); } catch (e) { } setTimeout(function () { var t = document.querySelector('#sxCl [data-sx3="sxCl|xp"]'); if (t) t.click(); }, 150); try { window.scrollTo({ top: 0 }); } catch (e) { } }); }
     if (vb.__new) { vb.__new = 0; vb.addEventListener("click", function () { nbGo("V"); try { go("supexp"); window.scrollTo({ top: 0 }); } catch (e) { } }); }
     if (mo.__new) { mo.__new = 0; mo.addEventListener("click", function () { nbGo("M"); try { go("rew"); window.scrollTo({ top: 0 }); } catch (e) { } }); }
-    if (!w.__nb) { w.__nb = 1; w.addEventListener("click", function (e) { var x = e.target.closest && e.target.closest("button"); if (x && x.getAttribute("data-go") === "close") nbGo("D"); }, true); }
+    if (!w.__nb) { w.__nb = 1; w.addEventListener("click", function (e) { var x = e.target.closest && e.target.closest("button"); if (x && x.getAttribute("data-go") === "close") { nbGo("D");
+      /* 9 Dec: from «الأصناف» (الصلاحية، المخزون، الأسعار، باركود داخلي) a tap on «الدرج» did nothing — that screen stayed open, so the bar went back to «الأصناف» by itself and the cashier refreshed the page to get out (diag bbx). The drawer's own square is opened, the way «الأصناف» opens الصلاحية */
+      try { var cw0 = (document.getElementById("tab-close") || {}).dataset; cw0 = cw0 && cw0.cw; if (S.tab === "close" && (cw0 === "xp" || cw0 === "sk" || cw0 === "as" || cw0 === "ib")) { var d0 = document.querySelector('#sxCl [data-sx3="sxCl|drw"]'); if (d0) d0.click(); nbGo("D"); try { window.scrollTo({ top: 0 }); } catch (z) { } } } catch (z) { } } }, true); }
     /* the group follows where the cashier really is */
     try {
       if (S.tab === "rew") { if (NB.g !== "M") nbGo("M"); }
       else if (S.tab === "exp" || S.tab === "sup") { if (NB.g !== "V") nbGo("V"); }
-      else if (S.tab === "close") { var cw = (document.getElementById("tab-close") || {}).dataset; cw = cw && cw.cw; if (cw === "xp" || cw === "sk" || cw === "as") { if (NB.g !== "I") nbGo("I"); } else if (NB.g === "M" || (NB.g === "V" && S.tab === "close" && !window.__nbVk)) nbGo("D"); }
+      else if (S.tab === "close") { var cw = (document.getElementById("tab-close") || {}).dataset; cw = cw && cw.cw; if (cw === "xp" || cw === "sk" || cw === "as" || cw === "ib") { if (NB.g !== "I") nbGo("I"); } else if (NB.g === "M" || (NB.g === "V" && S.tab === "close" && !window.__nbVk)) nbGo("D"); }
       else if (NB.g === "M") nbGo("D");
     } catch (e) { }
     nbBody();

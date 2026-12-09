@@ -682,8 +682,102 @@ async function pinApi(env, req, me) {
 }
 
 // ---------- the app page: the ledger's own HTML (copied from Claude) with the bridge script in front ----------
-const MEM_TAB = '<script>'+"(function(){try{\nvar K='tabmem',nv=(performance.getEntriesByType&&performance.getEntriesByType('navigation')[0]||{}).type||'',mem={t:{}};\ntry{mem=JSON.parse(sessionStorage.getItem(K)||'{}')||{}}catch(e){}\nif(!mem.t)mem.t={};\nvar restoring=nv==='reload'&&(mem.tab||Object.keys(mem.t).length),done=!restoring;\nif(nv!=='reload'){mem={t:{}};try{sessionStorage.setItem(K,'{}')}catch(e){}}\nfunction save(){try{sessionStorage.setItem(K,JSON.stringify(mem))}catch(e){}}\ndocument.addEventListener('click',function(e){if(!e.isTrusted)return;var b=e.target&&e.target.closest&&e.target.closest('[data-sx2],[data-sx3]');if(!b)return;var v=b.getAttribute('data-sx2')||b.getAttribute('data-sx3')||'',i=v.indexOf('|');if(i<1)return;mem.t[v.slice(0,i)]=v.slice(i+1);save()},true);\nsetInterval(function(){try{if(done&&typeof S!=='undefined'&&S.tab&&S.tab!==mem.tab){mem.tab=S.tab;save()}}catch(e){}},500);\nif(!restoring)return;\nvar n=0,pend=Object.keys(mem.t),went=false,iv=setInterval(function(){n++;\n try{if(n>80){clearInterval(iv);done=true;return}\n  if(typeof S==='undefined'||!S.db||!S.permsReady)return;\n  if(!went){went=true;if(mem.tab&&S.tab!==mem.tab&&typeof go==='function')go(mem.tab);return}\n  pend=pend.filter(function(id){var k=mem.t[id],b=document.querySelector('[data-sx2=\"'+id+'|'+k+'\"],[data-sx3=\"'+id+'|'+k+'\"]');if(!b)return true;if(b.classList.contains('ghost'))b.click();return false});\n  if(!pend.length||n>60){clearInterval(iv);done=true}\n }catch(e){}},300);\n}catch(e){}})();"+'</script>';
-const PTR_TAB = '<script>'+"(function(){try{\nvar st=document.createElement('style');st.textContent='html,body{overscroll-behavior-y:contain}#ptrDot{position:fixed;top:-40px;left:50%;margin-left:-16px;width:32px;height:32px;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.25);z-index:99999;display:flex;align-items:center;justify-content:center;pointer-events:none;transition:transform .15s}#ptrDot i{width:16px;height:16px;border:3px solid #3b3486;border-top-color:transparent;border-radius:50%;display:block}#ptrDot.sp i{animation:ptrs .7s linear infinite}@keyframes ptrs{to{transform:rotate(360deg)}}';\n(document.head||document.documentElement).appendChild(st);\nvar d=document.createElement('div');d.id='ptrDot';d.innerHTML='<i></i>';\nfunction mount(){if(!d.parentNode&&document.body)document.body.appendChild(d)}\nvar y0=null,dy=0,busy=false;\nfunction scrolled(t){while(t&&t!==document.body&&t.nodeType===1){if(t.scrollTop>0)return true;if(/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))return true;t=t.parentNode}return false}\nfunction blocked(){try{return document.body.classList.contains('jcFull')}catch(e){return false}}\ndocument.addEventListener('touchstart',function(e){mount();y0=null;if(busy||e.touches.length!==1||(window.scrollY||document.documentElement.scrollTop)>0||scrolled(e.target)||blocked())return;y0=e.touches[0].clientY;dy=0},{passive:true});\ndocument.addEventListener('touchmove',function(e){if(y0==null)return;dy=e.touches[0].clientY-y0;if(dy<=0){d.style.transform='';return}if((window.scrollY||document.documentElement.scrollTop)>0){y0=null;d.style.transform='';return}d.style.transform='translateY('+Math.min(dy*.5,70)+'px) rotate('+(dy*3)+'deg)'},{passive:true});\ndocument.addEventListener('touchend',function(){if(y0==null)return;var go1=dy>110;y0=null;if(!go1){d.style.transform='';return}refresh()},{passive:true});\nfunction refresh(){busy=true;d.classList.add('sp');d.style.transform='translateY(50px)';\n try{if(typeof sgNow==='function')sgNow(true)}catch(e){}\n try{if(typeof S!=='undefined'&&S.tab==='rep'&&typeof irLoad==='function')irLoad()}catch(e){}\n try{if(window.__renderNow)window.__renderNow()}catch(e){}\n setTimeout(function(){d.classList.remove('sp');d.style.transform='';busy=false},1100)}\n}catch(e){}})();"+'</script>';
+/* owner 30 Nov + 9 Dec: the browser's own refresh (pull-down) brings every user back to where he was — the same bottom section, the same tab and the same lit square of
+   every squares row on screen (the owner's top row included), and the «تعديل الأسعار» / «خصومات الشركات» panel if it was open. What is kept is the place itself, read from the
+   screen every moment (not the last tap): a square that only opens a panel is never replayed later in another place, and a section chosen from the bottom bar is kept like a tapped one.
+   An invoice is not reopened by itself (owner 29 Nov: it waits in the list); the jard and the count right after an invoice come back by their own rule (while the jard is the
+   screen that comes back, nothing under it is touched — a tap on the bottom bar would close it). The first tap ends the return. */
+function __memTab() {
+  try {
+    var K = 'tabmem', nv = ((performance.getEntriesByType && performance.getEntriesByType('navigation')[0]) || {}).type || '', mem = {};
+    try { mem = JSON.parse(sessionStorage.getItem(K) || '{}') || {}; } catch (e) { }
+    if (nv !== 'reload') { mem = {}; try { sessionStorage.setItem(K, '{}'); } catch (e) { } }
+    var want = (nv === 'reload' && mem && mem.tab) ? mem : null, done = !want, last = want ? JSON.stringify(want) : '', hadCnt = false;
+    try { hadCnt = !!localStorage.getItem('cntAfter'); } catch (e) { }
+    try { var jo = JSON.parse(localStorage.getItem('jcOn') || 'null'); if (want && jo && Date.now() - (+jo.at || 0) < 6 * 3600e3) { want = null; done = true; } } catch (e) { }
+    var $ = function (i) { return document.getElementById(i); };
+    var shown = function (e) { return !!e && e.getClientRects().length > 0; };
+    var own = function () { return typeof S !== 'undefined' && !!S.owner; };
+    var rk = function (b) {
+      var v = b.getAttribute('data-sxv'); if (v) return ['sxV', v];
+      v = b.getAttribute('data-jx'); if (v) return ['sxV', 'jx:' + v];
+      v = b.getAttribute('data-sx2') || b.getAttribute('data-sx3') || ''; var i = v.indexOf('|'); return i > 0 ? [v.slice(0, i), v.slice(i + 1)] : null;
+    };
+    var find = function (row, k) {
+      if (row === 'sxV') return document.querySelector(k.indexOf('jx:') === 0 ? '#sxV [data-jx="' + k.slice(3) + '"]' : '#sxV [data-sxv="' + k + '"]');
+      return document.querySelector('[data-sx2="' + row + '|' + k + '"],[data-sx3="' + row + '|' + k + '"]');
+    };
+    var navNow = function () {
+      var c = document.body.classList;
+      if (c.contains('nbOn')) return c.contains('nbI') ? '#itNavB' : c.contains('nbV') ? '#vNavB' : c.contains('nbM') ? '#moreNavB' : '[data-go="close"]';
+      var L = document.querySelectorAll('nav.tabs button[aria-selected="true"]'), o = [], i;
+      for (i = 0; i < L.length; i++) if (shown(L[i])) o.push(L[i]);
+      if (o.length !== 1) return '';
+      return o[0].id ? '#' + o[0].id : (o[0].getAttribute('data-go') ? '[data-go="' + o[0].getAttribute('data-go') + '"]' : '');
+    };
+    var panNow = function () { var c = $('cdcV'), b = $('slpBox'); if (c && !c.hidden && shown(c)) return 'dsc'; if (b && !b.hidden && shown(b)) return 'sl'; return ''; };
+    var snap = function () {
+      if (typeof S === 'undefined' || !S.tab) return null;
+      var rows = [], cnt = {}, L = document.querySelectorAll('[data-sxv],[data-jx],[data-sx2],[data-sx3]'), i, b, x;
+      for (i = 0; i < L.length; i++) { b = L[i]; if (b.classList.contains('ghost') || !shown(b)) continue; x = rk(b); if (!x || x[1].indexOf('nbx-') === 0) continue; cnt[x[0]] = (cnt[x[0]] || 0) + 1; rows.push(x); }
+      rows = rows.filter(function (y) { return cnt[y[0]] === 1; });
+      return { tab: S.tab, nav: navNow(), rows: rows, pan: panNow() };
+    };
+    var rec = function () {
+      if (!done || document.hidden || document.body.classList.contains('jcFull')) return;
+      var s = snap(); if (!s) return; var j = JSON.stringify(s);
+      if (j !== last) { last = j; try { sessionStorage.setItem(K, j); } catch (e) { } }
+    };
+    var iv = null, n = 0, st = 0, ri = 0, tr = 0, pass = 0, tAct = 0, t0 = 0, cl = 0, w0 = 0;
+    var fin = function () { if (done) return; done = true; if (iv) clearInterval(iv); };
+    setInterval(rec, 400);
+    document.addEventListener('click', function (e) { if (!e.isTrusted) return; fin(); setTimeout(rec, 150); setTimeout(rec, 800); }, true);
+    if (!want) return;
+    var R = Array.isArray(want.rows) ? want.rows : [];
+    iv = setInterval(function () {
+      try {
+        if (done) return; n++;
+        if (n > 120) { fin(); return; }
+        if (typeof S === 'undefined' || !S.db || !S.permsReady || typeof go !== 'function') return;
+        var now = Date.now();
+        if (st === 0) {
+          /* «الراجحي» and «الشبكة» are added to the page a moment after it starts: going there earlier lands on the first tab */
+          try { if (typeof TAB_OK !== 'undefined' && typeof TAB_OK[want.tab] !== 'function' && w0++ < 40) return; } catch (e) { }
+          var nb = want.nav ? document.querySelector('nav.tabs ' + want.nav) : null;
+          if (want.nav && !shown(nb) && tr++ < 16) return;
+          st = 1; tr = 0; tAct = now;
+          if (!own() && want.tab === 'rew') R = [];
+          if (shown(nb) && navNow() !== want.nav) { nb.click(); return; }
+          if (S.tab !== want.tab) go(want.tab);
+          return;
+        }
+        if (document.body.classList.contains('jcFull')) { fin(); return; }
+        if (now - tAct < 450) return;
+        while (ri < R.length) {
+          var b = find(R[ri][0], R[ri][1]);
+          if (b && !b.classList.contains('ghost')) { ri++; t0 = 0; cl = 0; continue; }
+          if (!t0) t0 = now;
+          if (cl >= 3 || now - t0 > (pass ? 2000 : 6000)) { ri++; t0 = 0; cl = 0; continue; }
+          if (b && shown(b)) { b.click(); cl++; tAct = now + 300; }
+          return;
+        }
+        if (pass === 0) { pass = 1; ri = 0; t0 = 0; cl = 0; tAct = now + 250; return; }
+        if (st === 1) { st = 2; if (S.tab !== want.tab) { go(want.tab); tAct = now; return; } }
+        if (st === 2) {
+          st = 3;
+          if (want.pan && !hadCnt && !panNow()) {
+            var q = null;
+            if (want.pan === 'sl') q = own() ? find('sxV', 'q|sl') : document.querySelector('#sxCl [data-nbx="sl"]');
+            else if (want.pan === 'dsc') q = own() ? find('sxV', 'x|dsc') : find('sxCl', 'dsc');
+            if (q) q.click();
+          }
+        }
+        fin();
+      } catch (e) { }
+    }, 250);
+  } catch (e) { }
+}
+const MEM_TAB = '<script>(' + __memTab.toString() + ')();</script>';
 let APPC = { v: 0, html: "" }; let APPMISS = [];
 async function appPage(env) {
   const av = await env.DB.prepare("SELECT v FROM meta WHERE k='appv'").first(); if (!av) return null;
@@ -1078,8 +1172,7 @@ document.addEventListener('click',function(e){try{var t=e.target;if(!t||!t.close
   P.push(["if(a==='firstleft'){const lf=slLeft(st)[0];if(lf)wzGo(st,st.items.indexOf(lf));return}", "if(a==='firstleft'){/* owner 7 Dec («مافي روح»): go to a line that still has a question open — never the line already on screen — and show it even when it is hidden as done before */const LF=slLeft(st),cur=st.items[st.wz.k],open=y=>{try{return wzSteps(y).some(q=>q!=='done'&&q!=='skip'&&!wzOk(y,q))}catch(_){return true}};const lf=LF.find(y=>y!==cur&&open(y))||LF.find(y=>y!==cur)||(cur&&open(cur)?cur:null);try{diag({stage:'firstleft',inv:st.id,cur:cur?cur.i:null,to:lf?lf.i:null,left:LF.map(y=>({i:y.i,prev:!!y.prev,open:open(y),on:!!y.on,bc:!!y.bc,p:!!y.p,sent:!!y.sent,skip:!!y.skip}))})}catch(_){}if(lf){const k=st.items.indexOf(lf);if(lf.prev&&!st.showPrev)st.showPrev=true;wzGo(st,k)}else toast('باقي: '+LF.map(y=>'الصنف '+(y.i+1)+' '+(y.it&&(y.it.nameAr||y.it.name)||'')).join('، '));return}"]);
   /* owner 7 Dec: silent log of the last touches, clicks and unload before a page reload, to find what reloads the cashiers' page */
   html = html.replace("</head>", () => "<script>(function(){try{var R=[],K=\"rldbg\";function se(){var e=document.scrollingElement||document.documentElement;return e?Math.round(e.scrollTop):0}function tg(t){try{var b=t&&t.closest&&t.closest(\"button,a,[data-wz],input,label\");return b?(b.tagName+\"|\"+String(b.id||b.textContent||\"\").replace(/\\s+/g,\" \").trim().slice(0,30)):(t&&t.tagName||\"\")}catch(e){return \"\"}}var y0=null;function add(o){o.t=Date.now();R.push(o);if(R.length>8)R.shift()}\ndocument.addEventListener(\"touchstart\",function(e){try{y0=e.touches[0].clientY;add({e:\"ts\",y:Math.round(y0),st:se(),g:tg(e.target)})}catch(x){}},{passive:true,capture:true});\ndocument.addEventListener(\"touchend\",function(e){try{var y=e.changedTouches[0].clientY;add({e:\"te\",dy:y0==null?null:Math.round(y-y0),st:se()})}catch(x){}},{passive:true,capture:true});\ndocument.addEventListener(\"click\",function(e){try{add({e:\"c\",g:tg(e.target)})}catch(x){}},true);\naddEventListener(\"beforeunload\",function(){try{add({e:\"bu\"})}catch(x){}});\naddEventListener(\"pagehide\",function(ev){try{add({e:\"ph\",p:ev.persisted?1:0,vis:document.visibilityState});localStorage.setItem(K,JSON.stringify({t:Date.now(),u:location.pathname+location.search+location.hash,ev:R}))}catch(x){}});\nvar p=null;try{p=localStorage.getItem(K);localStorage.removeItem(K)}catch(e){}if(p){var n=0,tm=setInterval(function(){n++;try{if(typeof S!==\"undefined\"&&S.db&&typeof diag===\"function\"){clearInterval(tm);var o={};try{o=JSON.parse(p)}catch(e){}var nv=((performance.getEntriesByType&&performance.getEntriesByType(\"navigation\")[0])||{}).type||\"\";if(nv===\"reload\"&&Date.now()-(o.t||0)<60000)diag({stage:\"rldbg\",nav:nv,gap:Date.now()-(o.t||0),u:o.u,u2:location.pathname+location.search+location.hash,ev:o.ev})}}catch(e){}if(n>40)clearInterval(tm)},1000)}\n}catch(e){}})();\n</script></head>");
-  /* 8 Dec: the cashier's page reloaded itself ~17 times today — each reload came 0.15-0.6 s after a touch that started at scrollTop 0 (diag rldbg): Chrome's pull-to-refresh. It wipes the screen mid-work (invoice send panel, scans). Turned off for everyone. */
-  html = html.replace("</head>", () => "<style id=\"osb\">html,body{overscroll-behavior-y:none!important}</style><script>setInterval(function(){try{if(typeof S!=='undefined'&&S&&S.owner){var o=document.getElementById('osb');if(o)o.remove()}}catch(e){}},1500)</script></head>");
+  /* owner 9 Dec («إذا نزل الكاشير الشاشة يحدّث من المتصفح مثل ما أنا أسوي»): the 8 Dec block is gone — pulling the page down refreshes it for the cashiers as for the owner (the browser's own refresh, nothing drawn by the ledger). It had been turned off on 8 Dec for reloads that were, on محمد اليمني's phone, the browser ending the page (fixed 9 Dec); the other cashiers were refreshing on purpose, 5–27 times a day each (diag bbx: reload after a clean pagehide). The refresh brings each user back to his place (MEM_TAB above). */
   /* owner 7 Dec: the invoice says «باقي N صنف ما خلص» — log, by itself, which lines and exactly why each still counts as unfinished */
   P.push(["const left=slLeft(st).length;\n  let h='<div style=\"display:flex;justify-content:space-between;align-items:center;gap:8px\"><b>💲 '", "const left=slLeft(st).length;try{const LW=slLeft(st).map(y=>{const z=y.wz||{};return {i:y.i,p:!!y.p,bc:!!y.bc,on:!!y.on,won:!!(y.w&&y.w.on),pend:wzPend(y),wq:slNeedWq(y),dl:!!(st.doneLines&&st.doneLines.has(y.i+1)),df:!!(st.doneFull&&st.doneFull.has(y.i+1)),exp:!!y.exp,noExp:!!y.noExp,fresh:!!y.fresh,sent:!!y.sent,prev:!!y.prev,kind:z.kind||'',mode:z.mode||'',wh:z.wh||'',ppu:y.ppu||0,nc:y.newCost,pc:y.p?y.p.cost:null,np:y.newPrice,pp:y.p?y.p.price:null,open:wzSteps(y).filter(q=>!wzOk(y,q))}}),sg=JSON.stringify(LW);if(LW.length&&st.__lw!==sg){st.__lw=sg;diag({stage:'leftwhy',inv:st.id,k,list:L,left:LW})}}catch(_){}\n  let h='<div style=\"display:flex;justify-content:space-between;align-items:center;gap:8px\"><b>💲 '"]);
   /* owner 7 Dec: the same printed invoice number with the same amount is the same invoice even under another supplier name (ليز was entered twice under two supplier records) */
@@ -1112,6 +1205,16 @@ document.addEventListener('click',function(e){try{var t=e.target;if(!t||!t.close
   P.push(["function apPrevPhoto(code){try{const k=slBc(code);let best=null;(S.slqAll||[]).forEach(q=>{if(!q||q.status==='rejected'||q.status==='cancelled')return;(q.items||[]).forEach(it=>{if(it&&it.photo&&slBc(it.code)===k&&", "function apPrevPhoto(code){try{const k=slBc(code),B=(S.pgImg&&S.pgImg.bad)||{};let best=null;(S.slqAll||[]).forEach(q=>{if(!q||q.status==='rejected'||q.status==='cancelled')return;(q.items||[]).forEach(it=>{if(it&&it.photo&&!B[it.photo]&&slBc(it.code)===k&&"]);
   /* owner 9 Dec («متأكد أنها الربح 50%؟»): a supplier line read as a carton of N («مياه أكوافينا 30×330» = 30) whose linked barcode IS that carton (its catalogue cost is the whole carton's price and it sells at a carton price) was compared per piece: 0.33 against 9.78. Before the catalogue fix the stale copy hid it (0.33 = 0.33, profit 51%); after it the line would come back to the cashier as «changed». When the whole carton's price is the catalogue cost (within the usual 1.2%) and the per-piece price is far from it, the line is counted in cartons — the same correction a cashier makes by hand (slPackMem), found from the catalogue itself */
   P.push(["function slAuto(st){(st&&st.items||[]).forEach(x=>{slPackMem(st,x);slPackFix(x);", "function slPackSelf(x){try{if(!x||x.pm||!x.p||x.sent||x.costEd||x.ce||x.free||x.freeOf||(x.w&&x.w.p))return;if(!(+x.ppu>1))return;const it=x.it||{},q=+it.qty||0,tot=+it.total||0,pc=+x.p.cost,pr=+x.p.price;if(!(q>0)||!(tot>0)||!(pc>0)||!(pr>=pc)||!(+x.newCost>=0))return;if(Math.abs(+x.newCost-pc)<=pc*0.25)return;const c={tot:Math.round(tot*1000)/1000,qty:q,ppu:1};if(Math.abs(ceCalc(x,c).unit-pc)>Math.max(0.02,pc*0.012))return;ceApply(x,c);x.pm=1;x.ceSrc='edit';x.ceNote=(x.ceNote?x.ceNote+' — ':'')+'الباركود باركود الكرتون نفسه';x.invQ=Math.round(q*1000)/1000;x.invEd=true;x.newCost=pc}catch(e){}} function slAuto(st){(st&&st.items||[]).forEach(x=>{slPackMem(st,x);slPackSelf(x);slPackFix(x);"]);
+  /* owner 9 Dec («ليش ما حذفتها؟ … كانت بالكلود، الحين كل شيء دايركت»): what only served the Claude-era tasks leaves his screens —
+     المتابعة: the «تشغيل المهام» square (its card was hidden on 5 Dec, the square stayed and opened an empty screen) and the «التنبيهات» square (what it showed: 8 Smart Life comparison notes from 3–17 Nov that will never change. Its box, still built and only hidden, also carries two live lists — «عجز بانتظار سببه», which the closings list shows anyway, and the «جُرد بلا تاريخ» review of 31 Oct — which have no screen now: the owner was asked where the review should sit);
+     الموازنات: «اسحب الآن» (asked Claude to pull Smart Life sales — answered «غير متاح هنا»); الإعدادات: «الصيانة» (weekly Claude check last written 19 Nov, its tasks stopped 23 Nov, and a red counter that stayed on for the stopped pull);
+     the header's «نسخة 434» (the Claude page number, frozen since the move); and the old-photo shrinking job of the Claude store (it ran every 90 s on the owner's phone, replaced originals by smaller copies and could leave a photo pointing at nothing when a save timed out). No data is removed. */
+  P.push(["['al','التنبيهات'],['run','تشغيل المهام']];", "];"]);
+  P.push(["['s','emp','إعدادات الموظفين'],['s','mnt','الصيانة'],['s','net','الشبكة']]", "['s','emp','إعدادات الموظفين'],['s','net','الشبكة']]"]);
+  P.push(["var M={maint:null,upd:null,ack:null,inv:null,all:false,tab:'w'},dead=false;", "return;var M={maint:null,upd:null,ack:null,inv:null,all:false,tab:'w'},dead=false;"]);
+  P.push(["function slNowPut(){if(!S.owner)return;", "function slNowPut(){return;"]);
+  P.push(["if(_vt)_vt.textContent='نسخة '+(+APPV-472)", "if(_vt)_vt.style.display='none'"]);
+  P.push(["async function job(){if(S.owner!==true)return;", "async function job(){return;"]);
   { const __m = []; P.forEach(([x, y], k) => { if (html.indexOf(x) < 0) __m.push(k + ":" + String(x).slice(0, 80)); html = html.replace(x, () => y); }); APPMISS = __m; }
   { const BA = "if(!S.bcl){try{const d=await S.db.doc('bclink/main').get();"; if (html.split(BA).length !== 3) throw new Error("slpk anchor"); html = html.split(BA).join("if(!S.slpk){try{const pk=await S.db.doc('slpack/main').get();S.slpk=pk.exists?(pk.data().m||{}):{}}catch(e){S.slpk={}}}" + BA); }
   /* 4 Dec: photo ids are base36 (e.g. dmx84d95m762e5eeb99); the old code kept only 0-9a-f of the id, so any id with another letter pointed at a wrong, missing blob (broken photo in المتابعة and other cards). Keep all letters and digits. */
