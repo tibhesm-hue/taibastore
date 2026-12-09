@@ -485,16 +485,22 @@
   }
   /* owner 9 Dec: an item that was already counted says so and shows its count — opened again (scan, search or the list) the box holds the recorded count and what he types replaces it */
   function jcPrev(c) {
-    var g = function (id) { return document.getElementById(id); }, B = g("jcPrev"), L = g("jcQL"), N = g("jcN"); if (!L) return;
-    if (!c) { if (B) { B.hidden = true; B.innerHTML = ""; } return; }
+    var g = function (id) { return document.getElementById(id); }, B = g("jcPrev"), L = g("jcQL"), N = g("jcN"), SB = document.querySelector("[data-jcsave]"), A = g("jcAR"); if (!L) return;
+    JC.cnt = c || null;
+    if (!c) { if (B) { B.hidden = true; B.innerHTML = ""; } if (A) A.hidden = true; if (SB) SB.hidden = false; return; }
     if (!B) { B = document.createElement("div"); B.id = "jcPrev"; B.style.cssText = "margin-top:8px;padding:8px 10px;border-radius:10px;background:#fff7ed;border:1px solid #fdba74;color:#9a3412;font-weight:700"; L.parentNode.insertBefore(B, L); }
+    if (!A && SB) { A = document.createElement("div"); A.id = "jcAR"; A.style.cssText = "display:flex;gap:8px;margin-top:10px"; var bs = "flex:1;padding:12px 6px;border-radius:12px;font-weight:800;font-size:1.05em;text-align:center";
+      A.innerHTML = '<button type="button" class="btn" data-jcadd style="' + bs + '">أضف على العدد<span class="small" id="jcAddP" style="display:block;font-weight:400"></span></button><button type="button" class="btn ghost" data-jcrep style="' + bs + '">استبدل العدد<span class="small" id="jcRepP" style="display:block;font-weight:400"></span></button>'; SB.parentNode.insertBefore(A, SB); }
     var d = new Date(c.at + 3 * 36e5), h = d.getUTCHours(), tm = (h % 12 || 12) + ":" + String(d.getUTCMinutes()).padStart(2, "0") + (h < 12 ? " ص" : " م"), dm = String(d.getUTCDate()).padStart(2, "0") + "/" + String(d.getUTCMonth() + 1).padStart(2, "0");
-    B.hidden = false; B.innerHTML = "سبق جرده: العدد المسجّل <b style=\"font-size:1.2em\">" + esc(c.q) + "</b><div class=\"small\" style=\"font-weight:400\">" + esc((c.by || []).join("، ")) + " · " + dm + " · " + tm + "</div>";
-    if (c.fresh && !JC.set) { JC.set = true; if (N && String(N.value || "") === "") N.value = c.q; L.textContent = "العدد الصحيح (يستبدل اللي قبله)"; }
+    var sold = +c.sold || 0, rem = Math.max(0, Math.round((c.q - sold) * 1000) / 1000); JC.rem = rem;
+    B.hidden = false; B.innerHTML = "سبق جرده: جرد <b style=\"font-size:1.15em\">" + esc(c.q) + "</b> · بيع <b style=\"font-size:1.15em\">" + esc(sold) + "</b> · الباقي <b style=\"font-size:1.15em\">" + esc(rem) + "</b><div class=\"small\" style=\"font-weight:400\">" + esc((c.by || []).join("، ")) + " · " + dm + " · " + tm + "</div>";
+    if (N) N.value = ""; L.textContent = "اكتب العدد ثم اختر"; if (SB) SB.hidden = true; if (A) A.hidden = false; jcARp();
   }
+  function jcARp() { try { if (!JC.cnt) return; var N = document.getElementById("jcN"), v = String(N.value || "").trim().replace(/[٠-٩]/g, function (d) { return d.charCodeAt(0) - 1632; }).replace(/[٫,]/g, "."), ok = v !== "" && !isNaN(+v) && +v >= 0, a = document.getElementById("jcAddP"), r = document.getElementById("jcRepP"); if (a) a.textContent = ok && +v > 0 ? "يصير " + Math.round((JC.rem + +v) * 1000) / 1000 : ""; if (r) r.textContent = ok ? "يصير " + +v : ""; } catch (e) { } }
+  document.addEventListener("input", function (e) { if (e.target && e.target.id === "jcN") jcARp(); });
   function jcPhCheck(code, name) {
     JC.needPh = false; jcPhUi(false); var c0 = code; jcPrev(null);
-    jcGet("/api/jard/ph?code=" + encodeURIComponent(code) + "&name=" + encodeURIComponent(name || "")).then(function (j) { if (!JC.c || JC.c.c !== c0) return; if (j && j.ok && !j.has) jcPhUi(true); if (j && j.ok && j.cnt && !JC.c.nw) jcPrev(j.cnt); }).catch(function () { });
+    jcGet("/api/jard/ph?code=" + encodeURIComponent(code) + "&name=" + encodeURIComponent(name || "")).then(function (j) { if (!JC.c || JC.c.c !== c0) return; if (j && j.ok && !j.has) jcPhUi(true); if (j && j.ok && j.cnt && !JC.c.nw) { jcPrev(j.cnt); if (JC.needPh) { var n9 = document.getElementById("jcN"); if (n9) n9.disabled = true; } } }).catch(function () { });
   }
   function jcPhShot(f) {
     if (!f || !JC.c) return; var code = JC.c.c, nm = JC.c.n || "", S2 = document.getElementById("jcPhS"); if (S2) S2.textContent = "⏳ ترتفع الصورة…";
@@ -607,8 +613,8 @@
     };
     img.src = url;
   }
-  function jcSave() {
-    if (!JC.c || JC.busy) return; var g = function (id) { return document.getElementById(id); };
+  function jcSave(mode) {
+    if (!JC.c || JC.busy) return; if (JC.cnt && !mode) return; if (mode) JC.set = mode === "rep"; JC.addr = mode === "add" ? 1 : 0; var g = function (id) { return document.getElementById(id); };
     if (JC.needPh) { alert("الصنف بلا صورة، صوّره أولاً"); return; }
     var v = String(g("jcN").value || "").trim().replace(/[٠-٩]/g, function (d) { return d.charCodeAt(0) - 1632; }).replace(/[٫,]/g, ".");
     if (v === "" || isNaN(+v) || +v < 0 || (+v === 0 && !JC.set)) { g("jcN").focus(); return; }
@@ -616,7 +622,7 @@
     var nm = !g("jcNameIn").hidden ? g("jcNameIn").value.trim() : ""; if (JC.c.nw && !nm) { g("jcNameIn").focus(); return; }
     var pv = 0; if (JC.c.np) { pv = +String(g("jcP").value || "").trim().replace(/[٠-٩]/g, function (d) { return d.charCodeAt(0) - 1632; }).replace(/[٫,]/g, "."); if (!(pv > 0) && !JC.c.nw) { g("jcP").focus(); return; } if (!(pv > 0)) pv = 0; }
     jm("save"); JC.busy = true; var sb = document.querySelector("[data-jcsave]"); sb.disabled = true; sb.textContent = "⏳ يحفظ…";
-    fetch(jcQ("/api/jard/count"), { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: JC.c.c, q: +v, set: JC.set, cid: JC.cid, p: pv, name: nm && nm !== JC.c.n ? nm : (JC.set ? JC.c.n : "") }) }).then(function (r) { return r.json(); }).then(function (j) {
+    fetch(jcQ("/api/jard/count"), { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: JC.c.c, q: +v, set: JC.set, addr: JC.addr || 0, cid: JC.cid, p: pv, name: nm && nm !== JC.c.n ? nm : (JC.set ? JC.c.n : "") }) }).then(function (r) { return r.json(); }).then(function (j) {
       if (j.ok) { jm("saved"); JC.cid = null; jcBeep(true); jm("beeped"); g("jcCur").hidden = true; g("jcWarn").hidden = true; g("jcIn").value = ""; JC.c = null; g("jcProg").innerHTML = '<b style="color:#15803d">✓ ' + esc(j.row.rn || j.row.name) + ' · المجموع ' + j.row.q + '</b>'; jcLoad(true); }
       else if (j.err === "photo") { jcPhUi(true); alert("الصنف بلا صورة، صوّره أولاً"); }
       else if (j.err === "price") { g("jcPW").hidden = false; g("jcP").focus(); alert("اكتب سعر البيع"); } else alert(j.err === "name" ? "اكتب اسم الصنف" : "ما انحفظ، جرّب مرة ثانية");
@@ -643,6 +649,7 @@
     if (t.closest("[data-jccam]")) { jcCam(); return; } if (t.closest("[data-jcphoto]")) { /* owner 29 Nov: every barcode read is live like «امسح بالكاميرا» */ if (!JC.cam) jcCam(); return; jcCamStop(); var fi = document.getElementById("jcFile"); if (!fi) { fi = document.createElement("input"); fi.type = "file"; fi.accept = "image/*"; fi.setAttribute("capture", "environment"); fi.id = "jcFile"; fi.style.display = "none"; document.body.appendChild(fi); fi.addEventListener("change", function () { var f = fi.files && fi.files[0]; fi.value = ""; if (f) jcRead(f); }); } fi.click(); return; }
     if (t.closest("[data-jcfind]")) { jcFind(document.getElementById("jcIn").value); return; }
     if (t.closest("[data-jcsave]")) { jcSave(); return; }
+    if (t.closest("[data-jcadd]")) { jcSave("add"); return; } if (t.closest("[data-jcrep]")) { jcSave("rep"); return; }
     if (t.closest("[data-jcren]")) { var a = document.getElementById("jcName"), b = document.getElementById("jcNameIn"); a.hidden = true; b.hidden = false; b.focus(); t.closest("[data-jcren]").hidden = true; return; }
     var h = t.closest("[data-jch]"); if (h) { var x = JC.hits[+h.dataset.jch]; jcShow(x[0], x[1], false); return; }
     var np = t.closest("[data-jcnp]"); if (np) { var z = JC.nop[+np.dataset.jcnp]; jcShow(z.code, z.rn || z.name, false, true, z.q, true); setTimeout(function () { try { document.getElementById("jcP").focus(); } catch (e) { } }, 120); return; }
