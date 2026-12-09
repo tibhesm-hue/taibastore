@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>اختبار التتبّع الحي</title>
-<style>body{font-family:system-ui,sans-serif;background:#f6f5f1;margin:0;padding:16px;color:#2c2c2a}
+<meta http-equiv="Cache-Control" content="no-cache"><style>body{font-family:system-ui,sans-serif;background:#f6f5f1;margin:0;padding:16px;color:#2c2c2a}
 button{font-family:inherit;font-size:17px;padding:13px;border-radius:12px;border:2px solid #0f6e56;background:#e1f5ee;color:#04342c;width:100%;margin:5px 0;font-weight:700}
 #w{font-size:26px;line-height:2.3;background:#fff;border-radius:12px;padding:12px;min-height:110px;margin-top:10px;font-family:"Amiri","Scheherazade New",serif}
 .p{color:#C4BFAE}.g{color:#168A3C}.o{color:#D9822B}.r{color:#C0392B}
 #e{font-size:15px;color:#a32d2d;line-height:1.9;margin-top:8px}
 #l{font-size:13px;color:#5f5e5a;margin-top:10px;line-height:1.7;direction:ltr;text-align:left}
 .m{font-size:14px;color:#5f5e5a}</style></head><body>
-<div class="m">النسخة ت4 · اختبار التتبّع الحي بالنموذج القرآني الصغير</div>
+<div class="m">النسخة ت5 · اختبار التتبّع الحي بالنموذج القرآني الصغير</div>
 <button data-k="m">الملك ١–٢</button>
 <button data-k="i">الإخلاص ١–٤</button>
 <button data-k="f">الفاتحة</button>
@@ -49,15 +49,15 @@ function nz(x){return String(x||"").replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u
 function lev(a,b){var m=a.length,n=b.length,d=[],i,j;for(i=0;i<=m;i++){d[i]=[i]}for(j=1;j<=n;j++)d[0][j]=j;for(i=1;i<=m;i++)for(j=1;j<=n;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]==b[j-1]?0:1));return d[m][n]}
 function sim(a,b){var l=Math.max(a.length,b.length);return l?1-lev(a,b)/l:1}
 function wav(f){var n=f.length,b=new ArrayBuffer(44+n*2),v=new DataView(b),i;function t(o,x){for(var k=0;k<x.length;k++)v.setUint8(o+k,x.charCodeAt(k))}t(0,"RIFF");v.setUint32(4,36+n*2,true);t(8,"WAVEfmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,16000,true);v.setUint32(28,32000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);t(36,"data");v.setUint32(40,n*2,true);for(i=0;i<n;i++){var q=Math.max(-1,Math.min(1,f[i]));v.setInt16(44+i*2,q<0?q*32768:q*32767,true)}return new Blob([b],{type:"audio/wav"})}
-document.getElementById("g").onclick=function(){var C=document.getElementById("c");if(!ALL.length||!words.length){C.textContent="اقرأ أولاً ثم اضغط «إيقاف»";return}
+document.getElementById("g").onclick=function(){var C=document.getElementById("c"),G=document.getElementById("g"),G0="مقارنة مع «قريب» بعد الإيقاف";function R(t){G.textContent=t;C.textContent=t;try{C.scrollIntoView({block:"center"})}catch(e){}}if(run)stop();if(!ALL.length||!words.length){R("لا يوجد تسجيل: اختر سورة واقرأ ثم اضغط «إيقاف» ثم هذا الزر");setTimeout(function(){G.textContent=G0},3500);return}
  var n=0,i,p=0;for(i=0;i<ALL.length;i++)n+=ALL[i].length;var f=new Float32Array(n);for(i=0;i<ALL.length;i++){f.set(ALL[i],p);p+=ALL[i].length}
- C.textContent="يرسل لـ«قريب»…";var fd=new FormData();fd.append("file",wav(f),"a.wav");fd.append("model","whisper-large-v3");fd.append("language","ar");fd.append("response_format","json");
- fetch("https://itqan.w-f-almateq.workers.dev/?it=asr&k=taj-48132d5dec65",{method:"POST",body:fd}).then(function(r){return r.json()}).then(function(j){
-  if(!j.text){C.textContent="تعذّر: "+JSON.stringify(j).slice(0,160);return}
+ R("يرسل لـ«قريب»… انتظر");var fd=new FormData();fd.append("file",wav(f),"a.wav");fd.append("model","whisper-large-v3");fd.append("language","ar");fd.append("response_format","json");
+ fetch("https://itqan.w-f-almateq.workers.dev/?it=asr&k=taj-48132d5dec65",{method:"POST",body:fd}).then(function(r){return r.text()}).then(function(tx){var j;try{j=JSON.parse(tx)}catch(e){j={error:tx.slice(0,160)}}G.textContent=G0;
+  if(!j.text){C.textContent="تعذّر: "+JSON.stringify(j).slice(0,200);return}
   var gw=j.text.split(/\s+/).map(nz).filter(Boolean),jx=0,ok=[],i2,q;
   for(i2=0;i2<words.length;i2++){var e=nz(words[i2]),hit=-1;for(q=jx;q<Math.min(gw.length,jx+4);q++){if(sim(e,gw[q])>=0.72){hit=q;break}}if(hit>=0){ok.push(1);jx=hit+1}else ok.push(0)}
   var agree=0,dis="",hy={g:0,r:0,x:0},nm={g:"أخضر",o:"برتقالي",r:"أحمر",p:"رمادي"};
   for(i2=0;i2<words.length;i2++){var z=LW[i2]||"p",zg=(z=="g");if(zg==!!ok[i2])agree++;else dis+="«"+words[i2]+"»: النموذج الصغير "+nm[z]+"، قريب "+(ok[i2]?"سمعها":"لم يسمعها")+"<br>";
    if(z=="g")hy.g++;else if(z=="r"){hy.r++}else{if(ok[i2])hy.g++;else hy.r++}}
-  C.innerHTML="<b>نص «قريب»:</b> "+j.text+"<br><b>الاتفاق مع النموذج الصغير:</b> "+agree+" من "+words.length+" كلمة<br><b>لو كان «قريب» احتياطياً للبرتقالي والرمادي:</b> "+hy.g+" صحيحة، "+hy.r+" خاطئة<br>"+(dis?"<b>الخلاف:</b><br>"+dis:"")}).catch(function(e){C.textContent="تعذّر: "+e.message})};
+  C.innerHTML="<b>نص «قريب»:</b> "+j.text+"<br><b>الاتفاق مع النموذج الصغير:</b> "+agree+" من "+words.length+" كلمة<br><b>لو كان «قريب» احتياطياً للبرتقالي والرمادي:</b> "+hy.g+" صحيحة، "+hy.r+" خاطئة<br>"+(dis?"<b>الخلاف:</b><br>"+dis:"")}).catch(function(e){G.textContent=G0;C.textContent="تعذّر: "+e.message})};
 </script></body></html>
