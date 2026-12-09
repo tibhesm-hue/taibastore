@@ -55,27 +55,53 @@ def exp():
         n = int(len(x) / f)
         return np.interp(np.arange(n) * f, np.arange(len(x)), x).astype(np.float32)
 
-    V = [("كما هو", a)]
+    from huggingface_hub import list_repo_files, HfApi
+    try:
+        out.append("ملفات المستودع: " + ", ".join(list_repo_files(R, token=T)))
+        out.append("نماذج المؤلف: " + ", ".join(m.id for m in HfApi().list_models(author="Muno459", token=T)))
+    except Exception as e:
+        out.append("تعذّر السرد: %s" % e)
+    import random
+    Hs = {1.0: run(a)}
     for t in (0.9, 0.8, 0.7, 0.6, 0.5):
-        V.append(("إبطاء مع حفظ الطبقة %.1f" % t, ff(a, "atempo=%.2f" % t)))
-    for t in (0.9, 0.8, 0.7):
-        V.append(("إبطاء بتخفيض الطبقة %.1f" % t, rs(a, t)))
-    V.append(("تنقية 80-7000", ff(a, "highpass=f=80,lowpass=f=7000")))
-    V.append(("تسوية الجهارة", ff(a, "dynaudnorm=f=200:g=15")))
-    V.append(("تسوية+إبطاء 0.7", ff(a, "dynaudnorm=f=200:g=15,atempo=0.7")))
-    V.append(("rubberband 0.7", ff(a, "rubberband=tempo=0.7")))
-    for name, x in V:
-        if not len(x):
-            out.append("== %s: فشل" % name); continue
-        h = run(x)
-        j = za.judge(exp, h, bounds)
-        E = [za.nt(q) for q in exp]; H = [za.nt(q) for q in h]
-        end, ops = za.align(E, H)
-        ok = sum(1 for o in ops if o and o[0] == "ok")
+        Hs[t] = run(ff(a, "atempo=%.2f" % t))
+    HAR = "\u064e\u064f\u0650"
+    SW = {"س": "ص", "ص": "س", "ت": "ط", "ط": "ت", "ذ": "ز", "ز": "ذ", "ه": "ح", "ح": "ه", "ق": "ك", "ك": "ق", "د": "ض", "ض": "د", "ث": "س", "ظ": "ذ", "ع": "ء", "ء": "ع"}
+    random.seed(7)
+    inj = []
+    for k in random.sample(range(len(exp)), min(60, len(exp))):
+        u = exp[k]
+        if u[-1] in HAR:
+            inj.append((k, u[:-1] + random.choice([h for h in HAR if h != u[-1]]), "حركة"))
+        if u[0] in SW:
+            inj.append((k, SW[u[0]] * (2 if len(u) > 1 and u[1] == u[0] else 1) + u[(2 if len(u) > 1 and u[1] == u[0] else 1):], "حرف"))
+
+    def wof(k):
+        for wi, b in enumerate(bounds):
+            if k < b:
+                return wi
+        return len(bounds) - 1
+
+    POL = [("الأصل وحده", [1.0], 1), ("0.8 وحده", [0.8], 1), ("0.6 وحده", [0.6], 1),
+           ("مجمّع 1+0.8+0.6 (مخالفة باثنين)", [1.0, 0.8, 0.6], 2), ("مجمّع 0.8+0.6 (باثنين)", [0.8, 0.6], 2),
+           ("مجمّع خمسة (باثنين)", [0.9, 0.8, 0.7, 0.6, 0.5], 2), ("مجمّع خمسة (بثلاثة)", [0.9, 0.8, 0.7, 0.6, 0.5], 3),
+           ("مجمّع ستة (بثلاثة)", [1.0, 0.9, 0.8, 0.7, 0.6, 0.5], 3)]
+    for name, ts, need in POL:
+        hs = [Hs[t] for t in ts]
+        j = za.judge_multi(exp, hs, bounds, need)
         w = j["w"]
-        out.append("== %s: مطابقة %d/%d وحدة (سُمع %d) | خضراء %d برتقالية %d حمراء %d معلّقة %d" %
-                   (name, ok, len(exp), len(h), w.count("g"), w.count("o"), w.count("r"), w.count("p")))
-        out.append("   " + "".join(h))
+        det = {"حركة": [0, 0], "حرف": [0, 0]}
+        for k, nu, kind in inj:
+            e2 = list(exp); e2[k] = nu
+            w2 = za.judge_multi(e2, hs, bounds, need)["w"]
+            det[kind][1] += 1
+            if w2[wof(k)] != "g" and w[wof(k)] == "g":
+                det[kind][0] += 1
+            elif w[wof(k)] != "g":
+                det[kind][1] -= 1
+        out.append("== %s: خضراء %d برتقالية %d حمراء %d | كشف خطأ الحركة %d/%d، كشف خطأ الحرف %d/%d" %
+                   (name, w.count("g"), w.count("o"), w.count("r"), det["حركة"][0], det["حركة"][1], det["حرف"][0], det["حرف"][1]))
+        out.append("   " + " ".join("%s:%s>%s" % (words[e["w"]], e["exp"], e["got"]) for e in j["errs"][:14]))
     out.append("المتوقع: " + "".join(exp))
     return "\n".join(out)
 

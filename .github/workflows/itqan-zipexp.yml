@@ -17,3 +17,8 @@ jobs:
           python-version: "3.11"
       - run: pip install -q modal
       - run: cd itqan/modal && modal run zipexp.py
+      - if: always()
+        env: {CF_TOKEN: "${{ secrets.CF_TOKEN }}"}
+        run: |
+          A=$(curl -s -H "Authorization: Bearer $CF_TOKEN" https://api.cloudflare.com/client/v4/accounts | python3 -c "import sys,json;print(json.load(sys.stdin)['result'][0]['id'])")
+          curl -s -H "Authorization: Bearer $CF_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$A/r2/buckets/itqan-audio/objects?prefix=tr/&per_page=2" | head -c 400

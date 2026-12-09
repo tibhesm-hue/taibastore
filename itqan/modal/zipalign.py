@@ -115,3 +115,59 @@ def judge(E, H, bounds):
                 errs.append({"w": wi, "exp": E0[k], "got": ops[k][1]})
         start = b
     return {"w": w, "errs": errs, "end": end}
+
+
+def judge_multi(E, Hs, bounds, need=2):
+    """حكم مجمَّع من عدة سماعات للصوت نفسه (سرعات مختلفة): الوحدة صحيحة إن طابقت في أي سماع،
+    ومخالِفة فقط إن خالفت في سماعين فأكثر ولم تطابق في أي سماع؛ وإلا فهي «لم تُسمع»."""
+    E0 = E
+    E = [nt(x) for x in E]
+    n = len(E)
+    R = []
+    for H in Hs:
+        H = [nt(x) for x in H]
+        if H:
+            R.append(align(E, H))
+    if not R:
+        return {"w": ["p"] * len(bounds), "errs": [], "end": 0}
+    end = max(e for e, _ in R)
+    ops = []
+    for k in range(n):
+        o = [r[1][k] for r in R if r[1][k]]
+        if any(x[0] == "ok" for x in o):
+            ops.append(("ok", None))
+        else:
+            sb = [x[1] for x in o if x[0] == "sub"]
+            if len(sb) >= min(need, len(R)):
+                ops.append(("sub", max(set(sb), key=sb.count)))
+            else:
+                ops.append(("del", None) if k < end else None)
+    return classify(E0, ops, end, bounds)
+
+
+def classify(E0, ops, end, bounds):
+    w, errs, start = [], [], 0
+    for wi, b in enumerate(bounds):
+        if start >= end:
+            w.append("p"); start = b; continue
+        span = range(start, min(b, end))
+        n = max(1, len(span))
+        sub = [k for k in span if ops[k] and ops[k][0] == "sub"]
+        dele = [k for k in span if ops[k] and ops[k][0] == "del"]
+        ok = n - len(sub) - len(dele)
+        if b > end + 1 and end - start < 0.6 * (b - start):
+            w.append("p")
+        elif not sub and not dele:
+            w.append("g")
+        elif not sub and ok >= 1 and len(dele) / n <= 0.5:
+            w.append("g")
+        elif not sub:
+            w.append("o")
+            for k in dele:
+                errs.append({"w": wi, "exp": E0[k], "got": "—"})
+        else:
+            w.append("o" if len(sub) / n < 0.34 else "r")
+            for k in sub:
+                errs.append({"w": wi, "exp": E0[k], "got": ops[k][1]})
+        start = b
+    return {"w": w, "errs": errs, "end": end}
