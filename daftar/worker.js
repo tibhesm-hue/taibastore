@@ -2021,7 +2021,7 @@ async function posJardApi(env, req, me, p, q) {
     const ex = await env.DB.prepare("SELECT data FROM docs WHERE col=? AND id=?").bind("jardc/" + cur.id, code).first();
     const row = ex ? JSON.parse(ex.data) : { code, name: w ? String(w[1] || "") : nm, q: 0, by: {}, at0: now };
     const cid = String(o.cid || "").slice(0, 40); if (cid && Array.isArray(row.cids) && row.cids.includes(cid)) return json({ ok: true, row, jid: cur.id, dup: true });
-    if (ex && o.addr && !o.set) { let sb = 0; try { sb = await jdSold(env, code, +row.at || 0); } catch (e) { } row.prev = (row.prev || []).concat({ q: row.q, at: row.at, by: row.by, sold: sb }).slice(-5); row.q = Math.max(0, Math.round(((+row.q || 0) - sb) * 1000) / 1000); }
+    if (ex && o.addr && !o.set) { let sb = 0; try { sb = await jdSold(env, code, +row.at || 0); } catch (e) { } row.prev = (row.prev || []).concat({ q: row.q, at: row.at, by: Object.assign({}, row.by || {}), sold: sb }).slice(-5); row.q = Math.max(0, Math.round(((+row.q || 0) - sb) * 1000) / 1000); }
     if (ex && !o.set && !o.addr && now - (+row.at || 0) > 8 * 3600e3) { row.prev = (row.prev || []).concat({ q: row.q, at: row.at, by: row.by }).slice(-5); row.q = 0; row.by = {}; }
     if (!w) { row.nw = 1; if (nm) row.name = nm; const pp = Math.round((+o.p || 0) * 100) / 100; if (pp > 0 && pp < 1e5) { row.p = pp; row.pBy = un; row.pAt = now; } if (!(+row.p > 0)) return json({ ok: false, err: "price" });
       /* owner 29 Nov: a new item counted with its price goes into the POS at once, the same way a new item added from the POS does (posnm.n + a «صنف جديد» line for the owner's red counter) */
