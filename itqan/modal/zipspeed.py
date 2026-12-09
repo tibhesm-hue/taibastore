@@ -51,18 +51,6 @@ def speed(r):
     return tot_l / tot_sec
 
 
-rows = []
-for r in REC:
-    v = speed(r)
-    if v is None:
-        print("تخطّي", r); continue
-    rows.append((v, r))
-rows.sort(reverse=True)
-print("ترتيب السرعة (حروف/ثانية):")
-for v, r in rows:
-    print("  %.2f  %s" % (v, r))
-
-
 def test(title, r, tempo):
     print("=====", title)
     for ays in SETS:
@@ -71,14 +59,26 @@ def test(title, r, tempo):
             audio += pcm(get(r, a), tempo)
         s, o = run(ays, audio)
         w = o["w"]
-        print(" ", [t for t in ays][0], "كلمات", len(w), "خضراء", w.count("g"), "برتقالية", w.count("o"), "حمراء", w.count("r"), "معلّقة", w.count("p"))
+        print(" ", ays[0], "ثوانٍ %.1f" % (len(audio) / 32000), "كلمات", len(w), "خضراء", w.count("g"), "برتقالية", w.count("o"), "حمراء", w.count("r"), "معلّقة", w.count("p"))
         for e in o["errs"][:6]:
             print("     ", e)
 
 
-names = [r for v, r in rows]
-fast = names[:3]
-for r in fast:
-    test("أسرع: " + r, r, 1.0)
-test("العفاسي مسرَّعاً ×1.3", "Alafasy_128kbps", 1.3)
-test("العفاسي مسرَّعاً ×1.6", "Alafasy_128kbps", 1.6)
+for t in ("1.0", "2.0", "2.5,2.0", "2.0,2.0,1.2"):
+    pass
+
+import functools
+def pcm(path, tempo=1.0):
+    chain = []
+    t = float(tempo)
+    while t > 2.0:
+        chain.append("atempo=2.0"); t /= 2.0
+    if t != 1.0:
+        chain.append("atempo=%.4f" % t)
+    cmd = ["ffmpeg", "-y", "-loglevel", "error", "-i", path] + (["-filter:a", ",".join(chain)] if chain else []) + ["-ar", "16000", "-ac", "1", "-f", "s16le", "-"]
+    return subprocess.run(cmd, capture_output=True, check=True).stdout
+
+
+for t in (2.0, 2.5, 3.0, 4.0):
+    test("الشريم (الأسرع) مسرَّعاً ×%s" % t, "Saood_ash-Shuraym_128kbps", t)
+test("العفاسي ×3", "Alafasy_128kbps", 3.0)
