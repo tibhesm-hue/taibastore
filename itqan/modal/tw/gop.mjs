@@ -8,7 +8,7 @@ const ref = JSON.parse(readFileSync(require.resolve("@tilawa/core/assets/ref-v3.
 const TOK = ref.inventory.compact_tokens; // index+1 = id ; 0 = blank
 const ID = {}; [...TOK].forEach((c, i) => (ID[c] = i + 1));
 const NV = 39;
-const tilawa = await createTilawa({ tier: "lite", telemetry: false, recordEvidence: true });
+const tilawa = await createTilawa({ tier: process.env.TIER || "lite", telemetry: false, recordEvidence: true });
 const AY = ref.ayahs.filter((a) => a.s === 1);
 // كلمات الفاتحة بصيغتها الصوتية (المقطع من p بين الحدود)
 const W = [];

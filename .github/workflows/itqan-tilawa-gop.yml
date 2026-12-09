@@ -24,4 +24,4 @@ jobs:
           for r in Saood_ash-Shuraym_128kbps Alafasy_128kbps; do L=""; for i in 1 2 3 4 5 6 7; do curl -sfL -o $r$i.mp3 https://everyayah.com/data/$r/00100$i.mp3 && L="$L|$r$i.mp3"; done; ffmpeg -loglevel error -i "concat:${L#|}" -ar 16000 -ac 1 $r.wav || true; done
           for f in own_*.wav; do ffmpeg -loglevel error -y -i $f -ar 16000 -ac 1 -c:a pcm_s16le c_$f; done
           ls -la *.wav
-      - run: cd itqan/modal/tw && npm init -y >/dev/null && npm i -s @tilawa/core@2.3.0 onnxruntime-node && node gop.mjs Saood_ash-Shuraym_128kbps.wav Alafasy_128kbps.wav owner.wav c_own_*.wav
+      - run: cd itqan/modal/tw && npm init -y >/dev/null && npm i -s @tilawa/core@2.3.0 onnxruntime-node && TIER=full node gop.mjs Saood_ash-Shuraym_128kbps.wav c_own_*.wav
