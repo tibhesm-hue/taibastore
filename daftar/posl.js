@@ -447,15 +447,15 @@
   function jcOpen() {
     var b = jcBox(); if (!b) return; jm("open"); JC.on = true; try { localStorage.setItem("jcOn", JSON.stringify({ at: Date.now(), who: jcWho() })); } catch (e) { } document.body.classList.add("jcFull"); b.hidden = false; try { window.scrollTo({ top: 0 }); } catch (e) { } if (document.body.classList.contains("sxOwn")) { JDX.show = true; var jc = jdxBox(); if (jc) jc.hidden = false; jdxLoad(true); }
     var BS = 'display:block;width:100%;padding:14px 12px;margin:8px 0;border-radius:14px;font-size:1.1em;font-weight:800;text-align:center';
-    b.innerHTML = '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">📋 الجرد</h2><button type="button" class="btn sm ghost" data-jcback>رجوع</button></div>'
+    b.innerHTML = '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">الجرد</h2><button type="button" class="btn sm ghost" data-jcback>رجوع</button></div>'
       + '<div class="small muted" id="jcProg" style="margin:6px 0 8px"></div>'
-      + '<div style="display:flex;gap:8px"><button type="button" class="btn" data-jccam style="' + BS + ';flex:2">📷 امسح بالكاميرا</button><button type="button" class="btn ghost" data-jcphoto style="' + BS + ';flex:1">📸 صوّر</button></div>'
+      + '<div style="display:flex;gap:8px"><button type="button" class="btn" data-jccam style="' + BS + ';flex:2">امسح بالكاميرا</button><button type="button" class="btn ghost" data-jcphoto style="' + BS + ';flex:1">صوّر</button></div>'
       + '<div id="jcCamW" hidden style="position:relative;border-radius:12px;overflow:hidden;background:#000;margin-bottom:8px"><video id="jcVid" playsinline muted style="width:100%;max-height:260px;object-fit:cover;display:block"></video><div style="position:absolute;left:12%;right:12%;top:45%;height:2px;background:#ef4444"></div></div>'
       + '<div style="display:flex;gap:6px"><input type="text" id="jcIn" placeholder="أو اكتب الباركود أو اسم الصنف" style="flex:1;min-width:0"><button type="button" class="btn sm" data-jcfind>بحث</button></div>'
       + '<div id="jcList"></div><div id="jcWarn" hidden style="margin-top:8px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;border-radius:10px;padding:8px 10px"></div>'
       + '<div id="jcCur" hidden style="margin-top:10px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;padding:10px">'
-      + '<b id="jcName" style="font-size:1.2em;display:block"></b><input type="text" id="jcNameIn" placeholder="اكتب اسم الصنف" hidden style="width:100%"><div class="small muted" id="jcCode" dir="ltr" style="text-align:right"></div>'
-      + '<button type="button" class="btn sm ghost" data-jcren style="margin-top:4px">✏️ تعديل الاسم</button>'
+      + '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><div style="flex:1;min-width:0"><b id="jcName" style="font-size:1.2em;display:block"></b><input type="text" id="jcNameIn" placeholder="اكتب اسم الصنف" hidden style="width:100%"><div class="small muted" id="jcCode" dir="ltr" style="text-align:right"></div></div>'
+      + '<button type="button" data-jcren style="flex:none;background:none;border:0;padding:4px 0;color:var(--brand,#2f5d4a);font-weight:700;font-size:.9em;cursor:pointer">تعديل الاسم</button></div>'
       + '<div id="jcPh" hidden style="margin-top:8px"></div>'
       + '<div id="jcPW" hidden><div class="small" style="margin-top:8px">سعر البيع</div><input type="text" id="jcP" inputmode="decimal" style="width:100%;font-size:1.3em;font-weight:800;text-align:center"></div>'
       + '<div class="small" id="jcQL" style="margin-top:8px">العدد الموجود على الرف</div><input type="text" id="jcN" inputmode="decimal" style="width:100%;font-size:1.6em;font-weight:800;text-align:center">'
@@ -478,7 +478,7 @@
   /* owner 30 Nov: an item with no photo cannot be counted until the counter photographs it */
   function jcPhUi(need, id) {
     var g = function (id2) { return document.getElementById(id2); }, B = g("jcPh"); if (!B) return; JC.needPh = !!need;
-    if (need) { B.hidden = false; B.innerHTML = '<div style="background:#fef2f2;border:1px solid #fca5a5;color:#991b1b;border-radius:10px;padding:8px"><b>الصنف بلا صورة، صوّره أولاً</b><button type="button" class="btn" data-jcph style="display:block;width:100%;margin-top:6px;padding:14px 12px;border-radius:12px;font-size:1.1em;font-weight:800;text-align:center">📷 صوّر الصنف</button><div class="small" id="jcPhS" style="margin-top:4px"></div></div>'; }
+    if (need) { B.hidden = false; B.innerHTML = '<div style="background:#fef2f2;border:1px solid #fca5a5;color:#991b1b;border-radius:10px;padding:8px"><b>الصنف بلا صورة، صوّره أولاً</b><button type="button" class="btn" data-jcph style="display:block;width:100%;margin-top:6px;padding:14px 12px;border-radius:12px;font-size:1.1em;font-weight:800;text-align:center">صوّر الصنف</button><div class="small" id="jcPhS" style="margin-top:4px"></div></div>'; }
     else if (id) { B.hidden = false; B.innerHTML = '<div style="display:flex;gap:10px;align-items:center"><img src="/_blob/' + esc(id) + '" style="width:56px;height:56px;object-fit:contain;border-radius:8px;border:1px solid var(--line,#e5e7eb);background:#fff"><div><b style="color:#15803d">تمت إضافة الصورة</b><br><button type="button" class="btn sm ghost" data-jcph>إعادة التصوير</button></div></div>'; }
     else { B.hidden = true; B.innerHTML = ""; }
     var sb = document.querySelector("[data-jcsave]"), ni = g("jcN"); if (sb) { sb.disabled = !!need; sb.textContent = need ? "احفظ (يُفتح بعد الصورة)" : "احفظ"; } if (ni) ni.disabled = !!need;
@@ -488,12 +488,12 @@
     var g = function (id) { return document.getElementById(id); }, B = g("jcPrev"), L = g("jcQL"), N = g("jcN"), SB = document.querySelector("[data-jcsave]"), A = g("jcAR"); if (!L) return;
     JC.cnt = c || null;
     if (!c) { if (B) { B.hidden = true; B.innerHTML = ""; } if (A) A.hidden = true; if (SB) SB.hidden = false; return; }
-    if (!B) { B = document.createElement("div"); B.id = "jcPrev"; B.style.cssText = "margin-top:8px;padding:8px 10px;border-radius:10px;background:#fff7ed;border:1px solid #fdba74;color:#9a3412;font-weight:700"; L.parentNode.insertBefore(B, L); }
+    if (!B) { B = document.createElement("div"); B.id = "jcPrev"; B.style.cssText = "margin-top:10px;color:#9a3412;font-weight:700"; L.parentNode.insertBefore(B, L); }
     if (!A && SB) { A = document.createElement("div"); A.id = "jcAR"; A.style.cssText = "display:flex;gap:8px;margin-top:10px"; var bs = "flex:1;padding:12px 6px;border-radius:12px;font-weight:800;font-size:1.05em;text-align:center";
       A.innerHTML = '<button type="button" class="btn" data-jcadd style="' + bs + '">أضف على العدد<span class="small" id="jcAddP" style="display:block;font-weight:400"></span></button><button type="button" class="btn ghost" data-jcrep style="' + bs + '">استبدل العدد<span class="small" id="jcRepP" style="display:block;font-weight:400"></span></button>'; SB.parentNode.insertBefore(A, SB); }
     var d = new Date(c.at + 3 * 36e5), h = d.getUTCHours(), tm = (h % 12 || 12) + ":" + String(d.getUTCMinutes()).padStart(2, "0") + (h < 12 ? " ص" : " م"), dm = String(d.getUTCDate()).padStart(2, "0") + "/" + String(d.getUTCMonth() + 1).padStart(2, "0");
     var sold = +c.sold || 0, rem = Math.max(0, Math.round((c.q - sold) * 1000) / 1000); JC.rem = rem;
-    B.hidden = false; B.innerHTML = "سبق جرده: جرد <b style=\"font-size:1.15em\">" + esc(c.q) + "</b> · بيع <b style=\"font-size:1.15em\">" + esc(sold) + "</b> · الباقي <b style=\"font-size:1.15em\">" + esc(rem) + "</b><div class=\"small\" style=\"font-weight:400\">" + esc((c.by || []).join("، ")) + " · " + dm + " · " + tm + "</div>";
+    B.hidden = false; B.innerHTML = "جرد " + esc(c.q) + " · بيع " + esc(sold) + " · الباقي " + esc(rem) + " <span class=\"small muted\" style=\"font-weight:400\">— " + esc((c.by || []).join("، ")) + " · " + dm + " · " + tm + "</span>";
     if (N) N.value = ""; L.textContent = "اكتب العدد ثم اختر"; if (SB) SB.hidden = true; if (A) A.hidden = false; jcARp();
   }
   function jcARp() { try { if (!JC.cnt) return; var N = document.getElementById("jcN"), v = String(N.value || "").trim().replace(/[٠-٩]/g, function (d) { return d.charCodeAt(0) - 1632; }).replace(/[٫,]/g, "."), ok = v !== "" && !isNaN(+v) && +v >= 0, a = document.getElementById("jcAddP"), r = document.getElementById("jcRepP"); if (a) a.textContent = ok && +v > 0 ? "يصير " + Math.round((JC.rem + +v) * 1000) / 1000 : ""; if (r) r.textContent = ok ? "يصير " + +v : ""; } catch (e) { } }
@@ -501,14 +501,15 @@
   /* owner 9 Dec: the wholesale barcode of a piece item — scanned with the camera, with the number of pieces it holds */
   function jcCar(L) {
     var H = document.getElementById("jcCur"), B = document.getElementById("jcCar"); if (!H) return;
-    if (!L) { JC.car = null; if (B) { B.hidden = true; B.innerHTML = ""; } return; }
-    if (!B) { B = document.createElement("div"); B.id = "jcCar"; B.style.cssText = "margin-top:14px;border-top:1px dashed #9ca3af;padding-top:10px"; H.appendChild(B); }
-    JC.car = L; var own = document.body.classList.contains("sxOwn"), is = "padding:10px 8px;font-size:1.05em;border-radius:10px;min-width:0";
-    B.hidden = false; B.innerHTML = '<b>باركود الجملة لهذا الصنف</b>'
-      + L.map(function (x, i) { return '<div style="display:flex;gap:8px;align-items:center;background:#fff;border:1px solid var(--line,#e5e7eb);border-radius:10px;padding:8px 10px;margin-top:6px"><span style="flex:1;min-width:0"><span dir="ltr">' + esc(x.cc) + '</span>' + (x.name ? '<br><span class="small muted">' + esc(x.name) + '</span>' : '') + '</span><b>= ' + esc(x.n) + ' حبة</b>' + (own ? '<button type="button" class="btn sm ghost danger" data-jccd="' + i + '">حذف</button>' : '') + '</div>'; }).join("")
-      + '<div style="display:flex;gap:6px;margin-top:8px"><input type="text" id="jcCarC" inputmode="numeric" dir="ltr" placeholder="باركود الجملة" style="flex:1;' + is + '"><button type="button" class="btn" data-jccc style="flex:none;padding:10px 12px;border-radius:10px;font-weight:700">الكاميرا</button></div>'
-      + '<div style="display:flex;gap:6px;margin-top:6px;align-items:center"><span class="small" style="flex:1">عدد الحبات داخله</span><input type="text" id="jcCarN" inputmode="decimal" style="width:90px;text-align:center;font-weight:800;' + is + '"></div>'
+    if (!L) { JC.car = null; JC.carOpen = false; if (B) { B.hidden = true; B.innerHTML = ""; } return; }
+    if (!B) { B = document.createElement("div"); B.id = "jcCar"; B.style.cssText = "margin-top:12px;border-top:1px solid var(--line,#e5e7eb);padding-top:8px"; H.appendChild(B); }
+    JC.car = L; var own = document.body.classList.contains("sxOwn"), is = "padding:10px 6px;font-size:1em;border-radius:10px;min-width:0", op = !!JC.carOpen;
+    /* owner 9 Dec («الشاشة فيها مربعات كثيرة»): the wholesale part is one folded line; it opens when pressed */
+    var h = '<button type="button" data-jcct style="display:flex;justify-content:space-between;align-items:center;width:100%;background:none;border:0;padding:6px 0;font-weight:700;font-size:1em;color:inherit;cursor:pointer"><span>باركود الجملة</span><span class="small muted" style="font-weight:400">' + (L.length ? L.length + " مربوط" : "غير مربوط") + " " + (op ? "⌄" : "‹") + '</span></button>';
+    if (op) h += L.map(function (x, i) { return '<div style="display:flex;gap:8px;align-items:center;padding:6px 0"><span style="flex:1;min-width:0"><span dir="ltr">' + esc(x.cc) + '</span>' + (x.name ? ' <span class="small muted">' + esc(x.name) + '</span>' : '') + '</span><b style="flex:none">= ' + esc(x.n) + ' حبة</b>' + (own ? '<button type="button" class="btn sm ghost danger" data-jccd="' + i + '">حذف</button>' : '') + '</div>'; }).join("")
+      + '<div style="display:flex;gap:6px;margin-top:6px"><input type="text" id="jcCarC" inputmode="numeric" dir="ltr" placeholder="باركود الجملة" style="flex:1;' + is + '"><input type="text" id="jcCarN" inputmode="decimal" placeholder="العدد" style="flex:none;width:64px;text-align:center;font-weight:800;' + is + '"><button type="button" class="btn" data-jccc style="flex:none;padding:10px 10px;border-radius:10px;font-weight:700">الكاميرا</button></div>'
       + '<button type="button" class="btn ghost" data-jccs style="width:100%;margin-top:8px;padding:12px;border-radius:12px;font-weight:800">اربط الباركود</button><div class="small" id="jcCarS" style="margin-top:4px;color:#b91c1c"></div>';
+    B.hidden = false; B.innerHTML = h;
   }
   function jcCarSend(body) {
     var S0 = document.getElementById("jcCarS"), c0 = JC.c && JC.c.c; if (!c0 || JC.carBusy) return; JC.carBusy = 1; if (S0) S0.textContent = "";
@@ -671,6 +672,7 @@
     if (t.closest("[data-jccam]")) { JC.camFor = null; jcCam(); return; } if (t.closest("[data-jcphoto]")) { /* owner 29 Nov: every barcode read is live like «امسح بالكاميرا» */ if (!JC.cam) jcCam(); return; jcCamStop(); var fi = document.getElementById("jcFile"); if (!fi) { fi = document.createElement("input"); fi.type = "file"; fi.accept = "image/*"; fi.setAttribute("capture", "environment"); fi.id = "jcFile"; fi.style.display = "none"; document.body.appendChild(fi); fi.addEventListener("change", function () { var f = fi.files && fi.files[0]; fi.value = ""; if (f) jcRead(f); }); } fi.click(); return; }
     if (t.closest("[data-jcfind]")) { jcFind(document.getElementById("jcIn").value); return; }
     if (t.closest("[data-jcsave]")) { jcSave(); return; }
+    if (t.closest("[data-jcct]")) { JC.carOpen = !JC.carOpen; jcCar(JC.car || []); return; }
     if (t.closest("[data-jccc]")) { JC.camFor = "car"; if (!JC.cam) jcCam(); try { document.getElementById("jcCamW").scrollIntoView({ block: "center" }); } catch (e9) { } return; }
     if (t.closest("[data-jccs]")) { var dg = function (v) { return String(v || "").trim().replace(/[٠-٩]/g, function (d) { return d.charCodeAt(0) - 1632; }).replace(/[٫,]/g, "."); }; jcCarSend({ pc: JC.c && JC.c.c, cc: dg(document.getElementById("jcCarC").value).replace(/\s/g, ""), n: +dg(document.getElementById("jcCarN").value), p: document.getElementById("jcCarP") ? +dg(document.getElementById("jcCarP").value) : 0 }); return; }
     var cd = t.closest("[data-jccd]"); if (cd) { var pr = (JC.car || [])[+cd.dataset.jccd]; if (pr && confirm("حذف ربط باركود الجملة " + pr.cc + "؟")) jcCarSend({ pc: JC.c && JC.c.c, cc: pr.cc, del: 1 }); return; }
