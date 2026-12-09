@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>اختبار التعرّف المحلي</title>
+<style>body{font-family:system-ui,sans-serif;background:#f6f5f1;margin:0;padding:16px;color:#2c2c2a}
+button{font-family:inherit;font-size:18px;padding:14px;border-radius:12px;border:2px solid #0f6e56;background:#e1f5ee;color:#04342c;width:100%;margin:6px 0;font-weight:700}
+#o{font-size:22px;line-height:2;background:#fff;border-radius:12px;padding:12px;min-height:120px;margin-top:10px}
+#l{font-size:13px;color:#5f5e5a;margin-top:10px;line-height:1.7;direction:ltr;text-align:left}
+.m{font-size:14px;color:#5f5e5a}</style></head><body>
+<div class="m">النسخة ل1 · اختبار التعرّف المحلي داخل الجوال (ميكروفون واحد)</div>
+<button id="a">١) نموذج صغير جداً (tiny) — أسرع</button>
+<button id="b">٢) نموذج صغير (base) — أدق وأبطأ</button>
+<button id="s" style="border-color:#a32d2d;background:#fcebeb;color:#501313">إيقاف</button>
+<div id="o">اضغط أحد الزرين، انتظر «جاهز»، ثم اقرأ: «تبارك الذي بيده الملك وهو على كل شيء قدير»</div>
+<div id="l"></div>
+<script type="module">
+import { pipeline, env } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.0";
+env.allowLocalModels=false;
+var L=document.getElementById("l"),O=document.getElementById("o"),T0=0,run=false,busy=false,ctx=null,st=null,node=null,buf=[],tot=0,asr=null,N=0;
+var SR=16000,WIN=SR*5;
+function lg(m){L.innerHTML=((Date.now()-T0)/1000).toFixed(1)+"s "+m+"<br>"+L.innerHTML}
+function stop(){run=false;try{node&&node.disconnect()}catch(e){}try{ctx&&ctx.close()}catch(e){}if(st){st.getTracks().forEach(function(t){t.stop()});st=null}lg("stopped, runs="+N)}
+function last(n){var out=new Float32Array(Math.min(n,tot)),p=out.length,i=buf.length-1;while(p>0&&i>=0){var b=buf[i--],k=Math.min(b.length,p);out.set(b.subarray(b.length-k),p-k);p-=k}return out}
+async function loop(){
+  while(run){
+    if(busy||tot<SR*1.2){await new Promise(function(r){setTimeout(r,100)});continue}
+    busy=true;var a=last(WIN),t=Date.now();
+    try{var r=await asr(a,{language:"arabic",task:"transcribe"});N++;O.textContent=r.text;lg("run #"+N+" "+(Date.now()-t)+"ms على "+(a.length/SR).toFixed(1)+"s صوت")}catch(e){lg("error "+e.message)}
+    busy=false}
+}
+async function begin(model){
+  stop();L.innerHTML="";N=0;tot=0;buf=[];T0=Date.now();run=true;O.textContent="يحمّل النموذج (أول مرة فقط، ثم يُحفظ)…";
+  try{
+    asr=await pipeline("automatic-speech-recognition",model,{device:"wasm",progress_callback:function(p){if(p.status==="progress")O.textContent="تحميل "+(p.file||"")+" "+Math.round(p.progress||0)+"%"}});
+    lg("model ready")
+  }catch(e){lg("model fail "+e.message);O.textContent="تعذّر تحميل النموذج";run=false;return}
+  if(!run)return;
+  try{
+    st=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:false,noiseSuppression:false}});
+    ctx=new (window.AudioContext||window.webkitAudioContext)({sampleRate:SR});
+    var src=ctx.createMediaStreamSource(st);node=ctx.createScriptProcessor(4096,1,1);
+    node.onaudioprocess=function(e){var d=new Float32Array(e.inputBuffer.getChannelData(0));buf.push(d);tot+=d.length;while(tot-buf[0].length>WIN*2){tot-=buf[0].length;buf.shift()}};
+    src.connect(node);node.connect(ctx.destination);
+    lg("mic open, rate="+ctx.sampleRate);O.textContent="جاهز، اقرأ الآن…";loop()
+  }catch(e){lg("mic fail "+e.name);run=false}
+}
+document.getElementById("a").onclick=function(){begin("Xenova/whisper-tiny")};
+document.getElementById("b").onclick=function(){begin("Xenova/whisper-base")};
+document.getElementById("s").onclick=stop;
+</script></body></html>
