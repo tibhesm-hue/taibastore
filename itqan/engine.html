@@ -72,6 +72,8 @@ select,input[type=text],input[type=number]{width:100%;padding:9px;border:1px sol
 <div id="view"></div><audio id="gaud" preload="none"></audio>
 </div>
 <script type="application/json" id="snap" data-own="1">{}</script>
+<script>/* 9 Dec owner («رجع محمد»): إعادة مراجعة محمد (s02، 2026-12-08) بدأت بضغطة غلط؛ تُرجَع كأنها ما بدأت ما دام لم تُسجَّل فيها أي مرة. مرة واحدة على كل جهاز */
+(function(){try{if(localStorage.getItem("fx|xr|s02R1208")||new Date()>new Date("2026-12-12"))return;var B="|s02|R|2026-12-08";if(!(+localStorage.getItem("qxn"+B)>0)&&!localStorage.getItem("qxe"+B)&&!localStorage.getItem("qxok"+B))["s","l","z","p"].forEach(function(f){localStorage.removeItem("qx"+f+B)});localStorage.setItem("fx|xr|s02R1208","1")}catch(e){}})();</script>
 <script>/* تاج الوقار على خادم الإتقان: بديل قاعدة Claude */
 (function(){window.TAJW=1;var W="https://itqan.w-f-almateq.workers.dev",K="taj-48132d5dec65",C={},V="",L={},Q=[],busy=0,ready=null;
 function call(a,o){var c=window.AbortController?new AbortController():null,t=c&&setTimeout(function(){try{c.abort()}catch(e){}},25000);return fetch(W+"/?it="+a+"&k="+K,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify(o||{}),signal:c?c.signal:undefined}).then(function(r){return r.json()}).then(function(j){clearTimeout(t);return j},function(e){clearTimeout(t);throw e})}
