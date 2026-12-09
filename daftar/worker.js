@@ -150,7 +150,7 @@ async function posSyncSlq(env) {
   no.n = no.n || {}; const c = await posCat(env); let ch = 0;
   for (const d of rows) { if (d.status === "cancelled" || d.status === "rejected") continue;
     for (const it of (d.items || [])) { if (!it || !it.add || !it.code) continue; const code = String(it.code), nm = String(it.newName || it.name || "").trim(), pr = +it.newPrice;
-      if (!nm || !(pr > 0) || c.by.has(code) || no.n[code]) continue; no.n[code] = [code, nm, pr, 0, 0, 0, pr]; ch++; } }
+      if (!nm || !(pr > 0) || c.by.has(code) || no.n[code]) continue; no.n[code] = [code, nm, pr, (+it.newCost >= 0 && +it.newCost <= 100000) ? Math.round(+it.newCost * 10000) / 10000 : 0, 0, 0, pr]; ch++; } }
   if (ch) { no.at = Date.now(); await writeDoc(env, "posnm", "main", no); POSCAT = null; }
   return ch;
 }
@@ -168,13 +168,15 @@ async function slqAutoOk(env, id, d) {
   const items = (Array.isArray(d.items) ? d.items : []).filter(it => it && it.code);
   if (!items.length) return;
   const c = await posCat(env), now = Date.now();
-  const nr = await env.DB.prepare("SELECT data FROM docs WHERE col='posnm' AND id='main'").first(); let no = { m: {} }; try { if (nr) no = JSON.parse(nr.data); } catch (e) { } no.m = no.m || {}; no.p = no.p || {}; no.n = no.n || {}; no.pb = no.pb || {};
+  const nr = await env.DB.prepare("SELECT data FROM docs WHERE col='posnm' AND id='main'").first(); let no = { m: {} }; try { if (nr) no = JSON.parse(nr.data); } catch (e) { } no.m = no.m || {}; no.p = no.p || {}; no.n = no.n || {}; no.pb = no.pb || {}; no.c = no.c || {}; no.cb = no.cb || {};
   let ch = 0;
   for (const it of items) {
     if (it.add || it.photoOnly || it.offerOnly) continue;
     const code = String(it.code), w = c.by.get(code), pr = +it.newPrice; if (!w || !(pr > 0 && pr <= 5000)) continue;
     if (pr !== +w[2]) { if (no.p[code] === undefined || +w[2] !== +no.p[code]) { if (no.n[code]) delete no.pb[code]; else no.pb[code] = +w[2]; } no.p[code] = pr; if (no.n[code]) no.n[code][2] = no.n[code][6] = pr; ch++; }
     const nm = String(it.newName || "").replace(/\s+/g, " ").trim(); if (nm.length >= 2 && nm !== String(w[1] || "")) { no.m[code] = nm; if (no.n[code]) no.n[code][1] = nm; ch++; }
+    /* owner 9 Dec: the approved purchase cost is kept with the price (see posCat) */
+    if (it.newCost != null && it.newCost !== "") { const co = Math.round(+it.newCost * 10000) / 10000, bc = +w[3] || 0; if (co >= 0 && co <= 100000 && Math.abs(co - bc) > 0.0049) { if (no.c[code] === undefined || Math.abs(bc - (+no.c[code] || 0)) > 0.0049) { if (no.n[code]) delete no.cb[code]; else no.cb[code] = bc; } no.c[code] = co; if (no.n[code]) no.n[code][3] = co; ch++; } }
   }
   if (ch) { no.at = now; await writeDoc(env, "posnm", "main", no); POSCAT = null; }
   await writeDoc(env, "slqok", id, { items, at: now });
@@ -1101,6 +1103,8 @@ document.addEventListener('click',function(e){try{var t=e.target;if(!t||!t.close
   P.push(["function rydHour(d){try{return +new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Riyadh',hour:'2-digit',hour12:false}).format(d||new Date())%24}catch(e){", "var __RHF=null;function rydHour(d){try{return +(__RHF||(__RHF=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Riyadh',hour:'2-digit',hour12:false}))).format(d||new Date())%24}catch(e){"]);
   P.push(["const fmt=n=>{const v=r2(n||0);return v.toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:2})};", "let __FNF=null;const fmt=n=>{const v=r2(n||0);try{return (__FNF||(__FNF=new Intl.NumberFormat('en-US',{minimumFractionDigits:0,maximumFractionDigits:2}))).format(v)}catch(e){return v.toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:2})}};"]);
   P.push(["const nf=v=>new Intl.NumberFormat('en-US',{maximumFractionDigits:2}).format(v);", "let __NF2=null;const nf=v=>(__NF2||(__NF2=new Intl.NumberFormat('en-US',{maximumFractionDigits:2}))).format(v);"]);
+  /* owner 9 Dec: the ledger's catalogue (S.cat) comes from the server's merged catalogue (/api/cat = what the POS sells from); the old Smart Life copy is read only if that fails */
+  P.push(["async function slCat(force){if(S.cat&&!force)return S.cat;const sn=await S.db.collection('slcat').get();const rows=[];let meta=null;\n  sn.docs.forEach(d=>{const x=d.data()||{};if(d.id==='meta')meta=x;else if(d.id==='act')S.slAct=x.codes||{};else if(Array.isArray(x.rows))rows.push(...x.rows)});", "async function slCat(force){if(S.cat&&!force)return S.cat;let rows=[],meta=null,gotC=false;try{const cr=await fetch('/api/cat',{credentials:'same-origin',cache:'no-store'}),cj=await cr.json();if(cj&&cj.ok&&Array.isArray(cj.rows)&&cj.rows.length){rows=cj.rows;meta={at:cj.at||0};S.slAct=cj.act||{};gotC=true}}catch(e){}\n  if(!gotC){const sn=await S.db.collection('slcat').get();sn.docs.forEach(d=>{const x=d.data()||{};if(d.id==='meta')meta=x;else if(d.id==='act')S.slAct=x.codes||{};else if(Array.isArray(x.rows))rows.push(...x.rows)})}"]);
   { const __m = []; P.forEach(([x, y], k) => { if (html.indexOf(x) < 0) __m.push(k + ":" + String(x).slice(0, 80)); html = html.replace(x, () => y); }); APPMISS = __m; }
   { const BA = "if(!S.bcl){try{const d=await S.db.doc('bclink/main').get();"; if (html.split(BA).length !== 3) throw new Error("slpk anchor"); html = html.split(BA).join("if(!S.slpk){try{const pk=await S.db.doc('slpack/main').get();S.slpk=pk.exists?(pk.data().m||{}):{}}catch(e){S.slpk={}}}" + BA); }
   /* 4 Dec: photo ids are base36 (e.g. dmx84d95m762e5eeb99); the old code kept only 0-9a-f of the id, so any id with another letter pointed at a wrong, missing blob (broken photo in المتابعة and other cards). Keep all letters and digits. */
@@ -1280,7 +1284,7 @@ let POSCAT = null;
 async function posCat(env) {
   const m = await env.DB.prepare("SELECT data FROM docs WHERE col='slcat' AND id='meta'").first();
   const nmr = await env.DB.prepare("SELECT data FROM docs WHERE col='posnm' AND id='main'").first();
-  let nmo = {}, nma = 0, npr = {}, nnw = {}, npb = {}; try { if (nmr) { const o = JSON.parse(nmr.data); nmo = o.m || {}; nma = o.at || 0; npr = o.p || {}; nnw = o.n || {}; npb = o.pb || {}; } } catch (e) { }
+  let nmo = {}, nma = 0, npr = {}, nnw = {}, npb = {}, nco = {}, ncb = {}; try { if (nmr) { const o = JSON.parse(nmr.data); nmo = o.m || {}; nma = o.at || 0; npr = o.p || {}; nnw = o.n || {}; npb = o.pb || {}; nco = o.c || {}; ncb = o.cb || {}; } } catch (e) { }
   /* owner 24 Nov: a price change sent to Smart Life patches the slcat rows at once (daftar-jobs) — the newest row time is part of the key so the POS sees it straight away */
   const mx = await env.DB.prepare("SELECT MAX(at) a FROM docs WHERE col='slcat'").first();
   let carP = [], carAt = 0; try { const cr = await env.DB.prepare("SELECT data FROM docs WHERE col='stockq' AND id='car'").first(); if (cr) { const o = JSON.parse(cr.data); carP = o.pairs || []; carAt = o.at || 0; } } catch (e) { }
@@ -1294,6 +1298,8 @@ async function posCat(env) {
   /* owner 25 Nov: items added and prices changed from the cashier screen live in posnm (p = price, n = new items) so they survive the Smart Life re-sync */
   for (const k of Object.keys(nnw)) { if (!by.has(String(k))) by.set(String(k), nnw[k]); }
   for (const k of Object.keys(npr)) { const w = by.get(String(k)); if (w && +npr[k] > 0 && (npb[k] === undefined || +w[2] === +npb[k])) { const w2 = w.slice(); w2[2] = +npr[k]; w2[6] = +npr[k]; by.set(String(k), w2); } }
+  /* owner 9 Dec («متأكد أنها الربح 50%؟»): a purchase cost approved from an invoice is kept in posnm as well (c = cost, cb = the catalogue cost it replaced). Since Smart Life was left (23 Nov) an approved cost was written nowhere: the catalogue went on showing the old cost, the same line came back to the cashier as «changed» on the next invoice, and the profit shown was wrong */
+  for (const k of Object.keys(nco)) { const w = by.get(String(k)); if (w && +nco[k] >= 0 && (ncb[k] === undefined || Math.abs((+w[3] || 0) - (+ncb[k] || 0)) < 0.005)) { const w2 = w.slice(); w2[3] = +nco[k]; if (w2.length > 7) w2[7] = +nco[k]; by.set(String(k), w2); } }
   /* owner 9 Dec: «الجملة نفس اسم الحبة بس زايد ×5» — a wholesale barcode linked to a piece item has no name of its own: it is always the piece item's name + «×N», whatever anybody typed */
   for (const p of carP) { try { const wp = by.get(String(p.pc)), wc = by.get(String(p.cc)); if (!wp || !wc || !(+p.n > 1) || String(p.pc) === String(p.cc)) continue; const nm = (String(wp[1] || "").replace(/\s+/g, " ").trim() + " ×" + (+p.n)).slice(0, 90); if (nm !== wc[1]) { const w2 = wc.slice(); w2[1] = nm; by.set(String(p.cc), w2); } } catch (e) { } }
   POSCAT = { at: mat, by }; return POSCAT;
@@ -2488,6 +2494,8 @@ export default {
       /* owner 4 Dec: المتابعة — the owner changes the sale price of an auto-approved line; same effect as a price edit from the POS (posnm.p), no red count since he made it */
       /* owner 8 Dec: reading counters per provider (Claude Sonnet / Opus, Gemini, OpenAI) for the owner card in المتابعة */
       if (p === "/api/readstat") { if (!me || me.viewAs || !me.owner) return json({ ok: false, err: "auth" }, 403); const n = Math.max(1, Math.min(60, +q.get("days") || 7)); const rs = (await env.DB.prepare("SELECT k,v FROM meta WHERE k LIKE 'prov_stat_%' ORDER BY k DESC LIMIT ?").bind(n).all()).results || []; const days = []; for (const x of rs) { try { days.push({ d: x.k.slice(10), v: JSON.parse(x.v) }); } catch (e) { } } return json({ ok: true, today: rday(0), yday: rday(1), days }); }
+      /* owner 9 Dec: the ledger reads the catalogue the POS sells from (names, prices and costs as they are now). It used to read the old Smart Life copy (slcat), so an item whose price was changed since showed its old price and profit in المتابعة and in the invoice wizard */
+      if (p === "/api/cat") { if (!me) return json({ ok: false, err: "auth" }, 401); const c = await posCat(env), rows = [], nn = v => (v == null || v === "") ? null : +v; for (const w of c.by.values()) rows.push([String(w[0]), String(w[1] || ""), nn(w[2]), nn(w[3]), +w[4] || 0, +w[5] || 0, nn(w[6]), nn(w[7])]); let at = 0, act = {}; try { const m = await env.DB.prepare("SELECT id,data FROM docs WHERE col='slcat' AND id IN ('meta','act')").all(); for (const x of (m.results || [])) { const d = JSON.parse(x.data); if (x.id === "meta") at = +d.at || 0; else act = d.codes || {}; } } catch (e) { } return json({ ok: true, at, v: c.at, rows, act }); }
       if (p === "/api/itemprice" && req.method === "POST") {
         if (!me || me.viewAs || !me.owner) return json({ ok: false, err: "auth" }, 403);
         const o = await req.json().catch(() => ({})), code = String(o.code || "").trim(), pr = posR2(+o.price);
