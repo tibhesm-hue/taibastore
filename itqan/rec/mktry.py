@@ -23,7 +23,7 @@ function twLoad(){if(TWP)return TWP;var t0=Date.now();TWP=import("https://esm.sh
 try{twLoad().catch(function(){})}catch(e){}
 function zStart(){ZQ=[];TWS=null;TWK={};TWE={};TWN=0;TWT0=Date.now();var W=[];HME.forEach(function(e,i){if(e[1]){TWK[e[0]]=i;W.push(e[0].split(":").map(Number))}});if(!W.length)return;
  var a=W[0],b=W[W.length-1],P=a[0]===b[0]?{surah:a[0],fromAyah:a[1],toAyah:b[1]}:null;
- twLoad().then(function(t){if(!HMRUN)return;TWS=P?t.startMemorization(P,{confirm:{after:"next-word"}}):t.startFreeRecitation();TWS.subscribe(zEv);hmSt("ت3 · تشتغل داخل الجوال… اقرأ");try{UPR("z","tilawa start "+JSON.stringify(P))}catch(e){}})
+ twLoad().then(function(t){if(!HMRUN)return;TWS=P?t.startMemorization(P,{confirm:{after:"next-word"}}):t.startFreeRecitation();TWS.subscribe(zEv);hmSt("ت4 · تشتغل داخل الجوال… اقرأ");try{UPR("z","tilawa start "+JSON.stringify(P))}catch(e){}})
   .catch(function(e){hmSt("تعذّر تحميل النموذج: "+(e&&e.message))})}
 function zTick(fin){var s=TWS;if(!s){if(fin)ZQ=[];return}var n=0,i;for(i=0;i<ZQ.length;i++)n+=ZQ[i].length;if(n){var a=new Float32Array(n),p=0;for(i=0;i<ZQ.length;i++){a.set(ZQ[i],p);p+=ZQ[i].length}ZQ=[];try{s.pushAudio(a,16000)}catch(e){}}
  if(fin){TWS=null;try{s.end().then(function(){var m=s.mistakes()||[];var B={};m.forEach(function(x){var k=zKey(x.location);if(TWK[k]!=null)B[k]=1});window.__TWR={t:Date.now(),n:Object.keys(TWK).length,bad:B,E:HME};try{var L=T[T.length-1];if(L&&L.pc!=null&&!L.tw){twMerge(L);put();wst()}}catch(e){try{UPR("zerr","end "+(e&&e.message))}catch(z){}}try{UPR("z","tilawa end n="+TWN+" mistakes="+m.length+" "+m.map(function(x){return x.errorClass+"@"+x.location.ayah+":"+x.location.word}).join(","))}catch(e){}})}catch(e){}}}
@@ -33,18 +33,24 @@ function twLetters(it){var out=[];try{if(!it.hkt||!REXP)return out;var E=[],EA=[
 function twMerge(it){try{if(!it||it.pc==null)return;try{UPR("zm","in pc="+it.pc+" tw="+(it.tw?1:0)+" twr="+(window.__TWR?(window.__TWR.used?"used":"ok"):"none")+" hk="+(it.hke?it.hke.length:"-")+" hkt="+(it.hkt?1:0))}catch(z){}if(!it.tw&&window.__TWR&&!window.__TWR.used&&Date.now()-window.__TWR.t<180000){it.tw=window.__TWR;window.__TWR.used=1}if(!it.tw)return;if(it.pcm!==it.pc)it.pcq=it.pc;var R=it.tw,N=Math.max(1,R.n),nb=Object.keys(R.bad).length,nh=0;
  var seen={};Object.keys(R.bad).forEach(function(k){var q=k.split(":"),E=R.E&&R.E.filter(function(x){return x[0]===k})[0];if(E)seen[q[1]+"|"+E[1]]=1});
  (it.hke||[]).forEach(function(e){var z=e.a+"|"+nrm(e.w);if(!seen[z]){seen[z]=1;nh++}});var LT=twLetters(it),nl=0;LT.forEach(function(e){var z=e.a+"|"+e.w;if(!seen[z]){seen[z]=1;nl++}});it.twl=LT;
- var pc=Math.max(0,Math.round(100*(N-nb-nh-nl)/N));it.pc=pc;it.pcm=pc;try{hmSt("ت3 · النسبة الموحّدة "+pc+"٪ (كلمات "+nb+"، حروف "+nl+"، حركات "+nh+" من "+N+" كلمة؛ «قريب» وحده "+it.pcq+"٪)"+(LT.length?" · "+LT.map(function(e){return "«"+e.got+"» مكان «"+e.w+"»"}).join("، "):""))}catch(e){}try{UPR("z","merge pc="+pc+" q="+it.pcq+" w="+nb+" l="+nl+" h="+nh+" n="+N)}catch(e){}}catch(e){try{UPR("zerr","merge "+(e&&e.message))}catch(z){}}}
+ var pc=Math.max(0,Math.round(100*(N-nb-nh-nl)/N));it.pc=pc;it.pcm=pc;try{hmSt("ت4 · النسبة الموحّدة "+pc+"٪ (كلمات "+nb+"، حروف "+nl+"، حركات "+nh+" من "+N+" كلمة؛ «قريب» وحده "+it.pcq+"٪)"+(LT.length?" · "+LT.map(function(e){return "«"+e.got+"» مكان «"+e.w+"»"}).join("، "):""))}catch(e){}try{UPR("z","merge pc="+pc+" q="+it.pcq+" w="+nb+" l="+nl+" h="+nh+" n="+N)}catch(e){}}catch(e){try{UPR("zerr","merge "+(e&&e.message))}catch(z){}}}
 function zKey(w){return w?w.surah+":"+w.ayah+":"+w.word:""}
 var TWC={wrong_word:"كلمة خاطئة",omitted_word:"كلمة متروكة",added_word:"كلمة زائدة",skipped_passage:"مقطع متروك"};
 function zEv(e){if(!HMRUN||!HME)return;TWN++;
  if(e.type==="position"&&e.observed&&e.observed[0]){var i=TWK[zKey(e.observed[0].word)];if(i!=null&&i+1>HMP){HMP=i+1;while(HMP<HME.length&&!HME[HMP][1])HMP++}
   hmPaint();hmSt("كُشف "+Object.keys(TWK).filter(function(k){return TWK[k]<HMP}).length+" من "+Object.keys(TWK).length)}
  else if(e.type==="checker"){var k=zKey(e.location);if(TWK[k]==null)return;
-  if(e.state==="confirmed"){HMERR[k]=1;var wd=HME[TWK[k]][2].replace(/[ۖ-ۭ]/g,"").replace(/\s*[٠-٩0-9]+$/,"").trim();hmEL(k,"«"+wd+"»: "+(TWC[e.errorClass]||e.errorClass));if(!TWE[e.id]){TWE[e.id]=1;hmAlert("«"+wd+"»")}hmPaint()}
-  else if((e.state==="resolved"||e.state==="uncertain")&&HMERR[k]){delete HMERR[k];hmPaint()}}}
+  try{UPR("zc",e.state+" "+e.errorClass+" "+k+" c="+Math.round((e.confidence||0)*100))}catch(z){}
+  if(e.state==="confirmed"){HMERR[k]=1;delete HMUNC[k];var wd=HME[TWK[k]][2].replace(/[ۖ-ۭ]/g,"").replace(/\s*[٠-٩0-9]+$/,"").trim();hmEL(k,"«"+wd+"»: "+(TWC[e.errorClass]||e.errorClass));if(!TWE[e.id]){TWE[e.id]=1;hmAlert("«"+wd+"»")}hmPaint()}
+  else if(e.state==="uncertain"&&HMERR[k]){HMUNC[k]=1;hmPaint()}
+  else if(e.state==="resolved"&&HMERR[k]){delete HMERR[k];delete HMUNC[k];hmPaint()}}}
+var HMUNC={};
 function hmStart(){'''
 rep('\nfunction hmStart(){', Z)
-rep('VER="ن172"', 'VER="تجربة ت3"')
+rep('s.classList.toggle("mve",HMON&&!!HMERR[k]);', 's.classList.toggle("mve",HMON&&!!HMERR[k]);s.classList.toggle("mvu",HMON&&!!HMERR[k]&&!!HMUNC[k]);')
+rep('.mvh{', '.mvu{color:#854F0B!important;background:#FAEEDA!important}\n.mvh{')
+rep('HMST=hmNewSt();HMERR={};', 'HMST=hmNewSt();HMERR={};HMUNC={};')
+rep('VER="ن172"', 'VER="تجربة ت4"')
 # 10 Dec owner («ابنه»): نسبة واحدة = الكلمات السليمة عند Tilawa بعد خصم كلمات أخطاء الحركات (والكلمة لا تُخصم مرتين). في التجربة فقط.
 rep('it.pc=cM.pc;it.ms=cM.ms;wst();if(QMON)', 'it.pc=cM.pc;it.ms=cM.ms;twMerge(it);wst();if(QMON)')
 rep('it.hke=hc.errs;it.hkn=hc.n;', 'it.hke=hc.errs;it.hkn=hc.n;twMerge(it);')
