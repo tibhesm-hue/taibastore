@@ -6,7 +6,7 @@ button{font-family:inherit;font-size:18px;padding:14px;border-radius:12px;border
 #o{font-size:22px;line-height:2;background:#fff;border-radius:12px;padding:12px;min-height:120px;margin-top:10px}
 #l{font-size:13px;color:#5f5e5a;margin-top:10px;line-height:1.7;direction:ltr;text-align:left}
 .m{font-size:14px;color:#5f5e5a}</style></head><body>
-<div class="m">النسخة ل1 · اختبار التعرّف المحلي داخل الجوال (ميكروفون واحد)</div>
+<div class="m">النسخة ل2 · اختبار التعرّف المحلي داخل الجوال (ميكروفون واحد)</div>
 <button id="a">١) نموذج صغير جداً (tiny) — أسرع</button>
 <button id="b">٢) نموذج صغير (base) — أدق وأبطأ</button>
 <button id="s" style="border-color:#a32d2d;background:#fcebeb;color:#501313">إيقاف</button>
@@ -15,15 +15,17 @@ button{font-family:inherit;font-size:18px;padding:14px;border-radius:12px;border
 <script type="module">
 import { pipeline, env } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.0";
 env.allowLocalModels=false;
+try{env.backends.onnx.wasm.numThreads=Math.min(4,navigator.hardwareConcurrency||2)}catch(e){}
+var HB=null;
 var L=document.getElementById("l"),O=document.getElementById("o"),T0=0,run=false,busy=false,ctx=null,st=null,node=null,buf=[],tot=0,asr=null,N=0;
 var SR=16000,WIN=SR*5;
 function lg(m){L.innerHTML=((Date.now()-T0)/1000).toFixed(1)+"s "+m+"<br>"+L.innerHTML}
-function stop(){run=false;try{node&&node.disconnect()}catch(e){}try{ctx&&ctx.close()}catch(e){}if(st){st.getTracks().forEach(function(t){t.stop()});st=null}lg("stopped, runs="+N)}
+function stop(){run=false;clearInterval(HB);try{node&&node.disconnect()}catch(e){}try{ctx&&ctx.close()}catch(e){}if(st){st.getTracks().forEach(function(t){t.stop()});st=null}lg("stopped, runs="+N)}
 function last(n){var out=new Float32Array(Math.min(n,tot)),p=out.length,i=buf.length-1;while(p>0&&i>=0){var b=buf[i--],k=Math.min(b.length,p);out.set(b.subarray(b.length-k),p-k);p-=k}return out}
 async function loop(){
   while(run){
     if(busy||tot<SR*1.2){await new Promise(function(r){setTimeout(r,100)});continue}
-    busy=true;var a=last(WIN),t=Date.now();
+    busy=true;var a=last(WIN),t=Date.now();lg("بدأ تشغيل #"+(N+1)+" على "+(a.length/SR).toFixed(1)+"s صوت");
     try{var r=await asr(a,{language:"arabic",task:"transcribe"});N++;O.textContent=r.text;lg("run #"+N+" "+(Date.now()-t)+"ms على "+(a.length/SR).toFixed(1)+"s صوت")}catch(e){lg("error "+e.message)}
     busy=false}
 }
@@ -40,7 +42,7 @@ async function begin(model){
     var src=ctx.createMediaStreamSource(st);node=ctx.createScriptProcessor(4096,1,1);
     node.onaudioprocess=function(e){var d=new Float32Array(e.inputBuffer.getChannelData(0));buf.push(d);tot+=d.length;while(tot-buf[0].length>WIN*2){tot-=buf[0].length;buf.shift()}};
     src.connect(node);node.connect(ctx.destination);
-    lg("mic open, rate="+ctx.sampleRate);O.textContent="جاهز، اقرأ الآن…";loop()
+    lg("mic open, rate="+ctx.sampleRate+", threads="+(env.backends.onnx.wasm.numThreads)+", isolated="+self.crossOriginIsolated);clearInterval(HB);HB=setInterval(function(){if(run)lg("… الصوت المسجّل "+(tot/SR).toFixed(1)+"s, busy="+busy)},3000);O.textContent="جاهز، اقرأ الآن…";loop()
   }catch(e){lg("mic fail "+e.name);run=false}
 }
 document.getElementById("a").onclick=function(){begin("Xenova/whisper-tiny")};
