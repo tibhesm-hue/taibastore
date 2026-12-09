@@ -449,7 +449,7 @@
     var BS = 'display:block;width:100%;padding:14px 12px;margin:8px 0;border-radius:14px;font-size:1.1em;font-weight:800;text-align:center';
     b.innerHTML = '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">الجرد</h2><button type="button" class="btn sm ghost" data-jcback>رجوع</button></div>'
       + '<div class="small muted" id="jcProg" style="margin:6px 0 8px"></div>'
-      + '<div style="display:flex;gap:8px"><button type="button" class="btn" data-jccam style="' + BS + ';flex:2">امسح بالكاميرا</button><button type="button" class="btn ghost" data-jcphoto style="' + BS + ';flex:1">صوّر</button></div>'
+      + '<div style="display:flex;gap:8px"><button type="button" class="btn" data-jccam style="' + BS + ';flex:2">امسح بالكاميرا</button></div>'
       + '<div id="jcCamW" hidden style="position:relative;border-radius:12px;overflow:hidden;background:#000;margin-bottom:8px"><video id="jcVid" playsinline muted style="width:100%;max-height:260px;object-fit:cover;display:block"></video><div style="position:absolute;left:12%;right:12%;top:45%;height:2px;background:#ef4444"></div></div>'
       + '<div style="display:flex;gap:6px"><input type="text" id="jcIn" placeholder="أو اكتب الباركود أو اسم الصنف" style="flex:1;min-width:0"><button type="button" class="btn sm" data-jcfind>بحث</button></div>'
       + '<div id="jcList"></div><div id="jcWarn" hidden style="margin-top:8px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;border-radius:10px;padding:8px 10px"></div>'
@@ -651,6 +651,7 @@
       else if (j.err === "price") { g("jcPW").hidden = false; g("jcP").focus(); alert("اكتب سعر البيع"); } else alert(j.err === "name" ? "اكتب اسم الصنف" : "ما انحفظ، جرّب مرة ثانية");
     }).catch(function () { alert("تعذّر الاتصال، جرّب مرة ثانية"); }).then(function () { JC.busy = false; sb.disabled = !!JC.needPh; sb.textContent = JC.needPh ? "احفظ (يُفتح بعد الصورة)" : "احفظ"; });
   }
+  function jcMineDraw() { var M = document.getElementById("jcMine"); if (!M || !JC.mineRow) return; var L = JC.mine || [], cap = JC.cap || 10; M.innerHTML = L.length ? L.slice(0, cap).map(JC.mineRow).join("") + (L.length > cap ? '<button type="button" class="btn ghost" data-jcmore style="display:block;width:100%;margin-top:8px;padding:12px;border-radius:12px;font-weight:700">المزيد (' + (L.length - cap) + ')</button>' : '') : '<p class="small muted">لسا ما جردت شي</p>'; }
   function jcLoad(keepMsg) {
     jcGet("/api/jard").then(function (j) { if (!j.ok) return; var n = j.n || 0, T = j.total || 0, pc = T ? Math.min(100, Math.round(n / T * 100)) : 0, P = document.getElementById("jcProg");
       var line = j.cur ? "انجرد " + n.toLocaleString("en-US") + " من " + T.toLocaleString("en-US") + " صنف (" + pc + "%)" + (j.nw ? " · غير مسجلة " + j.nw : "") : "الجرد يبدأ مع أول صنف تجرده";
@@ -660,7 +661,7 @@
       JC.nop = []; var NB = document.getElementById("jcNop"); if (NB) NB.innerHTML = "";
       var npN = JC.mine.filter(function (x) { return x.nw && !(x.p > 0); }).length;
       var MN = document.getElementById("jcMineN"); if (MN) MN.innerHTML = (JC.mine.length ? "(" + JC.mine.length + ")" : "") + (npN ? ' <span style="color:#b91c1c">· بدون سعر ' + npN + '</span>' : "");
-      var M = document.getElementById("jcMine"); if (M) M.innerHTML = JC.mine.length ? JC.mine.map(function (x, i) { return '<div data-jcm="' + i + '" style="display:flex;justify-content:space-between;gap:8px;padding:9px 2px;border-bottom:1px solid var(--line,#e5e7eb);cursor:pointer' + (x.nw && !(x.p > 0) ? ';background:#fee2e2;color:#7f1d1d;border:1px solid #fca5a5;border-radius:8px;margin:4px 0;padding:9px 6px' : '') + '"><span>' + esc(x.rn || x.name) + (x.nw ? ' <span class="small" style="color:#c2410c">جديد</span>' : '') + (x.rn ? ' <span class="small" style="color:#1d4ed8">اسم معدّل</span>' : '') + '</span><span><b>' + x.q + '</b> <span class="small muted">' + tm(x.at) + '</span></span></div>'; }).join("") : '<p class="small muted">لسا ما جردت شي</p>';
+      /* owner 9 Dec: the list shows the last 10; «المزيد» adds ten more */ JC.mineRow = function (x, i) { return '<div data-jcm="' + i + '" style="display:flex;justify-content:space-between;gap:8px;padding:9px 2px;border-bottom:1px solid var(--line,#e5e7eb);cursor:pointer' + (x.nw && !(x.p > 0) ? ';background:#fee2e2;color:#7f1d1d;border:1px solid #fca5a5;border-radius:8px;margin:4px 0;padding:9px 6px' : '') + '"><span>' + esc(x.rn || x.name) + (x.nw ? ' <span class="small" style="color:#c2410c">جديد</span>' : '') + (x.rn ? ' <span class="small" style="color:#1d4ed8">اسم معدّل</span>' : '') + '</span><span><b>' + x.q + '</b> <span class="small muted">' + tm(x.at) + '</span></span></div>'; }; JC.tm = tm; jcMineDraw();
     }).catch(function () { });
   }
   document.addEventListener("click", function (e) {
@@ -672,6 +673,7 @@
     if (t.closest("[data-jccam]")) { JC.camFor = null; jcCam(); return; } if (t.closest("[data-jcphoto]")) { /* owner 29 Nov: every barcode read is live like «امسح بالكاميرا» */ if (!JC.cam) jcCam(); return; jcCamStop(); var fi = document.getElementById("jcFile"); if (!fi) { fi = document.createElement("input"); fi.type = "file"; fi.accept = "image/*"; fi.setAttribute("capture", "environment"); fi.id = "jcFile"; fi.style.display = "none"; document.body.appendChild(fi); fi.addEventListener("change", function () { var f = fi.files && fi.files[0]; fi.value = ""; if (f) jcRead(f); }); } fi.click(); return; }
     if (t.closest("[data-jcfind]")) { jcFind(document.getElementById("jcIn").value); return; }
     if (t.closest("[data-jcsave]")) { jcSave(); return; }
+    if (t.closest("[data-jcmore]")) { JC.cap = (JC.cap || 10) + 10; jcMineDraw(); return; }
     if (t.closest("[data-jcct]")) { JC.carOpen = !JC.carOpen; jcCar(JC.car || []); return; }
     if (t.closest("[data-jccc]")) { JC.camFor = "car"; if (!JC.cam) jcCam(); try { document.getElementById("jcCamW").scrollIntoView({ block: "center" }); } catch (e9) { } return; }
     if (t.closest("[data-jccs]")) { var dg = function (v) { return String(v || "").trim().replace(/[٠-٩]/g, function (d) { return d.charCodeAt(0) - 1632; }).replace(/[٫,]/g, "."); }; jcCarSend({ pc: JC.c && JC.c.c, cc: dg(document.getElementById("jcCarC").value).replace(/\s/g, ""), n: +dg(document.getElementById("jcCarN").value), p: document.getElementById("jcCarP") ? +dg(document.getElementById("jcCarP").value) : 0 }); return; }
