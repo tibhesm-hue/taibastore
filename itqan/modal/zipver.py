@@ -88,7 +88,7 @@ def valign(L, E, blank, P_del=3.0, P_ins=2.0, free_start=False):
     return path, gmax, Lnb.argmax(axis=1), lb
 
 
-def vops(L, exp, acc, toks, blank, P_del=3.0, P_ins=2.0, M=2.0, free_start=False, E=None):
+def vops(L, exp, acc, toks, blank, P_del=3.0, P_ins=2.0, M=2.0, free_start=False, E=None, sib=False, floor=-1.9):
     """حكم كل وحدة: ok مسموعة، sub سُمع غيرها أقوى منها، del لم تُسمع. ويعيد أول وآخر ما وصل إليه القارئ."""
     K = len(exp)
     if E is None:
@@ -128,19 +128,36 @@ def vops(L, exp, acc, toks, blank, P_del=3.0, P_ins=2.0, M=2.0, free_start=False
             k2 += 1
         t0 = uf[k - 1][-1] + 1 if k - 1 >= first and uf[k - 1] else 0
         t1 = uf[k2 + 1][0] if k2 + 1 <= last and uf[k2 + 1] else L.shape[0]
-        G = [toks[int(garg[t])] for t in range(t0, t1) if not (path[t] & 1) and gmax[t] - P_ins > lb[t] and gmax[t] > -0.7]
-        for j, kk in enumerate(range(k, k2 + 1)):
-            if j < len(G):
-                ops[kk] = ("sub", G[j])
+        if sib:
+            # اختبار «الأخت»: الوحدة المطلوبة لم تُسمع، فهل سُمع في موضعها غيرها (حركة أخرى أو حرف آخر) أوضح منها بفارق؟
+            for kk in range(k, k2 + 1):
+                if t1 <= t0:
+                    break
+                es = float(E[t0:t1, kk].max())
+                g = L[t0:t1].copy()
+                g[:, blank] = -1e9
+                g[:, acc[kk]] = -1e9
+                for nb in (k - 1, k2 + 1, kk - 1, kk + 1):
+                    if first <= nb <= last and nb != kk:
+                        g[:, acc[nb]] = -1e9
+                c = int(g.max(axis=0).argmax())
+                cs = float(g[:, c].max())
+                if cs - es > M and cs > floor:
+                    ops[kk] = ("sub", toks[c])
+        else:
+            G = [toks[int(garg[t])] for t in range(t0, t1) if not (path[t] & 1) and gmax[t] - P_ins > lb[t] and gmax[t] > -0.7]
+            for j, kk in enumerate(range(k, k2 + 1)):
+                if j < len(G):
+                    ops[kk] = ("sub", G[j])
         k = k2 + 1
     return ops, first, last + 1
 
 
-def vjudge(Ls, exp, bounds, toks, blank, loose=None, P_del=3.0, P_ins=2.0, M=2.0, need=2, free_start=False, accs=None):
+def vjudge(Ls, exp, bounds, toks, blank, loose=None, P_del=3.0, P_ins=2.0, M=2.0, need=2, free_start=False, accs=None, sib=False):
     """يجمع الحكم من سماعة أو أكثر (سرعات مختلفة): صحيحة إن صحّت في أي سماعة، ومخالفة إن خالفت في need سماعات ولم تصح في أي واحدة."""
     acc = accs or build_acc(exp, toks, blank, loose)
     K = len(exp)
-    R = [vops(L, exp, acc, toks, blank, P_del, P_ins, M, free_start) for L in Ls if L is not None and L.shape[0]]
+    R = [vops(L, exp, acc, toks, blank, P_del, P_ins, M, free_start, None, sib) for L in Ls if L is not None and L.shape[0]]
     R = [r for r in R if r[2] > r[1]]
     if not R:
         return {"w": ["p"] * len(bounds), "errs": [], "first": 0, "end": 0}

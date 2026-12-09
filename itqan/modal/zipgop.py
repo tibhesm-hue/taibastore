@@ -19,7 +19,7 @@ image = (modal.Image.debian_slim(python_version="3.11").apt_install("ffmpeg")
 app = modal.App("itq-zipgop", image=image)
 G = {}
 TEMPOS = (1.0, 0.8, 0.6)
-GRID = [(pd, 2.0, m) for pd in (2.0, 3.0, 4.0) for m in (1.0, 2.0, 3.0)]
+GRID = [(1.0, 4.0, 3.0, 0), (1.5, 4.5, 3.0, 0), (1.5, 4.5, 3.0, 1), (2.0, 6.0, 3.0, 1), (1.5, 4.5, 2.0, 1), (1.0, 6.0, 3.0, 1)]
 
 
 def setup():
@@ -131,10 +131,10 @@ def owner():
 
     test("الطريقة الحالية، سماعة واحدة", lambda e: za.judge_multi(e, [Hs[1.0]], bounds, 1, loose))
     test("الطريقة الحالية، ثلاث سماعات", lambda e: za.judge_multi(e, [Hs[t] for t in TEMPOS], bounds, 2, loose))
-    for pd, pi, m in GRID:
-        test("تحقّق ترك=%.0f فرق=%.0f، سماعة واحدة" % (pd, m), lambda e: zv.vjudge([Ls[1.0]], e, bounds, toks, blank, loose, pd, pi, m, 1))
-        w = test("تحقّق ترك=%.0f فرق=%.0f، ثلاث سماعات" % (pd, m), lambda e: zv.vjudge([Ls[t] for t in TEMPOS], e, bounds, toks, blank, loose, pd, pi, m, 2))
-    j = zv.vjudge([Ls[t] for t in TEMPOS], exp, bounds, toks, blank, loose, 3.0, 2.0, 2.0, 2)
+    for pd, pi, m, sb in GRID:
+        test("تحقّق ترك=%.1f زائد=%.1f فرق=%.0f أخت=%d، سماعة واحدة" % (pd, pi, m, sb), lambda e: zv.vjudge([Ls[1.0]], e, bounds, toks, blank, loose, pd, pi, m, 1, False, None, bool(sb)))
+        test("تحقّق ترك=%.1f زائد=%.1f فرق=%.0f أخت=%d، ثلاث سماعات" % (pd, pi, m, sb), lambda e: zv.vjudge([Ls[t] for t in TEMPOS], e, bounds, toks, blank, loose, pd, pi, m, 2, False, None, bool(sb)))
+    j = zv.vjudge([Ls[t] for t in TEMPOS], exp, bounds, toks, blank, loose, 1.5, 4.5, 3.0, 2, False, None, True)
     out.append("تفصيل (3،2): " + " ".join("%s[%s]" % (v["words"][i] if i < len(v["words"]) else i, c) for i, c in enumerate(j["w"]) if c != "g") + " " + str(j["errs"][:10]))
     return "\n".join(out)
 
@@ -183,9 +183,21 @@ def stud(meta, pcm):
         c0["ms" if wk0[i] in miss else "ok"][x] += 1
     out = {"id": meta["id"], "sid": meta["sid"], "pc": meta.get("pc"), "sec": round(len(a) / 16000, 1), "rng": keys[ay0[0]] + "-" + keys[ay0[-1]],
            "pol": {"حالية×3": c0}}
-    for pd, pi, m in GRID:
-        out["pol"]["تحقّق %d/%d ×1" % (pd, m)] = tally(zv.vjudge([Ls[1.0]], exp, bounds, toks, blank, loose, pd, pi, m, 1, True, acc)["w"])
-        out["pol"]["تحقّق %d/%d ×3" % (pd, m)] = tally(zv.vjudge([Ls[t] for t in TEMPOS], exp, bounds, toks, blank, loose, pd, pi, m, 2, True, acc)["w"])
+    for pd, pi, m, sb in GRID:
+        nm = "تحقّق %.1f/%.1f/%d/%d" % (pd, pi, m, sb)
+        out["pol"][nm + " ×1"] = tally(zv.vjudge([Ls[1.0]], exp, bounds, toks, blank, loose, pd, pi, m, 1, True, acc, bool(sb))["w"])
+        out["pol"][nm + " ×3"] = tally(zv.vjudge([Ls[t] for t in TEMPOS], exp, bounds, toks, blank, loose, pd, pi, m, 2, True, acc, bool(sb))["w"])
+    # تركيب أخطاء الوحدات (الإملاء الحر، سماعة واحدة) داخل النطاق: مطابِق/مخالِف/غير مسموع/زائد
+    E1 = [za.nt(x) for x in e0]; H1 = [za.nt(x) for x in Hs[1.0]]
+    end, ops = za.align(E1, H1, lo0) if H1 else (0, [])
+    ok = sum(1 for o in ops[:end] if o and o[0] == "ok"); sb_ = sum(1 for o in ops[:end] if o and o[0] == "sub"); dl = sum(1 for o in ops[:end] if o and o[0] == "del")
+    out["unit"] = [ok, sb_, dl, max(0, len(H1) - ok - sb_), end, len(E1)]
+    # ثقة النموذج: متوسط أعلى احتمال غير الصمت في الإطارات التي فيها كلام
+    L1 = Ls[1.0]
+    if L1.shape[0]:
+        nb = np.delete(L1, blank, axis=1).max(axis=1)
+        sp = nb > np.log(0.2)
+        out["conf"] = [float(np.exp(nb[sp]).mean()) if sp.any() else 0.0, float(sp.mean())]
     return out
 
 
@@ -198,18 +210,26 @@ def main(part: str = "owner"):
         import studfetch
         items, per = studfetch.fetch(int(os.environ.get("N", "48")))
         print("عدد المقاطع:", len(items), "طلاب:", len(per))
-        T = {}
+        T = {}; UT = [0] * 6; CF = []
         for r in stud.starmap(items):
             if r.get("skip"):
                 print("تخطّي", r["id"], r["skip"]); continue
             o = r["pol"]
-            a, b = o["حالية×3"], o["تحقّق 3/2 ×3"]
+            a, b = o["حالية×3"], o["تحقّق 1.5/4.5/3/1 ×3"]
+            U = r.get("unit") or [0] * 6
+            for i_, x_ in enumerate(U):
+                UT[i_] += x_
+            CF.append(r.get("conf") or [0, 0])
             print("%s | قريب %s%% | %ss | %s | حالية ص%s | تحقّق ص%s خ%s" % (r["id"], r["pc"], r["sec"], r["rng"], [a["ok"][c] for c in "gorp"], [b["ok"][c] for c in "gorp"], [b["ms"][c] for c in "gorp"]))
             for n in o:
                 t = T.setdefault(n, {"ok": {"g": 0, "o": 0, "r": 0, "p": 0}, "ms": {"g": 0, "o": 0, "r": 0, "p": 0}})
                 for x in ("ok", "ms"):
                     for c in "gorp":
                         t[x][c] += o[n][x][c]
+        tot = max(1, UT[4])
+        print("تركيب الوحدات (إملاء حر، سماعة واحدة): مطابِق %d%% مخالِف %d%% غير مسموع %d%% | زائد %d%% | وصل %d%% من النص" % (100 * UT[0] / tot, 100 * UT[1] / tot, 100 * UT[2] / tot, 100 * UT[3] / tot, 100 * UT[4] / max(1, UT[5])))
+        if CF:
+            print("ثقة النموذج على الطلاب: متوسط أعلى احتمال في إطارات الكلام %.2f، نسبة إطارات الكلام %.2f" % (sum(c[0] for c in CF) / len(CF), sum(c[1] for c in CF) / len(CF)))
         print("==== المجموع: ص = كلمات عدّها «قريب» صحيحة، خ = عدّها ناقصة؛ الترتيب أخضر/برتقالي/أحمر/معلّق")
         for n, t in T.items():
             so = max(1, sum(t["ok"].values())); sm = max(1, sum(t["ms"].values()))
