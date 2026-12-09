@@ -1,0 +1,19 @@
+name: itqan-zipspeed
+# 9 Dec: اختبار سرعة القرّاء على خادم التتبّع التجريبي
+on:
+  push:
+    branches: [main]
+    paths: ["itqan/modal/zipspeed.py", ".github/workflows/itqan-zipspeed.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  s:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: sudo apt-get install -y -qq ffmpeg
+      - run: python3 itqan/modal/zipspeed.py
