@@ -1,0 +1,26 @@
+name: itqan-tilawa-pr
+# 10 Dec: معايرة وضع النطق في Tilawa على قراءات صحيحة (الشريم، العفاسي، المالك)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  d:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+      MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11"}
+      - uses: actions/setup-node@v4
+        with: {node-version: "22"}
+      - run: pip install -q modal imageio-ffmpeg && mkdir -p ~/bin && ln -sf $(python3 -c "import imageio_ffmpeg;print(imageio_ffmpeg.get_ffmpeg_exe())") ~/bin/ffmpeg && echo ~/bin >> $GITHUB_PATH
+      - run: cd itqan/modal/tw && python3 dump.py
+      - run: |
+          cd itqan/modal/tw
+          for r in Saood_ash-Shuraym_128kbps Alafasy_128kbps; do L=""; for i in 1 2 3 4 5 6 7; do curl -sfL -o $r$i.mp3 https://everyayah.com/data/$r/00100$i.mp3 && L="$L|$r$i.mp3"; done; ffmpeg -loglevel error -i "concat:${L#|}" -ar 16000 -ac 1 $r.wav || true; done
+          ls -la *.wav
+      - run: cd itqan/modal/tw && npm init -y >/dev/null && npm i -s @tilawa/core@2.3.0 onnxruntime-node && node pr.mjs Saood_ash-Shuraym_128kbps.wav Alafasy_128kbps.wav owner.wav
