@@ -49,5 +49,6 @@ def fetch(N=48, seed=11, per_sid=6):
         if len(p.stdout) < 16000 * 2 * 8:
             continue
         per[sid] = per.get(sid, 0) + 1
-        items.append(({"id": "%s/%s#%d" % (sid, k.split("/")[2], x["o"]), "sid": sid, "pc": x.get("pc"), "ms": x.get("ms"), "ht": x.get("ht")}, p.stdout))
+        items.append(({"id": "%s/%s#%d" % (sid, k.split("/")[2], x["o"]), "sid": sid, "pc": x.get("pc"), "ms": x.get("ms"), "ht": x.get("ht"),
+                       "k": k[:-5], "o": x["o"], "l": x["l"], "mt": J.get("mt")}, p.stdout))
     return items, per

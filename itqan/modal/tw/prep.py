@@ -55,6 +55,16 @@ for i, (meta, pcm) in enumerate(items):
     # «قريب»: ms = «آية:رقم الكلمة من صفر» للكلمات التي حكم أنها ناقصة/خاطئة
     ms = ["%s:%s:%d" % (sur, m.split(":")[0], int(m.split(":")[1]) + 1) for m in (meta.get("ms") or []) if ":" in m]
     man.append({"f": fn, "id": meta["id"], "sid": meta["sid"], "pc": meta.get("pc"), "surah": int(sur), "from": ay[0], "to": ay[-1],
-                "sec": round(len(pcm) / 32000, 1), "ms": ms, "score": round(al.score)})
+                "sec": round(len(pcm) / 32000, 1), "ms": ms, "score": round(al.score),
+                "k": meta["k"], "o": meta["o"], "l": meta["l"], "mt": meta.get("mt")})
 json.dump(man, open("man.json", "w"), ensure_ascii=False)
 print("مقاطع جاهزة", len(man), "من", len(items), "طلاب", len(set(m["sid"] for m in man)))
+
+# نص كل كلمة (بمفتاح سورة:آية:كلمة) لعرضها في «احكم بينهما»
+TXT = {}
+for f in sorted(glob.glob(os.path.join(os.path.dirname(__file__), "../../rec/mp/*.json"))):
+    for L in json.load(open(f, encoding="utf-8")):
+        if isinstance(L, list) and len(L) > 3 and L[3]:
+            for w in L[3]:
+                TXT[w[0]] = re.sub(r"\s*[٠-٩0-9]+$", "", str(w[2] if len(w) > 2 and w[2] else w[1]))
+json.dump(TXT, open("txt.json", "w"), ensure_ascii=False)
