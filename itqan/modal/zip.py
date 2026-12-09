@@ -17,7 +17,7 @@ def _stretch(x, tp):
 def dl():
     import os
     from huggingface_hub import hf_hub_download as d
-    for f in ["quran_phoneme_zipformer.int8.onnx", "tokens.txt", "quran_text2phoneme.json"]:
+    for f in ["quran_phoneme_zipformer.int8.onnx", "tokens.txt", "quran_text2phoneme.json", "ordered_quran_phonemes.json"]:
         d(R, f, token=os.environ["HF_TOKEN"])
 
 
@@ -42,6 +42,7 @@ class Z:
         onnx = d(R, "quran_phoneme_zipformer.int8.onnx", token=T)
         toks = d(R, "tokens.txt", token=T)
         self.t2p = json.load(open(d(R, "quran_text2phoneme.json", token=T), encoding="utf-8"))
+        self.oq = json.load(open(d(R, "ordered_quran_phonemes.json", token=T), encoding="utf-8"))
         self.idx = {}
         for k in self.t2p:
             self.idx.setdefault(za.norm(k), k)
@@ -99,31 +100,46 @@ class Z:
             if t != TEST_TOKEN:
                 return bad("key")
             body = await request.json()
-            keys = []
-            for a in body.get("ay", []):
-                k = self.idx.get(za.norm(a))
-                if not k:
-                    from rapidfuzz import process, fuzz
-                    m = process.extractOne(za.norm(a), list(self.idx.keys()), scorer=fuzz.ratio)
-                    k = self.idx[m[0]] if m and m[1] > 85 else None
-                if not k:
-                    return JSONResponse({"error": "ayah not found: " + a[:30]}, status_code=404)
-                keys.append(k)
-            words = []
-            for k in keys:
-                words += k.split()
-            exp, loose = [], []
-            for k in keys:
-                exp += za.tokenize(self.t2p[k].replace(" ", ""), self.units)
-                loose.append(len(exp) - 1)
-            bounds = za.word_bounds(words, exp)
+            wc = []
+            if body.get("ref"):
+                # 9 Dec: مراجع الآيات (سورة:آية) من صفحة التسجيل: حدود الكلمات دقيقة من القائمة الصوتية لكل كلمة
+                words, exp, bounds, loose = [], [], [], []
+                for rf in body["ref"][:300]:
+                    o = self.oq.get(str(rf))
+                    if not o:
+                        return JSONResponse({"error": "ayah not found: " + str(rf)[:12]}, status_code=404)
+                    tw = o["aya_text"].split()
+                    pl = o["aya_phonemes_list"]
+                    for i, ph in enumerate(pl):
+                        exp += za.tokenize(ph, self.units)
+                        bounds.append(len(exp)); words.append(tw[i] if i < len(tw) else "")
+                    loose.append(len(exp) - 1); wc.append(len(pl))
+            else:
+                keys = []
+                for a in body.get("ay", []):
+                    k = self.idx.get(za.norm(a))
+                    if not k:
+                        from rapidfuzz import process, fuzz
+                        m = process.extractOne(za.norm(a), list(self.idx.keys()), scorer=fuzz.ratio)
+                        k = self.idx[m[0]] if m and m[1] > 85 else None
+                    if not k:
+                        return JSONResponse({"error": "ayah not found: " + a[:30]}, status_code=404)
+                    keys.append(k)
+                words = []
+                for k in keys:
+                    words += k.split()
+                exp, loose = [], []
+                for k in keys:
+                    exp += za.tokenize(self.t2p[k].replace(" ", ""), self.units)
+                    loose.append(len(exp) - 1)
+                bounds = za.word_bounds(words, exp)
             now = self.time.time()
             for s in [s for s, v in self.S.items() if now - v["t"] > 900]:
                 del self.S[s]
             sid = "s%d" % int(now * 1000)
             self.S[sid] = {"t": now, "stream": self.rec.create_stream(), "exp": exp, "bounds": bounds, "n": 0, "pcm": bytearray(), "words": words,
                            "loose": set(loose), "pos": 0, "slow": {t: self.rec.create_stream() for t in SLOW}, "stok": {t: [] for t in SLOW}}
-            return {"sid": sid, "words": words, "ntok": len(exp)}
+            return {"sid": sid, "words": words, "ntok": len(exp), "wc": wc}
 
         @api.post("/step")
         async def step(request: Request, sid: str = "", t: str = "", fin: int = 0):

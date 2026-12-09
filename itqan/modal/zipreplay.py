@@ -20,7 +20,7 @@ def post(path, body, ct="application/octet-stream"):
     return json.loads(urllib.request.urlopen(rq, timeout=180).read())
 
 
-j = post("/start?t=" + T, json.dumps({"ay": AY}).encode(), "application/json")
+j = post("/start?t=" + T, json.dumps({"ref": ["1:%d" % i for i in range(1, 8)]}).encode(), "application/json")
 sid, words = j["sid"], j["words"]
 print("كلمات", len(words), "ثوانٍ", len(pcm) / 32000)
 step = 16000  # نصف ثانية
