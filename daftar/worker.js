@@ -493,7 +493,7 @@ async function gemRead(env, prompt, images, wantJson, fast, deep) {
 }
 async function gemRead0(env, prompt, images, wantJson, fast, deep) {
   /* 8 Dec: «خله أساسي» — Claude (meta.ant_key) reads first; if it fails the Gemini keys/models then OpenAI follow */
-  let antErr = ""; try { const o = await antRead(env, prompt, images, wantJson, deep); if (o) return o; } catch (e) { antErr = " | ant " + String(e && e.message || e).slice(0, 120); await provStat(env, "ant", false, antErr); }
+  let antErr = ""; try { const o = await antRead(env, prompt, images, wantJson, deep); if (o) return o; } catch (e) { antErr = " | ant " + String(e && e.message || e).slice(0, 120); await provStat(env, "ant", false, antErr); } if (antErr && (!deep || deep === "fast")) { try { const o2 = await antRead(env, prompt, images, wantJson, true); if (o2) return o2; } catch (e) { await provStat(env, "opus", false, String(e && e.message || e)); } }
   const kr = await env.DB.prepare("SELECT v FROM meta WHERE k='gem_keys'").first();
   const keys = kr ? JSON.parse(kr.v) : []; if (!keys.length) throw Object.assign(new Error("no_keys"), { code: "unavailable" });
   const mr = await env.DB.prepare("SELECT v FROM meta WHERE k='gem_model'").first();
