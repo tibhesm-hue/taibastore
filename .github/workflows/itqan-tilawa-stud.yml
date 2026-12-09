@@ -1,0 +1,22 @@
+name: itqan-tilawa-stud
+# 10 Dec: Tilawa على تسجيلات الطلاب المحفوظة مقارنةً بـ«قريب» (قراءة فقط)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  d:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CF_TOKEN: ${{ secrets.CF_TOKEN }}
+      N: "60"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11"}
+      - uses: actions/setup-node@v4
+        with: {node-version: "22"}
+      - run: pip install -q rapidfuzz imageio-ffmpeg && mkdir -p ~/bin && ln -sf $(python3 -c "import imageio_ffmpeg;print(imageio_ffmpeg.get_ffmpeg_exe())") ~/bin/ffmpeg && echo ~/bin >> $GITHUB_PATH
+      - run: cd itqan/modal/tw && python3 prep.py
+      - run: cd itqan/modal/tw && npm init -y >/dev/null && npm i -s @tilawa/core@2.3.0 onnxruntime-node && node stud.mjs && TIER=full node stud.mjs | tail -4
