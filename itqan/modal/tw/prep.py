@@ -66,5 +66,5 @@ for f in sorted(glob.glob(os.path.join(os.path.dirname(__file__), "../../rec/mp/
     for L in json.load(open(f, encoding="utf-8")):
         if isinstance(L, list) and len(L) > 3 and L[3]:
             for w in L[3]:
-                TXT[w[0]] = re.sub(r"\s*[٠-٩0-9]+$", "", str(w[2] if len(w) > 2 and w[2] else w[1]))
+                TXT[w[0]] = re.sub(r"\s*[٠-٩0-9]+$", "", str(w[1] or "")).strip()
 json.dump(TXT, open("txt.json", "w"), ensure_ascii=False)
