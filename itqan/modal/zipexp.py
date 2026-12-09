@@ -7,7 +7,7 @@ R = "Muno459/zipformer_p-quran"
 def dl():
     import os
     from huggingface_hub import hf_hub_download as d
-    for f in ["quran_phoneme_zipformer.int8.onnx", "tokens.txt"]:
+    for f in ["quran_phoneme_zipformer.int8.onnx", "quran_phoneme_zipformer.onnx", "ordered_quran_phonemes.json", "tokens.txt"]:
         d(R, f, token=os.environ["HF_TOKEN"])
 
 
@@ -55,16 +55,38 @@ def exp():
         n = int(len(x) / f)
         return np.interp(np.arange(n) * f, np.arange(len(x)), x).astype(np.float32)
 
-    from huggingface_hub import list_repo_files, HfApi
+    import json, time
+    from huggingface_hub import hf_hub_download as hd
     try:
-        out.append("ملفات المستودع: " + ", ".join(list_repo_files(R, token=T)))
-        out.append("نماذج المؤلف: " + ", ".join(m.id for m in HfApi().list_models(author="Muno459", token=T)))
+        oq = json.load(open(d(R, "ordered_quran_phonemes.json", token=T), encoding="utf-8"))
+        out.append("ordered: %s %d | %s" % (type(oq).__name__, len(oq), json.dumps(oq[:2] if isinstance(oq, list) else list(oq.items())[:2], ensure_ascii=False)[:500]))
     except Exception as e:
-        out.append("تعذّر السرد: %s" % e)
+        out.append("ordered: %s" % e)
+    for rr in ("Muno459/fastconformer-quran-streaming", "Muno459/zipformer_p-arabic-v2"):
+        try:
+            out.append("## %s\n%s" % (rr, open(hd(rr, "README.md", token=T), encoding="utf-8").read()[:1800]))
+        except Exception as e:
+            out.append("## %s: %s" % (rr, e))
+    rec8 = rec
+    rec32 = sherpa_onnx.OnlineRecognizer.from_zipformer2_ctc(tokens=tf, model=d(R, "quran_phoneme_zipformer.onnx", token=T), num_threads=4,
+                                                           sample_rate=16000, feature_dim=80, decoding_method="greedy_search", provider="cpu")
+
+    def chunked(x, t):
+        o, ctx, step = [], 3200, 8000
+        for i in range(0, len(x), step):
+            c0 = max(0, i - ctx)
+            y = ff(x[c0:i + step], "atempo=%.2f" % t)
+            o.append(y[int((i - c0) / t):])
+        return np.concatenate(o)
     import random
-    Hs = {1.0: run(a)}
-    for t in (0.9, 0.8, 0.7, 0.6, 0.5):
-        Hs[t] = run(ff(a, "atempo=%.2f" % t))
+    ALLH = {}
+    for mn, rc in (("int8", rec8), ("fp32", rec32)):
+        rec = rc
+        ALLH[mn] = {}
+        for t in (1.0, 0.9, 0.8, 0.7, 0.6, 0.5, "c0.8", "c0.7"):
+            x = a if t == 1.0 else (chunked(a, float(t[1:])) if isinstance(t, str) else ff(a, "atempo=%.2f" % t))
+            t0 = time.time(); ALLH[mn][t] = run(x)
+            out.append("%s %s: %.1f ثانية معالجة، %d وحدة" % (mn, t, time.time() - t0, len(ALLH[mn][t])))
     HAR = "\u064e\u064f\u0650"
     SW = {"س": "ص", "ص": "س", "ت": "ط", "ط": "ت", "ذ": "ز", "ز": "ذ", "ه": "ح", "ح": "ه", "ق": "ك", "ك": "ق", "د": "ض", "ض": "د", "ث": "س", "ظ": "ذ", "ع": "ء", "ء": "ع"}
     random.seed(7)
@@ -82,26 +104,28 @@ def exp():
                 return wi
         return len(bounds) - 1
 
-    POL = [("الأصل وحده", [1.0], 1), ("0.8 وحده", [0.8], 1), ("0.6 وحده", [0.6], 1),
-           ("مجمّع 1+0.8+0.6 (مخالفة باثنين)", [1.0, 0.8, 0.6], 2), ("مجمّع 0.8+0.6 (باثنين)", [0.8, 0.6], 2),
-           ("مجمّع خمسة (باثنين)", [0.9, 0.8, 0.7, 0.6, 0.5], 2), ("مجمّع خمسة (بثلاثة)", [0.9, 0.8, 0.7, 0.6, 0.5], 3),
-           ("مجمّع ستة (بثلاثة)", [1.0, 0.9, 0.8, 0.7, 0.6, 0.5], 3)]
-    for name, ts, need in POL:
-        hs = [Hs[t] for t in ts]
-        j = za.judge_multi(exp, hs, bounds, need)
-        w = j["w"]
-        det = {"حركة": [0, 0], "حرف": [0, 0]}
-        for k, nu, kind in inj:
-            e2 = list(exp); e2[k] = nu
-            w2 = za.judge_multi(e2, hs, bounds, need)["w"]
-            det[kind][1] += 1
-            if w2[wof(k)] != "g" and w[wof(k)] == "g":
-                det[kind][0] += 1
-            elif w[wof(k)] != "g":
-                det[kind][1] -= 1
-        out.append("== %s: خضراء %d برتقالية %d حمراء %d | كشف خطأ الحركة %d/%d، كشف خطأ الحرف %d/%d" %
-                   (name, w.count("g"), w.count("o"), w.count("r"), det["حركة"][0], det["حركة"][1], det["حرف"][0], det["حرف"][1]))
-        out.append("   " + " ".join("%s:%s>%s" % (words[e["w"]], e["exp"], e["got"]) for e in j["errs"][:14]))
+    POL = [("الأصل وحده", [1.0], 1), ("0.8 وحده", [0.8], 1), ("0.8 مقطّع وحده", ["c0.8"], 1), ("1+0.8", [1.0, 0.8], 2), ("1+0.8 مقطّع", [1.0, "c0.8"], 2),
+           ("1+0.8+0.6", [1.0, 0.8, 0.6], 2), ("1+0.8مقطّع+0.6", [1.0, "c0.8", 0.6], 2), ("1+c0.8+c0.7", [1.0, "c0.8", "c0.7"], 2), ("خمسة (باثنين)", [0.9, 0.8, 0.7, 0.6, 0.5], 2)]
+    for mn in ALLH:
+      Hs = ALLH[mn]
+      out.append("######## " + mn)
+      for name, ts, need in POL:
+        if True:
+          hs = [Hs[t] for t in ts]
+          j = za.judge_multi(exp, hs, bounds, need)
+          w = j["w"]
+          det = {"حركة": [0, 0], "حرف": [0, 0]}
+          for k, nu, kind in inj:
+              e2 = list(exp); e2[k] = nu
+              w2 = za.judge_multi(e2, hs, bounds, need)["w"]
+              det[kind][1] += 1
+              if w2[wof(k)] != "g" and w[wof(k)] == "g":
+                  det[kind][0] += 1
+              elif w[wof(k)] != "g":
+                  det[kind][1] -= 1
+          out.append("== %s: خضراء %d برتقالية %d حمراء %d | كشف خطأ الحركة %d/%d، كشف خطأ الحرف %d/%d" %
+                     (name, w.count("g"), w.count("o"), w.count("r"), det["حركة"][0], det["حركة"][1], det["حرف"][0], det["حرف"][1]))
+          out.append("   " + " ".join("%s:%s>%s" % (words[e["w"]], e["exp"], e["got"]) for e in j["errs"][:14]))
     out.append("المتوقع: " + "".join(exp))
     return "\n".join(out)
 
