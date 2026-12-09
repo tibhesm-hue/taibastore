@@ -1958,7 +1958,7 @@ async function jdHasPh(env, code, name) {
 async function posJardApi(env, req, me, p, q) {
   if (!p.startsWith("/api/pos/jard")) return null;
   const c = await posCat(env), total = c.by.size;
-  if (p === "/api/pos/jard/ph") { const code = String(q.get("code") || "").trim().slice(0, 40), w = c.by.get(code), nm = w ? String(w[1] || "") : String(q.get("name") || ""); return json({ ok: true, has: await jdHasPh(env, code, nm) }); }
+  if (p === "/api/pos/jard/ph") { const code = String(q.get("code") || "").trim().slice(0, 40), w = c.by.get(code), nm = w ? String(w[1] || "") : String(q.get("name") || ""); let cnt = null; try { const cj = await jdCur(env); if (cj && code) { const ex = await env.DB.prepare("SELECT data FROM docs WHERE col=? AND id=?").bind("jardc/" + cj.id, code).first(); if (ex) { const r0 = JSON.parse(ex.data); if (r0 && r0.at) cnt = { q: +r0.q || 0, at: +r0.at, by: Object.keys(r0.by || {}).slice(0, 3), fresh: Date.now() - (+r0.at) <= 8 * 3600e3 }; } } } catch (e) { } return json({ ok: true, has: await jdHasPh(env, code, nm), cnt }); }
   if (p === "/api/pos/jard/photo" && req.method === "POST") {
     const code = String(q.get("code") || "").trim().slice(0, 40), w = c.by.get(code), nm = (w ? String(w[1] || "") : String(q.get("name") || "")).replace(/\s+/g, " ").trim().slice(0, 120), un = me.name || me.email, now = Date.now();
     if (!code) return json({ ok: false, err: "code" });

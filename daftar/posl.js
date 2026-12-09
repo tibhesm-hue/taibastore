@@ -483,9 +483,18 @@
     else { B.hidden = true; B.innerHTML = ""; }
     var sb = document.querySelector("[data-jcsave]"), ni = g("jcN"); if (sb) { sb.disabled = !!need; sb.textContent = need ? "احفظ (يُفتح بعد الصورة)" : "احفظ"; } if (ni) ni.disabled = !!need;
   }
+  /* owner 9 Dec: an item that was already counted says so and shows its count — opened again (scan, search or the list) the box holds the recorded count and what he types replaces it */
+  function jcPrev(c) {
+    var g = function (id) { return document.getElementById(id); }, B = g("jcPrev"), L = g("jcQL"), N = g("jcN"); if (!L) return;
+    if (!c) { if (B) { B.hidden = true; B.innerHTML = ""; } return; }
+    if (!B) { B = document.createElement("div"); B.id = "jcPrev"; B.style.cssText = "margin-top:8px;padding:8px 10px;border-radius:10px;background:#fff7ed;border:1px solid #fdba74;color:#9a3412;font-weight:700"; L.parentNode.insertBefore(B, L); }
+    var d = new Date(c.at + 3 * 36e5), h = d.getUTCHours(), tm = (h % 12 || 12) + ":" + String(d.getUTCMinutes()).padStart(2, "0") + (h < 12 ? " ص" : " م"), dm = String(d.getUTCDate()).padStart(2, "0") + "/" + String(d.getUTCMonth() + 1).padStart(2, "0");
+    B.hidden = false; B.innerHTML = "سبق جرده: العدد المسجّل <b style=\"font-size:1.2em\">" + esc(c.q) + "</b><div class=\"small\" style=\"font-weight:400\">" + esc((c.by || []).join("، ")) + " · " + dm + " · " + tm + "</div>";
+    if (c.fresh && !JC.set) { JC.set = true; if (N && String(N.value || "") === "") N.value = c.q; L.textContent = "العدد الصحيح (يستبدل اللي قبله)"; }
+  }
   function jcPhCheck(code, name) {
-    JC.needPh = false; jcPhUi(false); var c0 = code;
-    jcGet("/api/jard/ph?code=" + encodeURIComponent(code) + "&name=" + encodeURIComponent(name || "")).then(function (j) { if (!JC.c || JC.c.c !== c0) return; if (j && j.ok && !j.has) jcPhUi(true); }).catch(function () { });
+    JC.needPh = false; jcPhUi(false); var c0 = code; jcPrev(null);
+    jcGet("/api/jard/ph?code=" + encodeURIComponent(code) + "&name=" + encodeURIComponent(name || "")).then(function (j) { if (!JC.c || JC.c.c !== c0) return; if (j && j.ok && !j.has) jcPhUi(true); if (j && j.ok && j.cnt && !JC.c.nw) jcPrev(j.cnt); }).catch(function () { });
   }
   function jcPhShot(f) {
     if (!f || !JC.c) return; var code = JC.c.c, nm = JC.c.n || "", S2 = document.getElementById("jcPhS"); if (S2) S2.textContent = "⏳ ترتفع الصورة…";
