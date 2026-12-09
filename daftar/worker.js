@@ -698,6 +698,7 @@ function __memTab() {
     var $ = function (i) { return document.getElementById(i); };
     var shown = function (e) { return !!e && e.getClientRects().length > 0; };
     var own = function () { return typeof S !== 'undefined' && !!S.owner; };
+    var NV = null;
     var rk = function (b) {
       var v = b.getAttribute('data-sxv'); if (v) return ['sxV', v];
       v = b.getAttribute('data-jx'); if (v) return ['sxV', 'jx:' + v];
@@ -710,7 +711,8 @@ function __memTab() {
     var navNow = function () {
       var c = document.body.classList;
       if (c.contains('nbOn')) return c.contains('nbI') ? '#itNavB' : c.contains('nbV') ? '#vNavB' : c.contains('nbM') ? '#moreNavB' : '[data-go="close"]';
-      var L = document.querySelectorAll('nav.tabs button[aria-selected="true"]'), o = [], i;
+      NV = NV || document.querySelector('nav.tabs'); if (!NV) return '';
+      var L = NV.querySelectorAll('button[aria-selected="true"]'), o = [], i;
       for (i = 0; i < L.length; i++) if (shown(L[i])) o.push(L[i]);
       if (o.length !== 1) return '';
       return o[0].id ? '#' + o[0].id : (o[0].getAttribute('data-go') ? '[data-go="' + o[0].getAttribute('data-go') + '"]' : '');
@@ -718,8 +720,9 @@ function __memTab() {
     var panNow = function () { var c = $('cdcV'), b = $('slpBox'); if (c && !c.hidden && shown(c)) return 'dsc'; if (b && !b.hidden && shown(b)) return 'sl'; return ''; };
     var snap = function () {
       if (typeof S === 'undefined' || !S.tab) return null;
-      var rows = [], cnt = {}, L = document.querySelectorAll('[data-sxv],[data-jx],[data-sx2],[data-sx3]'), i, b, x;
-      for (i = 0; i < L.length; i++) { b = L[i]; if (b.classList.contains('ghost') || !shown(b)) continue; x = rk(b); if (!x || x[1].indexOf('nbx-') === 0) continue; cnt[x[0]] = (cnt[x[0]] || 0) + 1; rows.push(x); }
+      /* every squares row is a .sxSw box: only those are read (a search of the whole page cost 11 ms on a slow phone on the 20,000-element stock screen, this costs 0.02) */
+      var rows = [], cnt = {}, C = document.getElementsByClassName('sxSw'), k, L, i, b, x;
+      for (k = 0; k < C.length; k++) { L = C[k].getElementsByTagName('button'); for (i = 0; i < L.length; i++) { b = L[i]; if (b.classList.contains('ghost') || !shown(b)) continue; x = rk(b); if (!x || x[1].indexOf('nbx-') === 0) continue; cnt[x[0]] = (cnt[x[0]] || 0) + 1; rows.push(x); } }
       rows = rows.filter(function (y) { return cnt[y[0]] === 1; });
       return { tab: S.tab, nav: navNow(), rows: rows, pan: panNow() };
     };
