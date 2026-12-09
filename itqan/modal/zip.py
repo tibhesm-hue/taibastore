@@ -4,6 +4,14 @@ import modal
 
 R = "Muno459/zipformer_p-quran"
 TEST_TOKEN = "itqzip-7c41e9a0b3d85f26"
+SLOW = (0.9, 0.8, 0.7, 0.6, 0.5)
+
+
+def _stretch(x, tp):
+    import subprocess, numpy as np
+    p = subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "f32le", "-ar", "16000", "-ac", "1", "-i", "-", "-af", "atempo=%.2f" % tp,
+                        "-f", "f32le", "-ar", "16000", "-ac", "1", "-"], input=x.astype(np.float32).tobytes(), capture_output=True)
+    return np.frombuffer(p.stdout, dtype=np.float32)
 
 
 def dl():
@@ -13,14 +21,14 @@ def dl():
         d(R, f, token=os.environ["HF_TOKEN"])
 
 
-image = (modal.Image.debian_slim(python_version="3.11")
+image = (modal.Image.debian_slim(python_version="3.11").apt_install("ffmpeg")
          .pip_install("huggingface_hub", "sherpa-onnx", "numpy<2", "fastapi[standard]", "rapidfuzz")
          .run_function(dl, secrets=[modal.Secret.from_name("itq-hf")])
          .add_local_python_source("zipalign"))
 app = modal.App("itq-zip", image=image)
 
 
-@app.cls(cpu=2.0, memory=4096, scaledown_window=300, max_containers=1, timeout=600,
+@app.cls(cpu=4.0, memory=4096, scaledown_window=300, max_containers=1, timeout=600,
          secrets=[modal.Secret.from_name("itq-hf")])
 @modal.concurrent(max_inputs=8)
 class Z:
@@ -39,7 +47,7 @@ class Z:
             self.idx.setdefault(za.norm(k), k)
         self.units = za.load_units(toks)
         self.rec = sherpa_onnx.OnlineRecognizer.from_zipformer2_ctc(
-            tokens=toks, model=onnx, num_threads=2, sample_rate=16000, feature_dim=80,
+            tokens=toks, model=onnx, num_threads=4, sample_rate=16000, feature_dim=80,
             decoding_method="greedy_search", provider="cpu")
         self.S = {}
         self.za = za
@@ -76,15 +84,17 @@ class Z:
             words = []
             for k in keys:
                 words += k.split()
-            exp = []
+            exp, loose = [], []
             for k in keys:
                 exp += za.tokenize(self.t2p[k].replace(" ", ""), self.units)
+                loose.append(len(exp) - 1)
             bounds = za.word_bounds(words, exp)
             now = self.time.time()
             for s in [s for s, v in self.S.items() if now - v["t"] > 900]:
                 del self.S[s]
             sid = "s%d" % int(now * 1000)
-            self.S[sid] = {"t": now, "stream": self.rec.create_stream(), "exp": exp, "bounds": bounds, "n": 0, "pcm": bytearray(), "words": words}
+            self.S[sid] = {"t": now, "stream": self.rec.create_stream(), "exp": exp, "bounds": bounds, "n": 0, "pcm": bytearray(), "words": words,
+                           "loose": set(loose), "pos": 0, "slow": {t: self.rec.create_stream() for t in SLOW}, "stok": {t: [] for t in SLOW}}
             return {"sid": sid, "words": words, "ntok": len(exp)}
 
         @api.post("/step")
@@ -109,12 +119,41 @@ class Z:
             r = self.rec.get_result(s["stream"])
             toks = list(getattr(r, "tokens", [])) if not isinstance(r, str) else za.tokenize(r, self.units)
             s["t"] = self.time.time()
-            out = za.judge(s["exp"], toks, s["bounds"])
+            # 9 Dec: سماعات مُبطَّأة للصوت نفسه (النموذج يضيّع الحروف في القراءة السريعة)؛ تُغذّى كتلاً تُقطع عند أهدأ نقطة
+            try:
+                pend = np.frombuffer(bytes(s["pcm"][s["pos"] * 2:]), dtype=np.int16).astype(np.float32) / 32768.0
+                while len(pend) >= 64000 or (fin and len(pend) > 800):
+                    if fin and len(pend) < 96000:
+                        cut = len(pend)
+                    else:
+                        seg = pend[48000:64000]
+                        fr = (seg[:15680].reshape(-1, 320) ** 2).sum(axis=1)
+                        cut = 48000 + int(fr.argmin()) * 320 + 160
+                    blk = pend[:cut]
+                    for tp in SLOW:
+                        y = _stretch(blk, tp)
+                        st = s["slow"][tp]
+                        st.accept_waveform(16000, y)
+                        if fin and cut == len(pend):
+                            st.accept_waveform(16000, np.zeros(6000, dtype=np.float32)); st.input_finished()
+                        while self.rec.is_ready(st):
+                            self.rec.decode_stream(st)
+                        rr = self.rec.get_result(st)
+                        s["stok"][tp] = list(getattr(rr, "tokens", [])) if not isinstance(rr, str) else za.tokenize(rr, self.units)
+                    s["pos"] += cut
+                    pend = pend[cut:]
+            except Exception as e:
+                s["slowerr"] = str(e)[:120]
+            out = za.judge_multi(s["exp"], [toks] + [s["stok"][tp] for tp in SLOW], s["bounds"], 3, s["loose"])
             out["heard"] = "".join(toks)
             out["sec"] = round(s["n"] / 16000, 1)
+            out["slow"] = round(s["pos"] / 16000, 1)
+            if s.get("slowerr"):
+                out["slowerr"] = s["slowerr"]
             out["ms"] = int((self.time.time() - t0) * 1000)
+            s["k"] = s.get("k", 0) + 1
             try:
-                if s["n"] and (fin or s["n"] % 3 == 0 or True):
+                if s["n"] and (fin or s["k"] % 12 == 0):
                     await modal.Dict.from_name("itq-zipdump", create_if_missing=True).put.aio(
                         "last", {"sid": sid, "pcm": bytes(s["pcm"]), "exp": s["exp"], "bounds": s["bounds"], "words": s["words"], "heard": toks})
             except Exception:

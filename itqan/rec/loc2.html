@@ -8,13 +8,13 @@ button{font-family:inherit;font-size:17px;padding:13px;border-radius:12px;border
 #e{font-size:15px;color:#a32d2d;line-height:1.9;margin-top:8px}
 #l{font-size:13px;color:#5f5e5a;margin-top:10px;line-height:1.7;direction:ltr;text-align:left}
 .m{font-size:14px;color:#5f5e5a}</style></head><body>
-<div class="m">النسخة ت5 · اختبار التتبّع الحي بالنموذج القرآني الصغير</div>
+<div class="m">النسخة ت6 · اختبار التتبّع الحي بالنموذج القرآني الصغير</div>
 <button data-k="m">الملك ١–٢</button>
 <button data-k="i">الإخلاص ١–٤</button>
 <button data-k="f">الفاتحة</button>
 <button id="s" style="border-color:#a32d2d;background:#fcebeb;color:#501313">إيقاف</button>
-<button id="g">مقارنة مع «قريب» بعد الإيقاف</button>
-<div id="w">اختر السورة، انتظر «جاهز»، ثم اقرأ من حفظك. الرمادي لم يُقرأ بعد، والأخضر صحيح، والبرتقالي حرف أو حركة مشكوك فيها، والأحمر خطأ.</div>
+<button id="g" style="display:none">مقارنة مع «قريب» بعد الإيقاف</button>
+<div id="w">اختر السورة، انتظر «جاهز»، ثم اقرأ من حفظك. وإذا انتهيت اضغط «إيقاف» فتظهر النتيجة النهائية. الرمادي لم يُقرأ بعد، والأخضر صحيح، والبرتقالي لم يتضح بعد، والأحمر خطأ.</div>
 <div id="e"></div>
 <div id="c" style="font-size:15px;line-height:1.9;margin-top:8px"></div>
 <div id="l"></div>
@@ -33,7 +33,7 @@ function flush(){if(busy||!run||!sid)return;var n=0,i;for(i=0;i<buf.length;i++)n
  fetch(U+"/step?sid="+sid+"&t="+T,{method:"POST",body:i16(a).buffer}).then(function(r){return r.json()}).then(function(j){busy=false;
   if(j.error){lg("خطأ: "+j.error);return}N++;draw(j.w);LW=j.w;
   var h="";j.errs.forEach(function(x){h+="«"+words[x.w]+"»: سُمع «"+x.got+"» والمتوقع «"+x.exp+"»<br>"});E.innerHTML=h;
-  lg("#"+N+" "+(Date.now()-t)+"ms شبكة، "+j.ms+"ms خادم، صوت "+j.sec+"s، ذروة "+pk.toFixed(2)+" | "+j.heard)}).catch(function(e){busy=false;lg("تعذّر: "+e.message)})}
+  lg("#"+N+" "+(Date.now()-t)+"ms شبكة، "+j.ms+"ms خادم، صوت "+j.sec+"s، مُبطَّأ "+j.slow+"s، ذروة "+pk.toFixed(2)+" | "+j.heard)}).catch(function(e){busy=false;lg("تعذّر: "+e.message)})}
 function begin(k){stop();ALL=[];LW=[];document.getElementById('c').innerHTML='';L.innerHTML="";E.innerHTML="";N=0;buf=[];T0=Date.now();run=true;sid=null;W.textContent="يجهّز الخادم (أول مرة قد يطول ١٠ ثوانٍ)…";
  fetch(U+"/start?t="+T,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({ay:P[k]})}).then(function(r){return r.json()}).then(function(j){
   if(j.error){W.textContent="خطأ: "+j.error;run=false;return}
@@ -43,7 +43,11 @@ function begin(k){stop();ALL=[];LW=[];document.getElementById('c').innerHTML='';
    node=ctx.createScriptProcessor(4096,1,1);node.onaudioprocess=function(e){buf.push(new Float32Array(e.inputBuffer.getChannelData(0)))};
    src.connect(node);node.connect(ctx.destination);tm=setInterval(flush,500);lg("الميكروفون مفتوح، اقرأ الآن")})}).catch(function(e){W.textContent="تعذّر: "+e.message;run=false})}
 document.querySelectorAll("button[data-k]").forEach(function(b){b.onclick=function(){begin(b.getAttribute("data-k"))}});
-document.getElementById("s").onclick=function(){var d=sid;stop();if(d)fetch(U+"/step?sid="+d+"&t="+T+"&fin=1",{method:"POST",body:new Int16Array(0).buffer}).catch(function(){})};
+document.getElementById("s").onclick=function(){var d=sid,was=run;stop();if(!d||!was)return;sid=null;var C=document.getElementById("c");C.textContent="يدقّق القراءة كاملة… انتظر";
+ var n=0,i;for(i=0;i<buf.length;i++)n+=buf[i].length;var a=new Float32Array(n),p=0;for(i=0;i<buf.length;i++){a.set(buf[i],p);p+=buf[i].length}buf=[];if(n)ALL.push(a);
+ function go(k){fetch(U+"/step?sid="+d+"&t="+T+"&fin=1",{method:"POST",body:i16(a).buffer}).then(function(r){return r.json()}).then(function(j){if(j.error){C.textContent="تعذّر التدقيق: "+j.error;return}draw(j.w);LW=j.w;
+   var h="";j.errs.forEach(function(x){h+="«"+words[x.w]+"»: سُمع «"+x.got+"» والمتوقع «"+x.exp+"»<br>"});E.innerHTML=h;lg("تدقيق نهائي "+j.ms+"ms، مُبطَّأ "+j.slow+"s"+(j.slowerr?" خطأ: "+j.slowerr:""));document.getElementById("g").onclick()}).catch(function(e){if(k<2)setTimeout(function(){go(k+1)},800);else C.textContent="تعذّر التدقيق: "+e.message})}
+ (function w8(){if(busy)setTimeout(w8,150);else go(0)})()};
 
 function nz(x){return String(x||"").replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g,"").replace(/[أإآٱ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").replace(/[^\u0621-\u064A]/g,"")}
 function lev(a,b){var m=a.length,n=b.length,d=[],i,j;for(i=0;i<=m;i++){d[i]=[i]}for(j=1;j<=n;j++)d[0][j]=j;for(i=1;i<=m;i++)for(j=1;j<=n;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]==b[j-1]?0:1));return d[m][n]}
@@ -59,5 +63,7 @@ document.getElementById("g").onclick=function(){var C=document.getElementById("c
   var agree=0,dis="",hy={g:0,r:0,x:0},nm={g:"أخضر",o:"برتقالي",r:"أحمر",p:"رمادي"};
   for(i2=0;i2<words.length;i2++){var z=LW[i2]||"p",zg=(z=="g");if(zg==!!ok[i2])agree++;else dis+="«"+words[i2]+"»: النموذج الصغير "+nm[z]+"، قريب "+(ok[i2]?"سمعها":"لم يسمعها")+"<br>";
    if(z=="g")hy.g++;else if(z=="r"){hy.r++}else{if(ok[i2])hy.g++;else hy.r++}}
-  C.innerHTML="<b>نص «قريب»:</b> "+j.text+"<br><b>الاتفاق مع النموذج الصغير:</b> "+agree+" من "+words.length+" كلمة<br><b>لو كان «قريب» احتياطياً للبرتقالي والرمادي:</b> "+hy.g+" صحيحة، "+hy.r+" خاطئة<br>"+(dis?"<b>الخلاف:</b><br>"+dis:"")}).catch(function(e){G.textContent=G0;C.textContent="تعذّر: "+e.message})};
+  var FW=[],bad="",ng=0;for(i2=0;i2<words.length;i2++){var z2=LW[i2]||"p",f2=(z2=="g")?"g":(z2=="r")?"r":(ok[i2]?"g":"r");FW.push(f2);if(f2=="g")ng++;else bad+="«"+words[i2]+"» "}
+  draw(FW);
+  C.innerHTML="<b style='font-size:17px'>النتيجة النهائية: "+ng+" صحيحة من "+words.length+"</b>"+(bad?"<br><b>تحتاج مراجعة:</b> "+bad:"")+"<br><span style='color:#5f5e5a;font-size:13px'>النموذج الصغير وحده وافق «قريب» في "+agree+" كلمة، وما شكّ فيه حسمه «قريب». نص «قريب»: "+j.text+"</span>"}).catch(function(e){G.textContent=G0;C.textContent="تعذّر: "+e.message})};
 </script></body></html>
