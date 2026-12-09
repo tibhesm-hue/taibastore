@@ -144,26 +144,31 @@ def analyze():
     for q in (0.5, 0.9, 0.99):
         out.append("نسبة %.2f من القيمة المطلقة: %.4f" % (q, float(np.quantile(np.abs(a), q))))
     exp, bounds = v["exp"], v["bounds"]
+    za_units = za.load_units(toks_f)
     out.append("المتوقع: " + " ".join(exp))
     out.append("حُفظ من الخادم حيّاً: " + " ".join(v["heard"]))
 
     def run(x, chunk):
         s = rec.create_stream()
+        r = None
         for i in range(0, len(x), chunk):
-            s.accept_waveform(16000, x[i:i + chunk])
+            s.accept_waveform(16000, np.ascontiguousarray(x[i:i + chunk], dtype=np.float32))
             while rec.is_ready(s):
                 rec.decode_stream(s)
+            r = rec.get_result(s)
         s.accept_waveform(16000, np.zeros(6000, dtype=np.float32))
         s.input_finished()
         while rec.is_ready(s):
             rec.decode_stream(s)
         r = rec.get_result(s)
-        return list(getattr(r, "tokens", []))
+        t = list(getattr(r, "tokens", [])) if not isinstance(r, str) else za.tokenize(r, za_units)
+        out.append("   (نوع النتيجة %s، عدد الوحدات %d)" % (type(r).__name__, len(t)))
+        return t
 
     pk = float(np.abs(a).max()) or 1.0
-    var = [("كما هو، قطع ٠٫٥ث", a, 8000), ("كما هو دفعة واحدة", a, len(a) + 1),
-           ("تضخيم الذروة إلى ٠٫٩", np.clip(a * (0.9 / pk), -1, 1), 8000),
-           ("تضخيم ×٤", np.clip(a * 4, -1, 1), 8000)]
+    var = [("كما هو، قطع ١ث", a, 16000), ("قطع ٠٫١ث", a, 1600),
+           ("تضخيم الذروة إلى ٠٫٩", np.clip(a * (0.9 / pk), -1, 1), 16000),
+           ("تضخيم ×٤", np.clip(a * 4, -1, 1), 16000)]
     for name, x, ch in var:
         h = run(x, ch)
         j = za.judge(exp, h, bounds)
