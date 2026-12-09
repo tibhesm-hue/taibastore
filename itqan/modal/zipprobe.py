@@ -1,35 +1,28 @@
-# 9 Dec: فحص نموذج Zipformer القرآني (بث حي): أي ملفات فيه وكيف يُستعمل. لا يمسّ الخادم الحالي.
+# 9 Dec: فحص نموذج Zipformer القرآني (بث حي): طريقة الاستخدام. قراءة فقط، لا يمسّ الخادم الحالي.
 import modal
 
 image = modal.Image.debian_slim(python_version="3.11").pip_install("huggingface_hub")
 app = modal.App("itq-zipprobe", image=image)
-REPOS = ["Muno459/zipformer_p-quran", "Muno459/zipformer_p-arabic-v2", "Quran-Lab/zipformer_p-arabic-v3"]
+R = "Muno459/zipformer_p-quran"
 
 
 @app.function(secrets=[modal.Secret.from_name("itq-hf")], timeout=300)
 def probe():
-    import os
-    from huggingface_hub import HfApi, hf_hub_download
-    api = HfApi(token=os.environ["HF_TOKEN"])
-    try:
-        print("whoami:", api.whoami().get("name"))
-    except Exception as e:
-        print("whoami fail", str(e)[:200])
-    for r in REPOS:
-        print("=== ", r)
-        try:
-            for f in api.list_repo_tree(r, recursive=True):
-                print("  ", getattr(f, "path", f), getattr(f, "size", ""))
-        except Exception as e:
-            print("  list fail:", str(e)[:200])
-            continue
-        try:
-            p = hf_hub_download(r, "README.md", token=os.environ["HF_TOKEN"])
-            t = open(p, encoding="utf-8").read()
-            print("  README chars:", len(t))
-            print(t[:6000])
-        except Exception as e:
-            print("  readme fail:", str(e)[:200])
+    import os, json
+    from huggingface_hub import hf_hub_download as d
+    T = os.environ["HF_TOKEN"]
+    t = open(d(R, "README.md", token=T), encoding="utf-8").read()
+    print("##README-PART2##")
+    print(t[6000:])
+    for f in ["config.json", "tokens.txt", "phoneme_units.json"]:
+        s = open(d(R, f, token=T), encoding="utf-8").read()
+        print("##", f, len(s)); print(s[:1500])
+    j = json.load(open(d(R, "quran_text2phoneme.json", token=T), encoding="utf-8"))
+    print("##text2phoneme type", type(j).__name__, len(j))
+    it = list(j.items())[:2] if isinstance(j, dict) else j[:2]
+    print(json.dumps(it, ensure_ascii=False)[:1200])
+    print("##export script")
+    print(open(d(R, "scripts/export_quran_streaming_onnx.py", token=T), encoding="utf-8").read()[:4500])
 
 
 @app.local_entrypoint()
