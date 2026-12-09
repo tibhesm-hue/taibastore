@@ -84,7 +84,7 @@ class Z:
             for s in [s for s, v in self.S.items() if now - v["t"] > 900]:
                 del self.S[s]
             sid = "s%d" % int(now * 1000)
-            self.S[sid] = {"t": now, "stream": self.rec.create_stream(), "exp": exp, "bounds": bounds, "n": 0}
+            self.S[sid] = {"t": now, "stream": self.rec.create_stream(), "exp": exp, "bounds": bounds, "n": 0, "pcm": bytearray(), "words": words}
             return {"sid": sid, "words": words, "ntok": len(exp)}
 
         @api.post("/step")
@@ -100,6 +100,7 @@ class Z:
                 a = np.frombuffer(raw, dtype=np.int16).astype(np.float32) / 32768.0
                 s["stream"].accept_waveform(16000, a)
                 s["n"] += len(a)
+                s["pcm"].extend(raw)
             if fin:
                 s["stream"].accept_waveform(16000, np.zeros(6000, dtype=np.float32))
                 s["stream"].input_finished()
@@ -112,6 +113,63 @@ class Z:
             out["heard"] = "".join(toks)
             out["sec"] = round(s["n"] / 16000, 1)
             out["ms"] = int((self.time.time() - t0) * 1000)
+            try:
+                if s["n"] and (fin or s["n"] % 3 == 0 or True):
+                    await modal.Dict.from_name("itq-zipdump", create_if_missing=True).put.aio(
+                        "last", {"sid": sid, "pcm": bytes(s["pcm"]), "exp": s["exp"], "bounds": s["bounds"], "words": s["words"], "heard": toks})
+            except Exception:
+                pass
             return out
 
         return api
+
+
+@app.function(secrets=[modal.Secret.from_name("itq-hf")], cpu=2.0, memory=4096, timeout=600)
+def analyze():
+    """يعيد تحليل آخر تسجيل حُفظ من صفحة التجربة بعدة طرق ويعيد تقريراً نصياً."""
+    import os, numpy as np, sherpa_onnx
+    from huggingface_hub import hf_hub_download as d
+    import zipalign as za
+    v = modal.Dict.from_name("itq-zipdump", create_if_missing=True).get("last")
+    if not v:
+        return "لا يوجد تسجيل محفوظ"
+    T = os.environ["HF_TOKEN"]
+    onnx = d(R, "quran_phoneme_zipformer.int8.onnx", token=T)
+    toks_f = d(R, "tokens.txt", token=T)
+    rec = sherpa_onnx.OnlineRecognizer.from_zipformer2_ctc(
+        tokens=toks_f, model=onnx, num_threads=2, sample_rate=16000, feature_dim=80,
+        decoding_method="greedy_search", provider="cpu")
+    a = np.frombuffer(v["pcm"], dtype=np.int16).astype(np.float32) / 32768.0
+    out = ["ثوانٍ %.1f، RMS %.4f، ذروة %.3f" % (len(a) / 16000, float(np.sqrt((a ** 2).mean())), float(np.abs(a).max()))]
+    for q in (0.5, 0.9, 0.99):
+        out.append("نسبة %.2f من القيمة المطلقة: %.4f" % (q, float(np.quantile(np.abs(a), q))))
+    exp, bounds = v["exp"], v["bounds"]
+    out.append("المتوقع: " + " ".join(exp))
+    out.append("حُفظ من الخادم حيّاً: " + " ".join(v["heard"]))
+
+    def run(x, chunk):
+        s = rec.create_stream()
+        for i in range(0, len(x), chunk):
+            s.accept_waveform(16000, x[i:i + chunk])
+            while rec.is_ready(s):
+                rec.decode_stream(s)
+        s.accept_waveform(16000, np.zeros(6000, dtype=np.float32))
+        s.input_finished()
+        while rec.is_ready(s):
+            rec.decode_stream(s)
+        r = rec.get_result(s)
+        return list(getattr(r, "tokens", []))
+
+    pk = float(np.abs(a).max()) or 1.0
+    var = [("كما هو، قطع ٠٫٥ث", a, 8000), ("كما هو دفعة واحدة", a, len(a) + 1),
+           ("تضخيم الذروة إلى ٠٫٩", np.clip(a * (0.9 / pk), -1, 1), 8000),
+           ("تضخيم ×٤", np.clip(a * 4, -1, 1), 8000)]
+    for name, x, ch in var:
+        h = run(x, ch)
+        j = za.judge(exp, h, bounds)
+        w = j["w"]
+        out.append("== %s: خضراء %d برتقالية %d حمراء %d معلّقة %d" % (name, w.count("g"), w.count("o"), w.count("r"), w.count("p")))
+        out.append("   سمع: " + " ".join(h))
+        for e in j["errs"][:10]:
+            out.append("   %s" % (e,))
+    return "\n".join(out)
