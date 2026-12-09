@@ -1274,7 +1274,8 @@ async function posCat(env) {
   let nmo = {}, nma = 0, npr = {}, nnw = {}, npb = {}; try { if (nmr) { const o = JSON.parse(nmr.data); nmo = o.m || {}; nma = o.at || 0; npr = o.p || {}; nnw = o.n || {}; npb = o.pb || {}; } } catch (e) { }
   /* owner 24 Nov: a price change sent to Smart Life patches the slcat rows at once (daftar-jobs) — the newest row time is part of the key so the POS sees it straight away */
   const mx = await env.DB.prepare("SELECT MAX(at) a FROM docs WHERE col='slcat'").first();
-  const mat = (m ? (JSON.parse(m.data).at || 0) : 0) + ":" + nma + ":" + ((mx && mx.a) || 0) + ":p2";
+  let carP = [], carAt = 0; try { const cr = await env.DB.prepare("SELECT data FROM docs WHERE col='stockq' AND id='car'").first(); if (cr) { const o = JSON.parse(cr.data); carP = o.pairs || []; carAt = o.at || 0; } } catch (e) { }
+  const mat = (m ? (JSON.parse(m.data).at || 0) : 0) + ":" + nma + ":" + ((mx && mx.a) || 0) + ":p2:c" + carAt;
   if (POSCAT && POSCAT.at === mat) return POSCAT;
   const r = (await env.DB.prepare("SELECT id,data FROM docs WHERE col='slcat'").all()).results || [];
   const by = new Map();
@@ -1284,6 +1285,8 @@ async function posCat(env) {
   /* owner 25 Nov: items added and prices changed from the cashier screen live in posnm (p = price, n = new items) so they survive the Smart Life re-sync */
   for (const k of Object.keys(nnw)) { if (!by.has(String(k))) by.set(String(k), nnw[k]); }
   for (const k of Object.keys(npr)) { const w = by.get(String(k)); if (w && +npr[k] > 0 && (npb[k] === undefined || +w[2] === +npb[k])) { const w2 = w.slice(); w2[2] = +npr[k]; w2[6] = +npr[k]; by.set(String(k), w2); } }
+  /* owner 9 Dec: «الجملة نفس اسم الحبة بس زايد ×5» — a wholesale barcode linked to a piece item has no name of its own: it is always the piece item's name + «×N», whatever anybody typed */
+  for (const p of carP) { try { const wp = by.get(String(p.pc)), wc = by.get(String(p.cc)); if (!wp || !wc || !(+p.n > 1) || String(p.pc) === String(p.cc)) continue; const nm = (String(wp[1] || "").replace(/\s+/g, " ").trim() + " ×" + (+p.n)).slice(0, 90); if (nm !== wc[1]) { const w2 = wc.slice(); w2[1] = nm; by.set(String(p.cc), w2); } } catch (e) { } }
   POSCAT = { at: mat, by }; return POSCAT;
 }
 /* owner 24 Nov: credit customers = the Smart Life sales-branch list (balance there) + POS «آجل» invoices (not in Smart Life) */
