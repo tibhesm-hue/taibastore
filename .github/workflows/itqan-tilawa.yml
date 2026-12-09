@@ -7,6 +7,7 @@ permissions:
 jobs:
   d:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     env:
       MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
       MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
@@ -16,7 +17,7 @@ jobs:
         with: {python-version: "3.11"}
       - uses: actions/setup-node@v4
         with: {node-version: "22"}
-      - run: pip install -q modal; sudo apt-get install -y -q ffmpeg >/dev/null
+      - run: pip install -q modal imageio-ffmpeg && mkdir -p ~/bin && ln -sf $(python3 -c "import imageio_ffmpeg;print(imageio_ffmpeg.get_ffmpeg_exe())") ~/bin/ffmpeg && echo ~/bin >> $GITHUB_PATH
       - run: cd itqan/modal/tw && python3 dump.py
       - run: cd itqan/modal/tw && curl -sL -o a.mp3 https://everyayah.com/data/Alafasy_128kbps/001001.mp3 && for i in 2 3 4 5 6 7; do curl -sL -o a$i.mp3 https://everyayah.com/data/Alafasy_128kbps/00100$i.mp3; done && ffmpeg -loglevel error -i "concat:a.mp3|a2.mp3|a3.mp3|a4.mp3|a5.mp3|a6.mp3|a7.mp3" -ar 16000 -ac 1 alafasy.wav && ls -la *.wav
       - run: cd itqan/modal/tw && npm init -y >/dev/null && npm i -s @tilawa/core@2.3.0 onnxruntime-node && node t.mjs owner.wav alafasy.wav
