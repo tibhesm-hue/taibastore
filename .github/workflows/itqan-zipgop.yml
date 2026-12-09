@@ -1,0 +1,21 @@
+name: itqan-zipgop
+# 9 Dec: تجربة التحقّق من النص المعروف على الاحتمالات (قراءة فقط)
+on:
+  workflow_dispatch:
+    inputs: {part: {default: "owner"}}
+permissions:
+  contents: read
+jobs:
+  d:
+    runs-on: ubuntu-latest
+    env:
+      MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+      MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+      CF_TOKEN: ${{ secrets.CF_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: sudo apt-get install -y -q ffmpeg >/dev/null; pip install -q modal
+      - run: cd itqan/modal && modal run zipgop.py --part "${{ inputs.part }}"
