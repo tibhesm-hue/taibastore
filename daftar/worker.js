@@ -26,13 +26,17 @@ const part = (env, p) => (p === 3 ? env.IMG3 : p === 2 ? env.IMG2 : env.IMG1);
 /* owner 24 Nov: every page file fetched from GitHub is also kept in the server (table pubc); if GitHub is down the kept copy is served */
 let PUBENV = null;
 const PUBH = {};
+let PUBSHA = null;
 async function pub(p) {
   const f = p === "/" ? "/index.html" : p;
   if (!/^\/[A-Za-z0-9._-]+$/.test(f)) return null;
   const env = PUBENV;
-  let r = null; try { r = await fetch(PUB + f + "?v=" + Math.floor(Date.now() / 60000), { cf: { cacheTtl: 60 } }); } catch (e) { r = null; }
+  let r = null, rct = "";
+  /* 9 Dec: the static host takes minutes (sometimes many) to publish a push, so a fix was «not there» on the phone. For 20 minutes after a push (meta.pub_sha = {sha, until}) .js/.html come straight from that commit; after that the static host serves as before */
+  try { if (env && /\.(js|html)$/.test(f)) { if (!PUBSHA || Date.now() - PUBSHA.t > 20000) { const sr = await env.DB.prepare("SELECT v FROM meta WHERE k='pub_sha'").first(); let o = null; try { o = sr ? JSON.parse(sr.v) : null; } catch (e) { } PUBSHA = { t: Date.now(), o }; } const o = PUBSHA.o; if (o && /^[0-9a-f]{40}$/.test(o.sha) && Date.now() < +o.until) { const rr = await fetch("https://raw.githubusercontent.com/tibhesm-hue/taibastore/" + o.sha + "/daftar" + f, { cf: { cacheTtl: 300 } }); if (rr.ok) { r = rr; rct = /\.js$/.test(f) ? "application/javascript; charset=utf-8" : "text/html; charset=utf-8"; } } } } catch (e) { r = null; }
+  if (!r) try { r = await fetch(PUB + f + "?v=" + Math.floor(Date.now() / 60000), { cf: { cacheTtl: 60 } }); } catch (e) { r = null; }
   if (r && r.ok) {
-    const buf = new Uint8Array(await r.arrayBuffer()), ct = r.headers.get("Content-Type") || "application/octet-stream";
+    const buf = new Uint8Array(await r.arrayBuffer()), ct = rct || r.headers.get("Content-Type") || "application/octet-stream";
     if (env && buf.byteLength < 1500000) { try { const h = await sha(buf); const old = PUBH[f] === h ? { h } : await env.DB.prepare("SELECT h FROM pubc WHERE f=?").bind(f).first(); if (!old || old.h !== h) await env.DB.prepare("INSERT OR REPLACE INTO pubc (f,ct,b,h,at) VALUES (?,?,?,?,?)").bind(f, ct, buf, h, Date.now()).run(); PUBH[f] = h; } catch (e) { } }
     return new Response(buf, { status: 200, headers: { "Content-Type": ct, "Cache-Control": "no-cache" } });
   }
