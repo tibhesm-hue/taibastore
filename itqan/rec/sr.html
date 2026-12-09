@@ -6,9 +6,10 @@ button{font-family:inherit;font-size:18px;padding:14px;border-radius:12px;border
 #o{font-size:20px;line-height:2;background:#fff;border-radius:12px;padding:12px;min-height:120px;margin-top:10px}
 #l{font-size:13px;color:#5f5e5a;margin-top:10px;line-height:1.7;direction:ltr;text-align:left}
 .m{font-size:14px;color:#5f5e5a}</style></head><body>
-<div class="m">النسخة س1 · اختبار التعرّف المدمج في الجوال</div>
+<div class="m">النسخة س2 · اختبار التعرّف المدمج في الجوال</div>
 <button id="a">١) تعرّف الجوال وحده (بلا تسجيل)</button>
 <button id="b">٢) تعرّف الجوال مع تسجيل الصوت</button>
+<button id="c">٣) تعرّف الجوال أولاً ثم تسجيل الصوت بعد ثانيتين</button>
 <button id="s" style="border-color:#a32d2d;background:#fcebeb;color:#501313">إيقاف</button>
 <div id="o">اضغط أحد الزرين ثم اقرأ: «تبارك الذي بيده الملك وهو على كل شيء قدير»</div>
 <div id="l"></div>
@@ -25,5 +26,6 @@ function begin(withRec){stop();L.innerHTML="";N=0;T0=Date.now();run=true;O.textC
  if(withRec){navigator.mediaDevices.getUserMedia({audio:true}).then(function(s){ST=s;lg("mic stream open");go()}).catch(function(e){lg("mic fail "+e.name)})}else go()}
 document.getElementById("a").onclick=function(){begin(false)};
 document.getElementById("b").onclick=function(){begin(true)};
+document.getElementById("c").onclick=function(){stop();L.innerHTML="";N=0;T0=Date.now();run=true;O.textContent="يسمع…";go();setTimeout(function(){if(!run)return;navigator.mediaDevices.getUserMedia({audio:true}).then(function(s){ST=s;lg("mic stream opened AFTER recognition")}).catch(function(e){lg("mic fail "+e.name)})},2000)};
 document.getElementById("s").onclick=stop;
 </script></body></html>
