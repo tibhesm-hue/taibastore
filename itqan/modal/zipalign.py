@@ -89,14 +89,23 @@ def judge(E, H, bounds):
         if start >= end:
             w.append("p"); start = b; continue
         span = range(start, min(b, end))
-        bad = [k for k in span if ops[k] and ops[k][0] != "ok"]
+        n = max(1, len(span))
+        sub = [k for k in span if ops[k] and ops[k][0] == "sub"]
+        dele = [k for k in span if ops[k] and ops[k][0] == "del"]
+        ok = n - len(sub) - len(dele)
         if b > end + 1 and end - start < 0.6 * (b - start):
             w.append("p")  # الكلمة لم تكتمل بعد
-        elif not bad:
+        elif not sub and not dele:
             w.append("g")
+        elif not sub and ok >= 1 and len(dele) / n <= 0.5:
+            w.append("g")  # نقص يسير في السماع بلا مخالفة: لا يُعدّ خطأ
+        elif not sub:
+            w.append("o")  # لم تُسمع بوضوح (لا يعني خطأً)
+            for k in dele:
+                errs.append({"w": wi, "exp": E0[k], "got": "—"})
         else:
-            w.append("o" if len(bad) == 1 and len(bad) / max(1, len(span)) < 0.34 else "r")
-            for k in bad:
-                errs.append({"w": wi, "exp": E0[k], "got": ops[k][1] or "—"})
+            w.append("o" if len(sub) / n < 0.34 else "r")
+            for k in sub:
+                errs.append({"w": wi, "exp": E0[k], "got": ops[k][1]})
         start = b
     return {"w": w, "errs": errs, "end": end}
