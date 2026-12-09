@@ -2,7 +2,7 @@ name: itqan-zipgop
 # 9 Dec: تجربة التحقّق من النص المعروف على الاحتمالات (قراءة فقط)
 on:
   workflow_dispatch:
-    inputs: {part: {default: "owner"}}
+    inputs: {part: {default: "owner"}, repo: {default: ""}, onnx: {default: ""}}
 permissions:
   contents: read
 jobs:
@@ -12,6 +12,8 @@ jobs:
       MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
       MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
       CF_TOKEN: ${{ secrets.CF_TOKEN }}
+      ZREPO: ${{ inputs.repo }}
+      ZONNX: ${{ inputs.onnx }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

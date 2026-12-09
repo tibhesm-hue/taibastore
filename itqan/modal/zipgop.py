@@ -2,18 +2,23 @@
 # على فاتحة المالك المحفوظة وعلى عينة تسجيلات الطلاب. قراءة فقط.
 import modal
 
-R = "Muno459/zipformer_p-quran"
+import os as _os
+
+# 9 Dec: النموذج قابل للتبديل من متغيّرات التشغيل، حتى تُعاد التجربة نفسها على نموذج أحدث فور فتح الوصول إليه
+R = _os.environ.get("ZREPO") or "Muno459/zipformer_p-quran"
+ONNX = _os.environ.get("ZONNX") or "quran_phoneme_zipformer.int8.onnx"
 
 
 def dl():
     import os
     from huggingface_hub import hf_hub_download as d
-    for f in ["quran_phoneme_zipformer.int8.onnx", "ordered_quran_phonemes.json", "tokens.txt"]:
-        d(R, f, token=os.environ["HF_TOKEN"])
+    for f in [os.environ["ZONNX"], "ordered_quran_phonemes.json", "tokens.txt"]:
+        d(os.environ["ZREPO"], f, token=os.environ["HF_TOKEN"])
 
 
 image = (modal.Image.debian_slim(python_version="3.11").apt_install("ffmpeg")
          .pip_install("huggingface_hub", "sherpa-onnx", "numpy<2", "rapidfuzz", "onnxruntime", "kaldi-native-fbank")
+         .env({"ZREPO": R, "ZONNX": ONNX})
          .run_function(dl, secrets=[modal.Secret.from_name("itq-hf")])
          .add_local_python_source("zipalign", "zipver"))
 app = modal.App("itq-zipgop", image=image)
@@ -29,14 +34,15 @@ def setup():
     from huggingface_hub import hf_hub_download as d
     import zipalign as za, zipver as zv
     T = os.environ["HF_TOKEN"]
-    tf = d(R, "tokens.txt", token=T)
-    onnx = d(R, "quran_phoneme_zipformer.int8.onnx", token=T)
+    RR = os.environ["ZREPO"]
+    tf = d(RR, "tokens.txt", token=T)
+    onnx = d(RR, os.environ["ZONNX"], token=T)
     G["rec"] = sherpa_onnx.OnlineRecognizer.from_zipformer2_ctc(tokens=tf, model=onnx, num_threads=4, sample_rate=16000, feature_dim=80,
                                                               decoding_method="greedy_search", provider="cpu")
     G["post"] = zv.Post(onnx, 4)
     G["toks"], G["blank"] = zv.load_tokens(tf)
     G["units"] = za.load_units(tf)
-    oq = json.load(open(d(R, "ordered_quran_phonemes.json", token=T), encoding="utf-8"))
+    oq = json.load(open(d(RR, "ordered_quran_phonemes.json", token=T), encoding="utf-8"))
     keys = list(oq.keys())
     full, offs = "", []
     for k in keys:
@@ -79,7 +85,7 @@ def build(ay):
 
 @app.function(secrets=[modal.Secret.from_name("itq-hf")], cpu=4.0, memory=4096, timeout=1500)
 def owner():
-    import time, random, numpy as np
+    import os, time, random, numpy as np
     import zipalign as za, zipver as zv
     setup()
     v = modal.Dict.from_name("itq-zipdump").get("owner_fatiha")
@@ -87,7 +93,7 @@ def owner():
     ay = [G["keys"].index("1:%d" % i) for i in range(1, 8)]
     exp, bounds, wkey, loose, _ = build(ay)
     toks, blank, post = G["toks"], G["blank"], G["post"]
-    out = ["meta T=%s shift=%s | مدخلات %d مخرجات %s.. | مفردات %d blank=%d" % (post.T, post.shift, len(post.ins), post.outs[:2], len(toks), blank)]
+    out = ["النموذج: %s / %s" % (os.environ.get("ZREPO"), os.environ.get("ZONNX")), "meta T=%s shift=%s | مدخلات %d مخرجات %s.. | مفردات %d blank=%d" % (post.T, post.shift, len(post.ins), post.outs[:2], len(toks), blank)]
     Ls, Hs = {}, {}
     for t in TEMPOS:
         x = a if t == 1.0 else ff(a, "atempo=%.2f" % t)
