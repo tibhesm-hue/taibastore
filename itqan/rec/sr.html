@@ -6,7 +6,7 @@ button{font-family:inherit;font-size:18px;padding:14px;border-radius:12px;border
 #o{font-size:20px;line-height:2;background:#fff;border-radius:12px;padding:12px;min-height:120px;margin-top:10px}
 #l{font-size:13px;color:#5f5e5a;margin-top:10px;line-height:1.7;direction:ltr;text-align:left}
 .m{font-size:14px;color:#5f5e5a}</style></head><body>
-<div class="m">النسخة س3 · اختبار التعرّف المدمج في الجوال</div>
+<div class="m">النسخة س4 · اختبار التعرّف المدمج في الجوال</div>
 <button id="a">١) تعرّف الجوال وحده (بلا تسجيل)</button>
 <button id="b">٢) تعرّف الجوال مع تسجيل الصوت</button>
 <button id="c">٣) تعرّف الجوال أولاً ثم تسجيل الصوت بعد ثانيتين</button>
@@ -20,8 +20,8 @@ function lg(m){L.innerHTML=((Date.now()-T0)/1000).toFixed(1)+"s "+m+"<br>"+L.inn
 function stop(){run=false;try{R&&R.stop()}catch(e){}if(ST){ST.getTracks().forEach(function(t){t.stop()});ST=null}lg("stopped, results="+N)}
 var TRK=null,MR=null,BYT=0;
 function go(){if(!run)return;var C=window.SpeechRecognition||window.webkitSpeechRecognition;if(!C){O.textContent="المتصفح لا يدعم";return}
- R=new C();R.lang="ar-SA";R.continuous=true;R.interimResults=true;R.maxAlternatives=1;
- R.onresult=function(e){var t="";for(var i=0;i<e.results.length;i++)t+=e.results[i][0].transcript+" ";N++;O.textContent=t;lg("result #"+N+" len="+t.length)};
+ R=new C();R.lang="ar-SA";R.continuous=true;R.interimResults=true;R.maxAlternatives=5;
+ R.onresult=function(e){var t="";for(var i=0;i<e.results.length;i++)t+=e.results[i][0].transcript+" ";N++;O.textContent=t;var le=e.results[e.results.length-1],al=[];for(var k=0;k<le.length;k++)al.push(le[k].transcript.split(" ").slice(-3).join(" "));lg("result #"+N+" len="+t.length+" | بدائل: "+al.join(" / "))};
  R.onerror=function(e){lg("error:"+e.error)};R.onaudiostart=function(){lg("audiostart")};R.onspeechstart=function(){lg("speechstart")};R.onend=function(){lg("end");if(run)setTimeout(go,100)};
  try{if(TRK)R.start(TRK);else R.start()}catch(e){lg("start fail "+e.message)}}
 function begin(withRec){stop();L.innerHTML="";N=0;T0=Date.now();run=true;O.textContent="يسمع…";
