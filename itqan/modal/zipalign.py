@@ -1,0 +1,94 @@
+# 9 Dec: مقارنة الحروف والحركات (وحدات صوتية) بين ما سمعه النموذج والنص المرجعي للآيات المطلوبة.
+import re
+
+_DIA = re.compile("[ً-ٰٟۖ-ۭـ]")
+
+
+def norm(s):
+    s = _DIA.sub("", s)
+    s = re.sub("[أإآٱ]", "ا", s)
+    s = s.replace("ى", "ي").replace("ة", "ه")
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def load_units(path):
+    u = []
+    for ln in open(path, encoding="utf-8"):
+        p = ln.rstrip("\n").rsplit(" ", 1)
+        if len(p) == 2 and p[0] != "<blank>":
+            u.append(p[0])
+    return sorted(set(u), key=lambda x: -len(x))
+
+
+def tokenize(s, units):
+    out, i = [], 0
+    while i < len(s):
+        for u in units:
+            if s.startswith(u, i):
+                out.append(u); i += len(u); break
+        else:
+            out.append(s[i]); i += 1
+    return out
+
+
+def word_bounds(words, exp):
+    """نهاية كل كلمة (فهرس الوحدة) تقريباً بنسبة أطوال الحروف، لأن الإدغام يدمج كلمات النطق."""
+    w = [max(1, len(norm(x))) for x in words]
+    tot = float(sum(w)); n = len(exp); acc = 0; b = []
+    for x in w:
+        acc += x
+        b.append(int(round(acc / tot * n)))
+    b[-1] = n
+    return b
+
+
+def align(E, H):
+    n, m = len(E), len(H)
+    INF = 10 ** 9
+    D = [[INF] * (m + 1) for _ in range(n + 1)]
+    D[0][0] = 0
+    for i in range(n + 1):
+        for j in range(m + 1):
+            if i == 0 and j == 0:
+                continue
+            c = INF
+            if i and j:
+                c = D[i - 1][j - 1] + (0 if E[i - 1] == H[j - 1] else 1)
+            if i:
+                c = min(c, D[i - 1][j] + 1)
+            if j:
+                c = min(c, D[i][j - 1] + 1)
+            D[i][j] = c
+    end = min(range(n + 1), key=lambda i: (D[i][m], -i))
+    ops = [None] * n
+    i, j = end, m
+    while i > 0 or j > 0:
+        if i and j and D[i][j] == D[i - 1][j - 1] + (0 if E[i - 1] == H[j - 1] else 1):
+            ops[i - 1] = ("ok", None) if E[i - 1] == H[j - 1] else ("sub", H[j - 1]); i -= 1; j -= 1
+        elif i and D[i][j] == D[i - 1][j] + 1:
+            ops[i - 1] = ("del", None); i -= 1
+        else:
+            j -= 1
+    return end, ops
+
+
+def judge(E, H, bounds):
+    if not H:
+        return {"w": ["p"] * len(bounds), "errs": [], "end": 0}
+    end, ops = align(E, H)
+    w, errs, start = [], [], 0
+    for wi, b in enumerate(bounds):
+        if start >= end:
+            w.append("p"); start = b; continue
+        span = range(start, min(b, end))
+        bad = [k for k in span if ops[k] and ops[k][0] != "ok"]
+        if b > end + 1 and end - start < 0.6 * (b - start):
+            w.append("p")  # الكلمة لم تكتمل بعد
+        elif not bad:
+            w.append("g")
+        else:
+            w.append("o" if len(bad) == 1 and len(bad) / max(1, len(span)) < 0.34 else "r")
+            for k in bad:
+                errs.append({"w": wi, "exp": E[k], "got": ops[k][1] or "—"})
+        start = b
+    return {"w": w, "errs": errs, "end": end}

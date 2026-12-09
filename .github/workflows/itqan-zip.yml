@@ -1,0 +1,26 @@
+name: itqan-zip
+# 9 Dec: نشر خادم تتبّع التلاوة التجريبي (Zipformer القرآني) على Modal، بجانب الخادم الحالي لا بدله
+on:
+  push:
+    branches: [main]
+    paths: ["itqan/modal/zip.py", "itqan/modal/zipalign.py", ".github/workflows/itqan-zip.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+      MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -q modal "fastapi[standard]"
+      - name: deploy
+        run: |
+          set -e
+          modal deploy itqan/modal/zip.py 2>&1 | tee /tmp/d.txt
+          echo "URL: $(grep -o 'https://[A-Za-z0-9.-]*modal.run' /tmp/d.txt | head -1)"
