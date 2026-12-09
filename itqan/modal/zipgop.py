@@ -19,7 +19,7 @@ image = (modal.Image.debian_slim(python_version="3.11").apt_install("ffmpeg")
 app = modal.App("itq-zipgop", image=image)
 G = {}
 TEMPOS = (1.0, 0.8, 0.6)
-GRID = [(1.0, 4.0, 3.0, 0), (1.5, 4.5, 3.0, 0), (1.5, 4.5, 3.0, 1), (2.0, 6.0, 3.0, 1), (1.5, 4.5, 2.0, 1), (1.0, 6.0, 3.0, 1)]
+GRID = [(1.0, 4.0, 3.0, 0), (1.5, 4.5, 3.0, 1), (2.0, 6.0, 3.0, 1)]
 
 
 def setup():
@@ -134,6 +134,16 @@ def owner():
     for pd, pi, m, sb in GRID:
         test("تحقّق ترك=%.1f زائد=%.1f فرق=%.0f أخت=%d، سماعة واحدة" % (pd, pi, m, sb), lambda e: zv.vjudge([Ls[1.0]], e, bounds, toks, blank, loose, pd, pi, m, 1, False, None, bool(sb)))
         test("تحقّق ترك=%.1f زائد=%.1f فرق=%.0f أخت=%d، ثلاث سماعات" % (pd, pi, m, sb), lambda e: zv.vjudge([Ls[t] for t in TEMPOS], e, bounds, toks, blank, loose, pd, pi, m, 2, False, None, bool(sb)))
+    ayw = [G["keys"].index("2:%d" % i) for i in range(2, 6)]
+    ew, bw, _, lw, _ = build(ayw)
+    for nm_, fn in (("حالية×3", lambda: za.judge_multi(ew, [Hs[t] for t in TEMPOS], bw, 2, lw)),
+                    ("تحقّق 1.5/4.5 أخت ×1", lambda: zv.vjudge([Ls[1.0]], ew, bw, toks, blank, lw, 1.5, 4.5, 3.0, 1, False, None, True)),
+                    ("تحقّق 1.5/4.5 أخت ×3", lambda: zv.vjudge([Ls[t] for t in TEMPOS], ew, bw, toks, blank, lw, 1.5, 4.5, 3.0, 2, False, None, True)),
+                    ("تحقّق 1.0/4.0 ×3", lambda: zv.vjudge([Ls[t] for t in TEMPOS], ew, bw, toks, blank, lw, 1.0, 4.0, 3.0, 2, False, None, False))):
+        ww = fn()["w"]
+        out.append("ضابط المالك (الفاتحة مقابل البقرة 2-5) %s: أخضر %d برتقالي %d أحمر %d معلّق %d من %d" % (nm_, ww.count("g"), ww.count("o"), ww.count("r"), ww.count("p"), len(ww)))
+    L1 = Ls[1.0]; nb = np.delete(L1, blank, axis=1).max(axis=1); sp = nb > np.log(0.2)
+    out.append("ثقة النموذج على صوت المالك: متوسط أعلى احتمال في إطارات الكلام %.2f، نسبة إطارات الكلام %.2f" % (float(np.exp(nb[sp]).mean()), float(sp.mean())))
     j = zv.vjudge([Ls[t] for t in TEMPOS], exp, bounds, toks, blank, loose, 1.5, 4.5, 3.0, 2, False, None, True)
     out.append("تفصيل (3،2): " + " ".join("%s[%s]" % (v["words"][i] if i < len(v["words"]) else i, c) for i, c in enumerate(j["w"]) if c != "g") + " " + str(j["errs"][:10]))
     return "\n".join(out)
@@ -187,6 +197,29 @@ def stud(meta, pcm):
         nm = "تحقّق %.1f/%.1f/%d/%d" % (pd, pi, m, sb)
         out["pol"][nm + " ×1"] = tally(zv.vjudge([Ls[1.0]], exp, bounds, toks, blank, loose, pd, pi, m, 1, True, acc, bool(sb))["w"])
         out["pol"][nm + " ×3"] = tally(zv.vjudge([Ls[t] for t in TEMPOS], exp, bounds, toks, blank, loose, pd, pi, m, 2, True, acc, bool(sb))["w"])
+    for pd, pi, m, sb in GRID:
+        nm = "تحقّق %.1f/%.1f/%d/%d" % (pd, pi, m, sb)
+        out["pol"][nm + " ×3 صارم"] = tally(zv.vjudge([Ls[t] for t in TEMPOS], exp, bounds, toks, blank, loose, pd, pi, m, 2, True, acc, bool(sb), 0.25)["w"])
+    # ضابط: نفس الصوت مقابل نص خاطئ (آيات أخرى بعيدة) — كل أخضر هنا قبول زائف
+    sh = 25 if ay0[-1] + 27 < len(keys) else -25 - len(ay0)
+    ayc = [i + sh for i in ay0]
+    ec, bc, wkc, loc, _ = build(ayc)
+    def tl(w):
+        c = {"g": 0, "o": 0, "r": 0, "p": 0}
+        for x in w:
+            c[x] += 1
+        return c
+    out["ctl"] = {"حالية×3": tl(za.judge_multi(ec, [Hs[t] for t in TEMPOS], bc, 2, loc)["w"])}
+    ayr = list(range(max(0, ayc[0] - 2), min(len(keys) - 1, ayc[-1] + 2) + 1))
+    er, br, wkr, lor, ownr = build(ayr)
+    inc = [o in set(ayc) for o in ownr]
+    accr = zv.build_acc(er, toks, blank, lor)
+    for pd, pi, m, sb in GRID:
+        nm = "تحقّق %.1f/%.1f/%d/%d" % (pd, pi, m, sb)
+        for tag, hs, nd, md in ((" ×1", [Ls[1.0]], 1, 0.5), (" ×3", [Ls[t] for t in TEMPOS], 2, 0.5), (" ×3 صارم", [Ls[t] for t in TEMPOS], 2, 0.25)):
+            w = zv.vjudge(hs, er, br, toks, blank, lor, pd, pi, m, nd, True, accr, bool(sb), md)["w"]
+            out["ctl"][nm + tag] = tl([x for i, x in enumerate(w) if inc[i]])
+    out["dbg"] = ["".join(e0)[:110], "".join(Hs[1.0])[:110], (meta.get("ht") or "")[:70]]
     # تركيب أخطاء الوحدات (الإملاء الحر، سماعة واحدة) داخل النطاق: مطابِق/مخالِف/غير مسموع/زائد
     E1 = [za.nt(x) for x in e0]; H1 = [za.nt(x) for x in Hs[1.0]]
     end, ops = za.align(E1, H1, lo0) if H1 else (0, [])
@@ -210,7 +243,7 @@ def main(part: str = "owner"):
         import studfetch
         items, per = studfetch.fetch(int(os.environ.get("N", "48")))
         print("عدد المقاطع:", len(items), "طلاب:", len(per))
-        T = {}; UT = [0] * 6; CF = []
+        T = {}; UT = [0] * 6; CF = []; CT = {}; DB = []
         for r in stud.starmap(items):
             if r.get("skip"):
                 print("تخطّي", r["id"], r["skip"]); continue
@@ -221,11 +254,23 @@ def main(part: str = "owner"):
                 UT[i_] += x_
             CF.append(r.get("conf") or [0, 0])
             print("%s | قريب %s%% | %ss | %s | حالية ص%s | تحقّق ص%s خ%s" % (r["id"], r["pc"], r["sec"], r["rng"], [a["ok"][c] for c in "gorp"], [b["ok"][c] for c in "gorp"], [b["ms"][c] for c in "gorp"]))
+            for n, c in (r.get("ctl") or {}).items():
+                t = CT.setdefault(n, {"g": 0, "o": 0, "r": 0, "p": 0})
+                for x in "gorp":
+                    t[x] += c[x]
+            if len(DB) < 4 and r.get("dbg"):
+                DB.append((r["id"], r["pc"], r["dbg"]))
             for n in o:
                 t = T.setdefault(n, {"ok": {"g": 0, "o": 0, "r": 0, "p": 0}, "ms": {"g": 0, "o": 0, "r": 0, "p": 0}})
                 for x in ("ok", "ms"):
                     for c in "gorp":
                         t[x][c] += o[n][x][c]
+        for i_, pc_, d_ in DB:
+            print("مثال %s (قريب %s%%)\n  المتوقع: %s\n  المسموع: %s\n  نص الخادم الكبير: %s" % (i_, pc_, d_[0], d_[1], d_[2]))
+        print("==== الضابط (نص خاطئ عمداً): أخضر/برتقالي/أحمر/معلّق — الأخضر هنا قبول زائف")
+        for n, t in CT.items():
+            sc = max(1, sum(t.values()))
+            print("ضابط %s: %d%%/%d%%/%d%%/%d%% (من %d)" % ((n,) + tuple(round(100 * t[c] / sc) for c in "gorp") + (sc,)))
         tot = max(1, UT[4])
         print("تركيب الوحدات (إملاء حر، سماعة واحدة): مطابِق %d%% مخالِف %d%% غير مسموع %d%% | زائد %d%% | وصل %d%% من النص" % (100 * UT[0] / tot, 100 * UT[1] / tot, 100 * UT[2] / tot, 100 * UT[3] / tot, 100 * UT[4] / max(1, UT[5])))
         if CF:

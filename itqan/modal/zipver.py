@@ -153,7 +153,7 @@ def vops(L, exp, acc, toks, blank, P_del=3.0, P_ins=2.0, M=2.0, free_start=False
     return ops, first, last + 1
 
 
-def vjudge(Ls, exp, bounds, toks, blank, loose=None, P_del=3.0, P_ins=2.0, M=2.0, need=2, free_start=False, accs=None, sib=False):
+def vjudge(Ls, exp, bounds, toks, blank, loose=None, P_del=3.0, P_ins=2.0, M=2.0, need=2, free_start=False, accs=None, sib=False, maxdel=0.5):
     """يجمع الحكم من سماعة أو أكثر (سرعات مختلفة): صحيحة إن صحّت في أي سماعة، ومخالفة إن خالفت في need سماعات ولم تصح في أي واحدة."""
     acc = accs or build_acc(exp, toks, blank, loose)
     K = len(exp)
@@ -184,7 +184,7 @@ def vjudge(Ls, exp, bounds, toks, blank, loose=None, P_del=3.0, P_ins=2.0, M=2.0
         dele = [k for k in span if ops[k][0] == "del"]
         m = max(1, len(span))
         ok = m - len(sub) - len(dele)
-        if not sub and (not dele or (ok >= 1 and len(dele) / m <= 0.5)):
+        if not sub and (not dele or (ok >= 1 and len(dele) / m <= maxdel)):
             w.append("g")
         elif not sub:
             w.append("o")
