@@ -64,15 +64,6 @@ def ev(meta, pcm):
     ay = [i for i, (s, e) in enumerate(G["offs"]) if min(e, al.dest_end) - max(s, al.dest_start) >= 0.5 * (e - s)]
     if not ay:
         return {"id": meta["id"], "skip": "لا آيات"}
-    exp, bounds, wkey, loose = [], [], [], set()
-    for i in ay:
-        k = keys[i]
-        an = k.split(":")[1]
-        for wi, ph in enumerate(oq[k]["aya_phonemes_list"]):
-            exp += za.tokenize(ph, units)
-            bounds.append(len(exp)); wkey.append(an + ":" + str(wi))
-        loose.add(len(exp) - 1)
-
     def ff(x, flt):
         p = subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "f32le", "-ar", "16000", "-ac", "1", "-i", "-", "-af", flt,
                             "-f", "f32le", "-ar", "16000", "-ac", "1", "-"], input=x.astype(np.float32).tobytes(), capture_output=True)
@@ -91,12 +82,41 @@ def ev(meta, pcm):
         return list(getattr(r, "tokens", [])) if not isinstance(r, str) else za.tokenize(r, units)
 
     Hs = {t: run(a if t == 1.0 else ff(a, "atempo=%.2f" % t)) for t in TEMPOS}
+    # تحديد الآيات المقروءة فعلاً من سماع النموذج نفسه (بحث صوتي داخل نطاق حول الموضع التقريبي)
+    lo_, hi_ = max(0, ay[0] - 8), min(len(keys) - 1, ay[-1] + 10)
+    cm = {}
+    def ch(u):
+        u = za.nt(u)
+        if u not in cm:
+            cm[u] = chr(0xE000 + len(cm))
+        return cm[u]
+    Es, aoff = "", []
+    for i in range(lo_, hi_ + 1):
+        t = "".join(ch(u) for ph in oq[keys[i]]["aya_phonemes_list"] for u in za.tokenize(ph, units))
+        aoff.append((len(Es), len(Es) + len(t))); Es += t
+    hb = max(Hs.values(), key=len)
+    Hstr = "".join(ch(u) for u in hb)
+    ay0 = list(ay)
+    if 20 < len(Hstr) < len(Es):
+        al2 = fuzz.partial_ratio_alignment(Hstr, Es)
+        ay2 = [lo_ + i for i, (s_, e_) in enumerate(aoff) if min(e_, al2.dest_end) - max(s_, al2.dest_start) >= 0.6 * (e_ - s_)]
+        if ay2:
+            ay = ay2
+    exp, bounds, wkey, loose = [], [], [], set()
+    for i in ay:
+        k = keys[i]
+        an = k.split(":")[1]
+        for wi, ph in enumerate(oq[k]["aya_phonemes_list"]):
+            exp += za.tokenize(ph, units)
+            bounds.append(len(exp)); wkey.append(an + ":" + str(wi))
+        loose.add(len(exp) - 1)
+
     miss = set(meta.get("ms") or [])
     POL = {"أصل": ([1.0], 1, None), "أصل+مرن": ([1.0], 1, loose), "ثلاثة": ([1.0, 0.8, 0.6], 2, loose), "خمسة": ([0.9, 0.8, 0.7, 0.6, 0.5], 2, loose),
            "ستة": ([1.0, 0.9, 0.8, 0.7, 0.6, 0.5], 2, loose), "ستة٣": ([1.0, 0.9, 0.8, 0.7, 0.6, 0.5], 3, loose)}
     out = {"id": meta["id"], "sid": meta["sid"], "pc": meta.get("pc"), "sec": round(len(a) / 16000, 1), "nw": len(bounds), "nu": len(exp),
            "rng": keys[ay[0]] + "-" + keys[ay[-1]], "score": round(al.score), "lps": round(len(q.replace(" ", "")) / max(1, len(a) / 16000), 1),
-           "heard1": len(Hs[1.0]), "pol": {}}
+           "heard1": len(Hs[1.0]), "rng0": keys[ay0[0]] + "-" + keys[ay0[-1]], "pol": {}}
     for name, (ts, need, lo) in POL.items():
         w = za.judge_multi(exp, [Hs[t] for t in ts], bounds, need, lo)["w"]
         c = {"ok": {"g": 0, "o": 0, "r": 0, "p": 0}, "ms": {"g": 0, "o": 0, "r": 0, "p": 0}}
@@ -127,7 +147,7 @@ def main():
         if not cur or not j["result"]:
             break
     random.seed(11); random.shuffle(ks)
-    per, items = {}, []
+    per, items, seen = {}, [], set()
     N = int(os.environ.get("N", "48"))
     for k in ks:
         if len(items) >= N:
@@ -143,6 +163,9 @@ def main():
         if not it:
             continue
         x = random.choice(it)
+        if (k, x["o"]) in seen:
+            continue
+        seen.add((k, x["o"]))
         try:
             au = get(B + "/" + urllib.parse.quote(k[:-5] + ".a", safe=""), raw=True)[x["o"]:x["o"] + x["l"]]
             p = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", "-", "-f", "s16le", "-ar", "16000", "-ac", "1", "-"], input=au, capture_output=True)
@@ -159,7 +182,7 @@ def main():
         if r.get("skip"):
             print("تخطّي", r["id"], r["skip"]); continue
         o = r["pol"]
-        print("%s | قريب %s%% | %ss | %s حرف/ث | %s (%s) | كلمات %d، سُمع %d/%d | " % (r["id"], r["pc"], r["sec"], r["lps"], r["rng"], r["score"], r["nw"], r["heard1"], r["nu"]) +
+        print("%s | قريب %s%% | %ss | %s حرف/ث | %s (%s) | كلمات %d، سُمع %d/%d | " % (r["id"], r["pc"], r["sec"], r["lps"], r["rng0"] + ">" + r["rng"], r["score"], r["nw"], r["heard1"], r["nu"]) +
               " ؛ ".join("%s ص[%d/%d/%d/%d] خ[%d/%d/%d/%d]" % ((n,) + tuple(o[n]["ok"][c] for c in "gorp") + tuple(o[n]["ms"][c] for c in "gorp")) for n in o))
         for n in o:
             t = T.setdefault(n, {"ok": {"g": 0, "o": 0, "r": 0, "p": 0}, "ms": {"g": 0, "o": 0, "r": 0, "p": 0}})
