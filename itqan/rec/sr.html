@@ -6,10 +6,11 @@ button{font-family:inherit;font-size:18px;padding:14px;border-radius:12px;border
 #o{font-size:20px;line-height:2;background:#fff;border-radius:12px;padding:12px;min-height:120px;margin-top:10px}
 #l{font-size:13px;color:#5f5e5a;margin-top:10px;line-height:1.7;direction:ltr;text-align:left}
 .m{font-size:14px;color:#5f5e5a}</style></head><body>
-<div class="m">النسخة س2 · اختبار التعرّف المدمج في الجوال</div>
+<div class="m">النسخة س3 · اختبار التعرّف المدمج في الجوال</div>
 <button id="a">١) تعرّف الجوال وحده (بلا تسجيل)</button>
 <button id="b">٢) تعرّف الجوال مع تسجيل الصوت</button>
 <button id="c">٣) تعرّف الجوال أولاً ثم تسجيل الصوت بعد ثانيتين</button>
+<button id="d">٤) ميكروفون واحد للاثنين (تمرير المسار للتعرّف) مع تسجيل</button>
 <button id="s" style="border-color:#a32d2d;background:#fcebeb;color:#501313">إيقاف</button>
 <div id="o">اضغط أحد الزرين ثم اقرأ: «تبارك الذي بيده الملك وهو على كل شيء قدير»</div>
 <div id="l"></div>
@@ -17,15 +18,21 @@ button{font-family:inherit;font-size:18px;padding:14px;border-radius:12px;border
 var R=null,ST=null,T0=0,N=0,L=document.getElementById("l"),O=document.getElementById("o"),run=false;
 function lg(m){L.innerHTML=((Date.now()-T0)/1000).toFixed(1)+"s "+m+"<br>"+L.innerHTML}
 function stop(){run=false;try{R&&R.stop()}catch(e){}if(ST){ST.getTracks().forEach(function(t){t.stop()});ST=null}lg("stopped, results="+N)}
+var TRK=null,MR=null,BYT=0;
 function go(){if(!run)return;var C=window.SpeechRecognition||window.webkitSpeechRecognition;if(!C){O.textContent="المتصفح لا يدعم";return}
  R=new C();R.lang="ar-SA";R.continuous=true;R.interimResults=true;R.maxAlternatives=1;
  R.onresult=function(e){var t="";for(var i=0;i<e.results.length;i++)t+=e.results[i][0].transcript+" ";N++;O.textContent=t;lg("result #"+N+" len="+t.length)};
  R.onerror=function(e){lg("error:"+e.error)};R.onaudiostart=function(){lg("audiostart")};R.onspeechstart=function(){lg("speechstart")};R.onend=function(){lg("end");if(run)setTimeout(go,100)};
- try{R.start()}catch(e){lg("start fail "+e.message)}}
+ try{if(TRK)R.start(TRK);else R.start()}catch(e){lg("start fail "+e.message)}}
 function begin(withRec){stop();L.innerHTML="";N=0;T0=Date.now();run=true;O.textContent="يسمع…";
  if(withRec){navigator.mediaDevices.getUserMedia({audio:true}).then(function(s){ST=s;lg("mic stream open");go()}).catch(function(e){lg("mic fail "+e.name)})}else go()}
 document.getElementById("a").onclick=function(){begin(false)};
 document.getElementById("b").onclick=function(){begin(true)};
 document.getElementById("c").onclick=function(){stop();L.innerHTML="";N=0;T0=Date.now();run=true;O.textContent="يسمع…";go();setTimeout(function(){if(!run)return;navigator.mediaDevices.getUserMedia({audio:true}).then(function(s){ST=s;lg("mic stream opened AFTER recognition")}).catch(function(e){lg("mic fail "+e.name)})},2000)};
-document.getElementById("s").onclick=stop;
+document.getElementById("d").onclick=function(){stop();L.innerHTML="";N=0;BYT=0;TRK=null;T0=Date.now();run=true;O.textContent="يسمع…";
+ var m=/Chrome\/(\d+)/.exec(navigator.userAgent);lg("Chrome "+(m?m[1]:"?")+" (تمرير المسار يحتاج 139+)");
+ navigator.mediaDevices.getUserMedia({audio:true}).then(function(s){ST=s;TRK=s.getAudioTracks()[0];lg("mic stream open, track passed to recognition");
+  try{MR=new MediaRecorder(s);MR.ondataavailable=function(e){BYT+=e.data.size;lg("recorder bytes="+BYT)};MR.start(1000)}catch(e){lg("recorder fail "+e.message)}
+  go()}).catch(function(e){lg("mic fail "+e.name)})};
+document.getElementById("s").onclick=function(){try{MR&&MR.state!=="inactive"&&MR.stop()}catch(e){}TRK=null;stop()};
 </script></body></html>
