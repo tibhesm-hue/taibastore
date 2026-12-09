@@ -79,6 +79,16 @@ def web():
         b = await request.body()
         if len(b) > 12_000_000:
             return JSONResponse({"error": "big"}, status_code=413)
+        # 10 Dec owner («ابنه» ت8): تسجيلات المالك من مربع التجربة فقط (عليها علامة ownrTRY1 لا تضعها صفحة الطلاب) تُحفظ آخر 40 لاختبار فحص الحركات
+        if len(b) > 52 and b[36:40] == b"LIST" and b[44:52] == b"ownrTRY1":
+            try:
+                D = modal.Dict.from_name("itq-own", create_if_missing=True)
+                await D.put.aio(str(int(time.time() * 1000)), b)
+                ks = sorted([k async for k in D.keys.aio()])
+                for k in ks[:-40]:
+                    await D.pop.aio(k)
+            except Exception:
+                pass
         try:
             a, sr = sf.read(io.BytesIO(b), dtype="float32")
         except Exception as e:
