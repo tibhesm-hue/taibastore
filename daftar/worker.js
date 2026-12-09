@@ -641,7 +641,7 @@ async function oldCopy(env) {
   for (const id of ids.slice(0, 20)) {
     const h = await env.DB.prepare("SELECT 1 x FROM assets WHERE id=?").bind(id).first(); if (h) { res[id] = "have"; continue; }
     let ok = false, last = "";
-    /* 10 Dec: the old Claude-store origin answers 404, so the four missing artifact-era photos are copied from daftar/restore in the repo */ for (const u of ["https://raw.githubusercontent.com/tibhesm-hue/taibastore/main/daftar/restore/" + id + ".jpg", OLD_ORIGIN + "/_blob/" + id, OLD_ORIGIN + "/_assets/" + id]) {
+    for (const u of [OLD_ORIGIN + "/_blob/" + id, OLD_ORIGIN + "/_assets/" + id]) {
       try { const r = await fetch(u); last = u.slice(-50) + " " + r.status + " " + (r.headers.get("content-type") || ""); if (!r.ok) continue; const ct = r.headers.get("content-type") || ""; if (!/image|octet/.test(ct)) continue; const buf = await r.arrayBuffer(); if (!buf.byteLength) continue; await putAsset(env, id, buf, ct.split(";")[0] || "image/jpeg"); ok = true; break; } catch (e) { last = String(e && e.message || e).slice(0, 80); }
     }
     res[id] = ok ? "ok" : last; if (!ok) left.push(id);
