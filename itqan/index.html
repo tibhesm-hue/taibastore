@@ -2518,6 +2518,30 @@ function nextLessons(s,td,k){
   while(out.length<k&&g<30){g++;if(!isRest(d)){var L=nthLesson(s,lv,n);if(!L)break;var RV=null;try{RV=withPlus(n-doneBefore(s,td),function(){return reviewFor(s,td)})}catch(e){}out.push({d:d,l:L,o:nthLesson(s,lv,n-1),rv:RV});n++}d=addDays(d,1)}
   return out;
 }
+/* 9 Dec owner («ابنه»): منهجية الدورة بدل «الدروس القادمة»: مربعات أسابيع تُضغط فتظهر أيام الأسبوع (المراجعة والدرس وتقييم كل يوم المنجز)؛ يفتح على الأسبوع الحالي */
+var CYW={};
+function cycWk(s,td){try{if(!s||s.pt)return "";var lv=lvOf(s);if(!lv||!(+lv.parts>0))return "";var c=cycOf(td);if(c<0)return "";
+  var st=cycStart(c),en=cycEnd(c),W=Math.max(1,+cfg.weeks||1),cw=Math.min(W-1,Math.max(0,weekOf(st,td))),days=[],k=0,d;
+  for(d=st;d<=en;d=addDays(d,1)){if(isRest(d))continue;var o={d:d,w:weekOf(st,d),l:logs.filter(function(x){return x.sid===s.id&&x.date===d})[0]};if(d>=td)o.k=k++;days.push(o)}
+  if(!days.length)return "";
+  var sel=CYW[s.id]!=null&&CYW[s.id]<W?CYW[s.id]:cw,gone=days.filter(function(o){return o.d<td||(o.d===td&&o.l)}),dn=gone.filter(function(o){return o.l}).length;
+  var GW=["غير مجتاز","جيد","جيد جداً","ممتاز"],GC=["#E24B4A","#EF9F27","#378ADD","#1D9E75"],GT=["#791F1F","#633806","#0C447C","#085041"];
+  var h='<div style="display:flex;justify-content:space-between;align-items:baseline;margin:16px 0 6px"><div style="font-weight:700;font-size:16px">منهجية الدورة</div><div class="muted" style="font-size:13px">أنجز '+dn+' من '+gone.length+'</div></div><div style="display:grid;grid-template-columns:repeat('+Math.min(W,4)+',minmax(0,1fr));gap:6px;margin-bottom:10px">';
+  for(var i=0;i<W;i++){var D=days.filter(function(o){return o.w===i}),a=D.filter(function(o){return o.l}).length,on=i===sel,cl=i<cw?(a===D.length?["#E1F5EE","#5DCAA5","#085041"]:["#FAEEDA","#EF9F27","#633806"]):i===cw?["#EEEDFE","#AFA9EC","#3C3489"]:["#fff","#D3D1C7","#444441"];
+    h+='<button type="button" data-cyw="'+esc(s.id)+'|'+i+'" style="background:'+cl[0]+';border:'+(on?'2.5px solid #534AB7':'1.5px solid '+cl[1])+';color:'+cl[2]+';border-radius:10px;padding:6px 2px;text-align:center;font-family:inherit;font-size:14px;font-weight:700;line-height:1.5;cursor:pointer">الأسبوع '+(i+1)+'<br><span style="font-size:12px;font-weight:400">'+(i<cw?'✓ '+a+' من '+D.length:i===cw?'الحالي':'قادم')+'</span></button>'}
+  h+='</div>';
+  days.filter(function(o){return o.w===sel}).forEach(function(o){var L=null,R=null,isT=o.d===td;
+    try{if(o.d<td){if(o.l){L=nthLesson(s,lv,doneBefore(s,o.d));R=reviewFor(s,o.d)}}else{L=nthLesson(s,lv,doneBefore(s,td)+o.k);R=withPlus(o.k,function(){return reviewFor(s,td)})}}catch(e){}
+    var tag,bc="#EEE",bg="#fff";
+    if(o.l){var G=dayGr(s,o.d),v=null;if(G&&G.pt){[G.pt.r,G.pt.p].forEach(function(x){if(x!=null&&isFinite(+x))v=v==null?+x:Math.min(v,+x)})}
+      if(v==null){tag='<span style="color:#7A5A00;font-size:13px">⏳ بانتظار التقييم</span>';bc="#E0A800"}else{v=Math.max(0,Math.min(3,Math.round(v)));tag='<span style="color:'+GT[v]+';font-size:13px;font-weight:700">'+GW[v]+'</span>';bc=GC[v]}}
+    else if(o.d<td){tag='<span style="color:#A32D2D;font-size:13px">⚪ فاته</span>';bc="#D3D1C7"}
+    else if(isT)tag='<span style="color:#3C3489;font-size:13px">لم يبدأ</span>';else tag='<span class="muted" style="font-size:13px">قادم</span>';
+    if(isT){bg="#EEEDFE"}
+    h+='<div style="background:'+bg+';border:1px solid '+(isT?'#534AB7':'#EEE')+';border-right:5px solid '+(isT&&!o.l?'#534AB7':bc)+';border-radius:8px;padding:8px 10px;margin-bottom:6px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:14px'+(isT?';color:#3C3489':'')+'">'+(isT?'اليوم · ':'')+DAYN[dow(o.d)]+' '+fmt(o.d)+'</b>'+tag+'</div>'+(L?(R?'<div style="font-size:14px;color:#085041;margin-top:2px">📚 '+esc(R.txt)+'</div>':'')+'<div style="font-size:14px;color:#26215C">📖 '+esc(lessonText(L))+'</div>':'')+'</div>'});
+  if(sel>=cw)h+='<p class="muted" style="margin:2px 0 0;font-size:12px">الأيام القادمة إذا أتمّ كل يوم درسه في وقته</p>';
+  return h}catch(e){return ""}}
+document.addEventListener("click",function(ev){var b=ev.target.closest&&ev.target.closest("[data-cyw]");if(!b)return;ev.preventDefault();ev.stopPropagation();var a=b.getAttribute("data-cyw").split("|");CYW[a[0]]=+a[1];render()},true);
 function vPubLs(){
   var td=todayStr(),sec=psub.pls,F=sec==="f";
   var L=students.filter(function(x){return secOf(x)===sec&&activeOn(x,td)});
@@ -2533,10 +2557,7 @@ function vPubLs(){
       var lc=lessonCard(x,td);
       if(!lc)h+='<p class="muted">لم يُحدَّد '+(F?'منهجها':'منهجه')+' بعد.</p>';
       else{h+=lc;
-        var N=nextLessons(x,td,4);
-        if(N.length){h+='<div style="font-weight:600;margin:14px 0 4px">الدروس القادمة</div>';
-          N.forEach(function(o){h+='<div class="row"><span>'+DAYN[dow(o.d)]+' <span class="muted">'+fmt(o.d)+'</span></span><span style="text-align:left"><b>'+esc(dayText(o.o,o.l))+'</b><br><small class="muted">الجديد: '+esc(lessonText(o.l))+(o.rv?'<br>المراجعة: '+esc(o.rv.txt):'')+'</small></span></div>'});
-          h+='<p class="muted" style="margin:6px 0 0">إذا أتم كل يوم درسه في وقته</p>'}
+        h+=cycWk(x,td);
         var KH=khatms(x);
         if(KH.length){h+='<div style="font-weight:600;margin:14px 0 4px">السور التي '+(F?'ختمتها':'ختمها')+'</div>';
           KH.slice().reverse().forEach(function(k){h+='<div class="row" style="align-items:center"><span>سورة '+esc(QN[k.s-1])+' <span class="muted">'+fmt(k.d)+'</span></span><button type="button" class="btn sec" data-khatm="'+esc(x.id)+'|'+k.s+'|'+k.d+'" style="width:auto;margin:0;padding:6px 14px">الشهادة</button></div>'});
@@ -3348,10 +3369,9 @@ window.tjMnTab=function(G){try{cairoLoad()}catch(e){}window.__lvWant=Date.now();
   h+=tjRun(D,function(){var td=todayStr(),o="",L=students.filter(function(x){return secOf(x)===sc&&activeOn(x,td)});if(fam)L=L.filter(function(x){return x.mother===fam});
     L.forEach(function(x){var lv=lvOf(x),op=PTS.tjop===x.id,l=logs.filter(function(y){return y.sid===x.id&&y.date===td})[0];
       o+='<button class="btn sec" data-pt="tjop|'+esc(x.id)+'" style="width:100%;box-sizing:border-box;margin:0 0 8px;display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:right;flex-wrap:wrap;padding:12px 14px'+(op?';background:#E1F5EE;border:2px solid #0F6E56':'')+(function(){var c=lvCol(x.id,l);return c?';border-right:8px solid '+c:''})()+'"><span style="display:block;min-width:0"><span style="display:block;font-weight:800;font-size:18px;color:#2C2C2A">'+esc(x.name)+'</span>'+(lv?'<span style="display:block;font-size:13px;font-weight:400;color:#5F5E5A;margin-top:2px">'+esc(lvName(lv.k))+'</span>':'')+'</span><span style="display:flex;align-items:center;gap:8px;flex-shrink:0;font-size:13px;white-space:nowrap">'+(l?(l.rep?'<span style="color:#0F6E56;font-weight:700;font-size:15px">✓ تم اليوم</span>':'<span style="color:#A32D2D;font-weight:700;font-size:15px">عليه إعادة</span>'):'')+'<span style="color:#0F6E56;font-size:15px">'+(op?'▲':'▼')+'</span></span>'+(function(){var c=lvChip(x.id,l);return c?'<span style="flex:0 0 100%;display:block;text-align:right;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+c+'</span>':''})()+'</button>';
-      if(op){var lc="";try{var TL=todayLesson(x,td),RV=reviewFor(x,td);if(TL&&TL.free)lc='<div>يقرأ مع أمه، بدون منهج</div>';else if(TL&&TL.done)lc='<div class="ok">أتمّ المنهج</div>';else if(TL&&TL.nw)lc=(RV?'<div style="font-size:17px;margin-bottom:4px">📚 <b>المراجعة:</b> '+esc(RV.txt)+'</div>':'')+'<div style="font-size:17px">📖 <b>الدرس:</b> '+esc(dayText(TL.old,TL.nw))+'</div>'+'<div style="margin-top:8px;font-size:14px">'+(l?(l.rep?'<span class="ok">✓ أتمّ درس اليوم</span>':'<span class="no">عليه إعادة</span>'):'<span class="muted">لم يُسجَّل اليوم بعد</span>')+'</div>'}catch(e){}if(lc&&itTk(x.id)){o+='<div data-tjslot="'+esc(x.id)+'" style="height:420px;margin:-2px 0 6px;display:flex;align-items:center;justify-content:center;color:#5F5E5A;font-size:16px">⏳ لحظة…</div><button class="btn sec" data-tjmn="'+esc(x.id)+'" style="margin:0 0 12px">🖼️ صورة منهجيته للدورة كاملة</button>';return}
+      if(op){var lc="";try{var TL=todayLesson(x,td),RV=reviewFor(x,td);if(TL&&TL.free)lc='<div>يقرأ مع أمه، بدون منهج</div>';else if(TL&&TL.done)lc='<div class="ok">أتمّ المنهج</div>';else if(TL&&TL.nw)lc=(RV?'<div style="font-size:17px;margin-bottom:4px">📚 <b>المراجعة:</b> '+esc(RV.txt)+'</div>':'')+'<div style="font-size:17px">📖 <b>الدرس:</b> '+esc(dayText(TL.old,TL.nw))+'</div>'+'<div style="margin-top:8px;font-size:14px">'+(l?(l.rep?'<span class="ok">✓ أتمّ درس اليوم</span>':'<span class="no">عليه إعادة</span>'):'<span class="muted">لم يُسجَّل اليوم بعد</span>')+'</div>'}catch(e){}if(lc&&itTk(x.id)){o+='<div data-tjslot="'+esc(x.id)+'" style="height:420px;margin:-2px 0 6px;display:flex;align-items:center;justify-content:center;color:#5F5E5A;font-size:16px">⏳ لحظة…</div>';return}
         o+='<div class="card" style="margin:-4px 0 10px">'+(lc||'<p class="muted">لم يُحدَّد منهجه بعد.</p>');
-        if(lc){var N=nextLessons(x,td,4);if(N.length){o+='<div style="font-weight:600;margin:14px 0 4px">الدروس القادمة</div>';N.forEach(function(q){o+='<div class="row"><span>'+DAYN[dow(q.d)]+' <span class="muted">'+fmt(q.d)+'</span></span><span style="text-align:left"><b>'+esc(dayText(q.o,q.l))+'</b>'+(q.rv?'<br><small class="muted">المراجعة: '+esc(q.rv.txt)+'</small>':'')+'</span></div>'})}
-          o+='<button class="btn" data-tjmn="'+esc(x.id)+'" style="margin-top:12px;background:#1D9E75">🖼️ صورة منهجيته للدورة كاملة</button>'}
+        if(lc){o+=cycWk(x,td)}
         o+='</div>'}});
     return L.length?o:'<p class="muted" style="text-align:center">لا توجد أسماء.</p>'});
   return h};
