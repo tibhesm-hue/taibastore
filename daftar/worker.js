@@ -1997,7 +1997,7 @@ async function posJardApi(env, req, me, p, q) {
     const ex = doc.pairs.find(x => String(x.cc) === cc);
     if (o.del) { if (!me.owner) return json({ ok: false, err: "auth" }, 403); doc.pairs = doc.pairs.filter(x => !(String(x.cc) === cc && String(x.pc) === pc)); }
     else { if (!(n > 1 && n <= 5000)) return json({ ok: false, err: "n" }); if (ex && String(ex.pc) !== pc) { const wo = c.by.get(String(ex.pc)); return json({ ok: false, err: "used", name: wo ? String(wo[1] || "") : String(ex.pc) }); } if (doc.pairs.some(x => String(x.pc) === cc)) return json({ ok: false, err: "ispc" }); const rec = { cc, pc, n, by: me.name || me.email, at: Date.now() }; if (ex) Object.assign(ex, rec); else doc.pairs.push(rec); }
-    doc.at = Date.now(); await writeDoc(env, "stockq", "car", doc); return json({ ok: true, car: await jdCarOf(env, c, pc) });
+    doc.at = Date.now(); await writeDoc(env, "stockq", "car", doc); POSCAT = null; return json({ ok: true, car: await jdCarOf(env, c, pc), row: o.del ? null : [cc, (String(wp[1] || "").replace(/\s+/g, " ").trim() + " ×" + n).slice(0, 90), +wc[2] || 0] });
   }
   if (p === "/api/pos/jard/photo" && req.method === "POST") {
     const code = String(q.get("code") || "").trim().slice(0, 40), w = c.by.get(code), nm = (w ? String(w[1] || "") : String(q.get("name") || "")).replace(/\s+/g, " ").trim().slice(0, 120), un = me.name || me.email, now = Date.now();
