@@ -498,9 +498,30 @@
   }
   function jcARp() { try { if (!JC.cnt) return; var N = document.getElementById("jcN"), v = String(N.value || "").trim().replace(/[٠-٩]/g, function (d) { return d.charCodeAt(0) - 1632; }).replace(/[٫,]/g, "."), ok = v !== "" && !isNaN(+v) && +v >= 0, a = document.getElementById("jcAddP"), r = document.getElementById("jcRepP"); if (a) a.textContent = ok && +v > 0 ? "يصير " + Math.round((JC.rem + +v) * 1000) / 1000 : ""; if (r) r.textContent = ok ? "يصير " + +v : ""; } catch (e) { } }
   document.addEventListener("input", function (e) { if (e.target && e.target.id === "jcN") jcARp(); });
+  /* owner 9 Dec: the wholesale barcode of a piece item — scanned with the camera, with the number of pieces it holds */
+  function jcCar(L) {
+    var H = document.getElementById("jcCur"), B = document.getElementById("jcCar"); if (!H) return;
+    if (!L) { JC.car = null; if (B) { B.hidden = true; B.innerHTML = ""; } return; }
+    if (!B) { B = document.createElement("div"); B.id = "jcCar"; B.style.cssText = "margin-top:14px;border-top:1px dashed #9ca3af;padding-top:10px"; H.appendChild(B); }
+    JC.car = L; var own = document.body.classList.contains("sxOwn"), is = "padding:10px 8px;font-size:1.05em;border-radius:10px;min-width:0";
+    B.hidden = false; B.innerHTML = '<b>باركود الجملة لهذا الصنف</b>'
+      + L.map(function (x, i) { return '<div style="display:flex;gap:8px;align-items:center;background:#fff;border:1px solid var(--line,#e5e7eb);border-radius:10px;padding:8px 10px;margin-top:6px"><span style="flex:1;min-width:0"><span dir="ltr">' + esc(x.cc) + '</span>' + (x.name ? '<br><span class="small muted">' + esc(x.name) + '</span>' : '') + '</span><b>= ' + esc(x.n) + ' حبة</b>' + (own ? '<button type="button" class="btn sm ghost danger" data-jccd="' + i + '">حذف</button>' : '') + '</div>'; }).join("")
+      + '<div style="display:flex;gap:6px;margin-top:8px"><input type="text" id="jcCarC" inputmode="numeric" dir="ltr" placeholder="باركود الجملة" style="flex:1;' + is + '"><button type="button" class="btn" data-jccc style="flex:none;padding:10px 12px;border-radius:10px;font-weight:700">الكاميرا</button></div>'
+      + '<div style="display:flex;gap:6px;margin-top:6px;align-items:center"><span class="small" style="flex:1">عدد الحبات داخله</span><input type="text" id="jcCarN" inputmode="decimal" style="width:90px;text-align:center;font-weight:800;' + is + '"></div>'
+      + '<button type="button" class="btn ghost" data-jccs style="width:100%;margin-top:8px;padding:12px;border-radius:12px;font-weight:800">اربط الباركود</button><div class="small" id="jcCarS" style="margin-top:4px;color:#b91c1c"></div>';
+  }
+  function jcCarSend(body) {
+    var S0 = document.getElementById("jcCarS"), c0 = JC.c && JC.c.c; if (!c0 || JC.carBusy) return; JC.carBusy = 1; if (S0) S0.textContent = "";
+    fetch(jcQ("/api/jard/car"), { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(function (r) { return r.json(); }).then(function (j) {
+      if (!JC.c || JC.c.c !== c0) return;
+      if (j && j.ok) { jcCar(j.car || []); jcBeep(true); return; }
+      var m = { nf: "باركود الجملة غير مسجل في الأصناف — سجّل الصنف أولاً", same: "هذا باركود الحبة نفسه", n: "اكتب عدد الحبات (أكثر من 1)", ispc: "هذا الباركود صنف حبة له جملة مربوطة", auth: "الحذف للمالك فقط" }[j && j.err] || (j && j.err === "used" ? "مربوط بصنف آخر: " + (j.name || "") : "ما انحفظ، جرّب مرة ثانية");
+      var S1 = document.getElementById("jcCarS"); if (S1) S1.textContent = m;
+    }).catch(function () { var S2 = document.getElementById("jcCarS"); if (S2) S2.textContent = "تعذّر الاتصال، جرّب مرة ثانية"; }).then(function () { JC.carBusy = 0; });
+  }
   function jcPhCheck(code, name) {
-    JC.needPh = false; jcPhUi(false); var c0 = code; jcPrev(null);
-    jcGet("/api/jard/ph?code=" + encodeURIComponent(code) + "&name=" + encodeURIComponent(name || "")).then(function (j) { if (!JC.c || JC.c.c !== c0) return; if (j && j.ok && !j.has) jcPhUi(true); if (j && j.ok && j.cnt && !JC.c.nw) { jcPrev(j.cnt); if (JC.needPh) { var n9 = document.getElementById("jcN"); if (n9) n9.disabled = true; } } }).catch(function () { });
+    JC.needPh = false; jcPhUi(false); var c0 = code; jcPrev(null); jcCar(null);
+    jcGet("/api/jard/ph?code=" + encodeURIComponent(code) + "&name=" + encodeURIComponent(name || "")).then(function (j) { if (!JC.c || JC.c.c !== c0) return; if (j && j.ok && !j.has) jcPhUi(true); if (j && j.ok && !JC.c.nw) jcCar(j.car || []); if (j && j.ok && j.cnt && !JC.c.nw) { jcPrev(j.cnt); if (JC.needPh) { var n9 = document.getElementById("jcN"); if (n9) n9.disabled = true; } } }).catch(function () { });
   }
   function jcPhShot(f) {
     if (!f || !JC.c) return; var code = JC.c.c, nm = JC.c.n || "", S2 = document.getElementById("jcPhS"); if (S2) S2.textContent = "⏳ ترتفع الصورة…";
@@ -547,7 +568,7 @@
     if (JC.cam) { jcCamStop(); jcSt(""); return; }
     var w = document.getElementById("jcCamW"), v = document.getElementById("jcVid"); w.hidden = false; jcSt("⏳ يفتح الكاميرا…"); jm("camAsk"); var nd = 0;
     var done = false, busyS = false, lastS = 0, t0 = Date.now(), bd = null, rd = null;
-    var hit = function (code) { code = String(code || "").replace(/\s/g, ""); if (!code || done) return; done = true; jm("hit"); jcCamStop(); jcSt(""); document.getElementById("jcIn").value = code; jcFind(code); };
+    var hit = function (code) { code = String(code || "").replace(/\s/g, ""); if (!code || done) return; done = true; jm("hit"); jcCamStop(); jcSt(""); if (JC.camFor === "car") { JC.camFor = null; var ci = document.getElementById("jcCarC"); if (ci) { ci.value = code; jcBeep(true); var cn = document.getElementById("jcCarN"); if (cn) { cn.scrollIntoView({ block: "center" }); cn.focus(); } return; } } document.getElementById("jcIn").value = code; jcFind(code); };
     /* owner 29 Nov: «الباركود يكفي انه يقرا الرقم» — the live scan only reads the barcode number: the phone's own barcode reader on the video (no frame copies, no image sent to the server). The old loop (full-HD frames, ZXing ×2 and an upload every 3 s, 5 times a second) froze the new 4 GB phone. ZXing stays only for a phone without a barcode reader, on a small crop. */
     navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }).then(function (st0) {
       JC.cam = st0; jm("camOk"); v.srcObject = st0; v.play();
@@ -646,9 +667,12 @@
     
     if (t.closest("[data-jcph]")) { var fi2 = document.getElementById("jcPhF"); if (!fi2) { fi2 = document.createElement("input"); fi2.type = "file"; fi2.accept = "image/*"; fi2.setAttribute("capture", "environment"); fi2.id = "jcPhF"; fi2.style.display = "none"; fi2.addEventListener("change", function () { var f = fi2.files && fi2.files[0]; fi2.value = ""; if (f) jcPhShot(f); }); document.body.appendChild(fi2); } fi2.click(); return; }
     if (t.closest("[data-jcback]")) { jcClose(); return; }
-    if (t.closest("[data-jccam]")) { jcCam(); return; } if (t.closest("[data-jcphoto]")) { /* owner 29 Nov: every barcode read is live like «امسح بالكاميرا» */ if (!JC.cam) jcCam(); return; jcCamStop(); var fi = document.getElementById("jcFile"); if (!fi) { fi = document.createElement("input"); fi.type = "file"; fi.accept = "image/*"; fi.setAttribute("capture", "environment"); fi.id = "jcFile"; fi.style.display = "none"; document.body.appendChild(fi); fi.addEventListener("change", function () { var f = fi.files && fi.files[0]; fi.value = ""; if (f) jcRead(f); }); } fi.click(); return; }
+    if (t.closest("[data-jccam]")) { JC.camFor = null; jcCam(); return; } if (t.closest("[data-jcphoto]")) { /* owner 29 Nov: every barcode read is live like «امسح بالكاميرا» */ if (!JC.cam) jcCam(); return; jcCamStop(); var fi = document.getElementById("jcFile"); if (!fi) { fi = document.createElement("input"); fi.type = "file"; fi.accept = "image/*"; fi.setAttribute("capture", "environment"); fi.id = "jcFile"; fi.style.display = "none"; document.body.appendChild(fi); fi.addEventListener("change", function () { var f = fi.files && fi.files[0]; fi.value = ""; if (f) jcRead(f); }); } fi.click(); return; }
     if (t.closest("[data-jcfind]")) { jcFind(document.getElementById("jcIn").value); return; }
     if (t.closest("[data-jcsave]")) { jcSave(); return; }
+    if (t.closest("[data-jccc]")) { JC.camFor = "car"; if (!JC.cam) jcCam(); try { document.getElementById("jcCamW").scrollIntoView({ block: "center" }); } catch (e9) { } return; }
+    if (t.closest("[data-jccs]")) { var dg = function (v) { return String(v || "").trim().replace(/[٠-٩]/g, function (d) { return d.charCodeAt(0) - 1632; }).replace(/[٫,]/g, "."); }; jcCarSend({ pc: JC.c && JC.c.c, cc: dg(document.getElementById("jcCarC").value).replace(/\s/g, ""), n: +dg(document.getElementById("jcCarN").value) }); return; }
+    var cd = t.closest("[data-jccd]"); if (cd) { var pr = (JC.car || [])[+cd.dataset.jccd]; if (pr && confirm("حذف ربط باركود الجملة " + pr.cc + "؟")) jcCarSend({ pc: JC.c && JC.c.c, cc: pr.cc, del: 1 }); return; }
     if (t.closest("[data-jcadd]")) { jcSave("add"); return; } if (t.closest("[data-jcrep]")) { jcSave("rep"); return; }
     if (t.closest("[data-jcren]")) { var a = document.getElementById("jcName"), b = document.getElementById("jcNameIn"); a.hidden = true; b.hidden = false; b.focus(); t.closest("[data-jcren]").hidden = true; return; }
     var h = t.closest("[data-jch]"); if (h) { var x = JC.hits[+h.dataset.jch]; jcShow(x[0], x[1], false); return; }
