@@ -1699,6 +1699,18 @@ async function posRetApi(env, req, me, p, q, br, B) {
     const L = r.map(x => Object.assign(JSON.parse(x.data), { id: x.id }));
     return json({ ok: true, unseen: L.filter(x => !x.seen).length, list: L });
   }
+  /* owner 9 Dec: «أرجعه» — the owner takes back an item a cashier added (it leaves the POS catalogue and any wholesale link); the log line stays */
+  if (p === "/api/pos/itemlog/undo" && req.method === "POST") {
+    if (!me.owner) return json({ ok: false }, 403);
+    const o = await req.json().catch(() => ({})), id = String(o.id || ""), x = await env.DB.prepare("SELECT data FROM docs WHERE col='positem' AND id=?").bind(id).first(); if (!x) return json({ ok: false, err: "nf" });
+    const d = JSON.parse(x.data); if (d.k !== "new" || !d.code) return json({ ok: false, err: "kind" }); const code = String(d.code);
+    const nr = await env.DB.prepare("SELECT data FROM docs WHERE col='posnm' AND id='main'").first(); let no = {}; try { if (nr) no = JSON.parse(nr.data); } catch (e) { } no.n = no.n || {};
+    if (!no.n[code]) return json({ ok: false, err: "notnew" });
+    delete no.n[code]; if (no.m) delete no.m[code]; if (no.p) delete no.p[code]; if (no.pb) delete no.pb[code]; no.at = Date.now(); await writeDoc(env, "posnm", "main", no);
+    try { const cr = await env.DB.prepare("SELECT data FROM docs WHERE col='stockq' AND id='car'").first(); if (cr) { const doc = JSON.parse(cr.data), n0 = (doc.pairs || []).length; doc.pairs = (doc.pairs || []).filter(q => String(q.cc) !== code); if (doc.pairs.length !== n0) { doc.at = Date.now(); await writeDoc(env, "stockq", "car", doc); } } } catch (e) { }
+    POSCAT = null; d.seen = true; d.seenAt = Date.now(); d.undone = true; await writeDoc(env, "positem", id, d);
+    return json({ ok: true });
+  }
   if (p === "/api/pos/itemlog/seen" && req.method === "POST") {
     if (!me.owner) return json({ ok: false }, 403);
     const o = await req.json().catch(() => ({})), ids = o.all ? (((await env.DB.prepare("SELECT id FROM docs WHERE col='positem' AND json_extract(data,'$.seen')=0").all()).results) || []).map(x => x.id) : [String(o.id || "")];
@@ -1984,7 +1996,14 @@ async function posJardApi(env, req, me, p, q) {
   if (p === "/api/pos/jard/car" && req.method === "POST") {
     const o = await req.json().catch(() => ({})), pc = String(o.pc || "").trim().slice(0, 40), wp = c.by.get(pc), n = Math.round((+o.n || 0) * 1000) / 1000;
     let wc = c.by.get(String(o.cc || "").trim().slice(0, 40)); if (!wc) { const z = String(o.cc || "").trim().replace(/^0+/, ""); if (z) for (const x of c.by.values()) if (String(x[0]).replace(/^0+/, "") === z) { wc = x; break; } }
-    if (!wp) return json({ ok: false, err: "pc" });
+    /* owner 9 Dec («ينضاف، لكنه يجيني وأنا أقدر أرجعه»): the piece barcode is not registered — the pack is added with the name and price the cashier types so he can sell it, it is flagged to the owner («الجديد» + alerts) and the owner can take it back */
+    if (!wp) { const nmP = String(o.name || "").replace(/\s+/g, " ").trim().slice(0, 80), ppP = Math.round((+o.p || 0) * 100) / 100, rawP = String(o.cc || "").trim(), nowP = Date.now(), unP = me.name || me.email;
+      if (wc || o.del || nmP.length < 2 || !(ppP > 0 && ppP <= 5000) || !/^\d{6,14}$/.test(rawP) || !(n > 1 && n <= 5000)) return json({ ok: false, err: "pc" });
+      const nrP = await env.DB.prepare("SELECT data FROM docs WHERE col='posnm' AND id='main'").first(); let noP = { m: {} }; try { if (nrP) noP = JSON.parse(nrP.data); } catch (e) { } noP.n = noP.n || {};
+      noP.n[rawP] = [rawP, nmP, ppP, 0, 0, 0, ppP]; noP.at = nowP; await writeDoc(env, "posnm", "main", noP); POSCAT = null;
+      try { await writeDoc(env, "positem", "e" + nowP.toString(36) + "w" + Math.random().toString(36).slice(2, 5), { code: rawP, u: unP, by: me.email || "", br: "shop", day: posDay(nowP), t: posTime(nowP), at: nowP, seen: false, k: "new", n1: nmP, p1: ppP, ws: { pc, n } }); } catch (e) { }
+      try { const ad = await env.DB.prepare("SELECT data FROM docs WHERE col='diag' AND id='alerts'").first(); let a0 = {}; try { if (ad) a0 = JSON.parse(ad.data); } catch (e) { } const items = (a0.items || []).slice(); items.unshift({ at: nowP, t: "جملة انضافت بدون حبة مسجلة: " + nmP + " (" + rawP + " ×" + n + ") بسعر " + ppP + " — باركود الحبة " + pc + " — من " + unP + " — ترجعها من «الجديد»" }); a0.items = items.slice(0, 200); await writeDoc(env, "diag", "alerts", a0); } catch (e) { }
+      return json({ ok: true, row: [rawP, nmP, ppP], pend: true }); }
     /* owner 9 Dec: a wholesale barcode that is not registered is registered here — the piece item's name with «×N», and the sale price the cashier types (suggested: piece price × N) */
     if (!wc) { const raw = String(o.cc || "").trim(), nmN = (String(wp[1] || "").replace(/\s+/g, " ").trim() + " ×" + n).slice(0, 80), sp = Math.round((+wp[2] || 0) * n * 100) / 100, /* owner 9 Dec: «السعر ينحسب على حسب العدد» — the wholesale price is the piece price × N, worked out here; the cashier types it only when the piece item has no price */ pp = sp > 0 && sp <= 5000 ? sp : Math.round((+o.p || 0) * 100) / 100, now0 = Date.now(), un0 = me.name || me.email;
       if (o.del) return json({ ok: false, err: "nf" }); if (!/^\d{6,14}$/.test(raw)) return json({ ok: false, err: "bc" }); if (!(n > 1 && n <= 5000)) return json({ ok: false, err: "n" });
