@@ -1028,7 +1028,9 @@
       else if (NB.g === "M") nbGo("D");
     } catch (e) { }
     nbBody();
-    var n = 0, n1 = 0, n2 = 0, n3 = 0, okN = 0; tk("nb.xp", function () { n1 = cwXpList().length || 0; okN++; }); tk("nb.sk", function () { n2 = skWarnN() || 0; okN++; }); tk("nb.lb", function () { n3 = lbCount() || 0; okN++; }); if (okN === 3) n = n1 + n2 + n3; pvBadge(it, n);
+    /* 9 Dec: the three counts behind the «الأصناف» badge are refreshed every 5 s, not on every tick — the expiry count walks all 1,759 expiry records (it was run every second, and 7 times a second while the page starts) */
+    if (!(Date.now() - (NB.cAt || 0) < 5000)) { var n1 = 0, n2 = 0, n3 = 0, okN = 0; tk("nb.xp", function () { n1 = cwXpList().length || 0; okN++; }); tk("nb.sk", function () { n2 = skWarnN() || 0; okN++; }); tk("nb.lb", function () { n3 = lbCount() || 0; okN++; }); NB.cN = okN === 3 ? n1 + n2 + n3 : 0; if (okN === 3) NB.cAt = Date.now(); }
+    pvBadge(it, NB.cN || 0);
   }
   function nbMore() {
     var R = document.getElementById("tab-rew"); if (!R || document.getElementById("moreBox")) return;
