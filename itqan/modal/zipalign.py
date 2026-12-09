@@ -42,7 +42,15 @@ def word_bounds(words, exp):
     return b
 
 
-def align(E, H):
+def align(E, H, loose=None):
+    """loose: فهارس وحدات آخر الآية؛ تُقبل بأي حركة لأن القارئ قد يصل الآية بما بعدها."""
+    if loose:
+        E = list(E); H0 = H; L = set(loose)
+        def eq(i, j):
+            return E[i] == H[j] or (i in L and H[j][:1] == E[i][:1])
+    else:
+        def eq(i, j):
+            return E[i] == H[j]
     n, m = len(E), len(H)
     INF = 10 ** 9
     D = [[INF] * (m + 1) for _ in range(n + 1)]
@@ -53,7 +61,7 @@ def align(E, H):
                 continue
             c = INF
             if i and j:
-                c = D[i - 1][j - 1] + (0 if E[i - 1] == H[j - 1] else 1)
+                c = D[i - 1][j - 1] + (0 if eq(i - 1, j - 1) else 1)
             if i:
                 c = min(c, D[i - 1][j] + 1)
             if j:
@@ -63,8 +71,8 @@ def align(E, H):
     ops = [None] * n
     i, j = end, m
     while i > 0 or j > 0:
-        if i and j and D[i][j] == D[i - 1][j - 1] + (0 if E[i - 1] == H[j - 1] else 1):
-            ops[i - 1] = ("ok", None) if E[i - 1] == H[j - 1] else ("sub", H[j - 1]); i -= 1; j -= 1
+        if i and j and D[i][j] == D[i - 1][j - 1] + (0 if eq(i - 1, j - 1) else 1):
+            ops[i - 1] = ("ok", None) if eq(i - 1, j - 1) else ("sub", H[j - 1]); i -= 1; j -= 1
         elif i and D[i][j] == D[i - 1][j] + 1:
             ops[i - 1] = ("del", None); i -= 1
         else:
@@ -117,7 +125,7 @@ def judge(E, H, bounds):
     return {"w": w, "errs": errs, "end": end}
 
 
-def judge_multi(E, Hs, bounds, need=2):
+def judge_multi(E, Hs, bounds, need=2, loose=None):
     """حكم مجمَّع من عدة سماعات للصوت نفسه (سرعات مختلفة): الوحدة صحيحة إن طابقت في أي سماع،
     ومخالِفة فقط إن خالفت في سماعين فأكثر ولم تطابق في أي سماع؛ وإلا فهي «لم تُسمع»."""
     E0 = E
@@ -127,7 +135,7 @@ def judge_multi(E, Hs, bounds, need=2):
     for H in Hs:
         H = [nt(x) for x in H]
         if H:
-            R.append(align(E, H))
+            R.append(align(E, H, loose))
     if not R:
         return {"w": ["p"] * len(bounds), "errs": [], "end": 0}
     end = max(e for e, _ in R)
