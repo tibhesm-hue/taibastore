@@ -3674,5 +3674,8 @@ OACT.wlset=function(){var A=itAuth(),v=itV("wlmin");itCall("wlset",{e:A.e,h:A.h,
 if(typeof oaPanel==="function"){var _oa=oaPanel;oaPanel=function(){var x=_oa.apply(this,arguments);try{if(OA.d)x+=wlBox()}catch(e){}return x}}
 })();
 
-</script></body>
+</script><script>/* 10 Dec owner («ليش ما يتحمل أول ما يدخل الطالب»): تنزيل نموذج Tilawa (25 م.ب) في الخلفية بعد دخول البرنامج فيصير في ذاكرة المتصفح قبل صفحة التسجيل؛ مرة كل 3 أيام لكل جوال، وبلا تحميل مع توفير البيانات */
+(function(){setTimeout(function(){try{var C=navigator.connection;if(C&&C.saveData)return;if(!itAuth())return;var K="tajtwwarm",L=+localStorage.getItem(K)||0;if(Date.now()-L<3*864e5)return;localStorage.setItem(K,String(Date.now()));import("https://esm.sh/@tilawa/core@2.3.0/web?deps=onnxruntime-web@1.30.0").then(function(m){return m.createTilawa({tier:"lite",telemetry:false})}).catch(function(){try{localStorage.removeItem(K)}catch(e){}})}catch(e){}},9000)})();
+</script>
+</body>
 </html>
