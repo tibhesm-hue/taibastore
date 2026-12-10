@@ -21,6 +21,19 @@ class MainActivity : Activity() {
         @JavascriptInterface fun sync(json: String) { Prefs.save(this@MainActivity, json); Scheduler.schedule(this@MainActivity); PrayerWidget.refresh(this@MainActivity) }
         @JavascriptInterface fun openSound() { runOnUiThread { startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)) } }
         @JavascriptInterface fun test() { Notifier.show(this@MainActivity, "a_d", "تنبيه تجريبي", "هذا صوت تنبيه الأذان في جوالك", 999) }
+        /* 10 Dec owner («تعذّر إرسال الصورة… هذا بالتطبيق»): متصفح التطبيق لا يدعم مشاركة الصور، فتُشارك صورة الإنجاز من التطبيق نفسه إلى الواتساب */
+        @JavascriptInterface fun shareImage(b64: String, name: String): Boolean {
+            return try {
+                val bytes = android.util.Base64.decode(b64.substringAfter(","), android.util.Base64.DEFAULT)
+                val dir = java.io.File(cacheDir, "share"); dir.mkdirs()
+                val f = java.io.File(dir, name.replace(Regex("[^A-Za-z0-9._-]"), "").ifEmpty { "injaz.png" })
+                f.writeBytes(bytes)
+                val uri = androidx.core.content.FileProvider.getUriForFile(this@MainActivity, "com.istithkar.app.share", f)
+                val i = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                runOnUiThread { startActivity(Intent.createChooser(i, "أرسل الإنجاز").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) }
+                true
+            } catch (e: Exception) { false }
+        }
         @JavascriptInterface fun openTone(ch: String) { runOnUiThread { pickTone(ch.replace(Regex("[^a-z_]"), "")) } }
     }
 
