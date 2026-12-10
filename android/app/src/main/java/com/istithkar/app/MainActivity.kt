@@ -35,6 +35,8 @@ class MainActivity : Activity() {
             } catch (e: Exception) { false }
         }
         @JavascriptInterface fun openTone(ch: String) { runOnUiThread { pickTone(ch.replace(Regex("[^a-z_]"), "")) } }
+        /* 11 Dec owner («التدوير خله تلقائي داخل الآيات حتى لو ما حط تدوير تلقائي»): داخل المصحف يتبع حساس الجوال ولو كان التدوير مقفلاً */
+        @JavascriptInterface fun autoRotate(on: Boolean) { runOnUiThread { requestedOrientation = if (on) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED } }
     }
 
     override fun onCreate(b: Bundle?) {
