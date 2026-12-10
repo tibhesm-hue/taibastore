@@ -1,8 +1,9 @@
-/* v5: + ملفات المطابقة بلا نت. v4: الصفحة تُجلب من الشبكة دائماً حتى يصل كل تحديث فوراً؛ وإذا تأخر النت أكثر من ثانية ونصف تُفتح آخر نسخة محفوظة بدل التعليق */
+/* v6: + ملفات Tilawa (esm.sh وغيره) تُحفظ بلا نت. v5: + ملفات المطابقة بلا نت. v4: الصفحة تُجلب من الشبكة دائماً حتى يصل كل تحديث فوراً؛ وإذا تأخر النت أكثر من ثانية ونصف تُفتح آخر نسخة محفوظة بدل التعليق */
 const C='itq-pages';
 self.addEventListener('install',e=>self.skipWaiting());
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
-self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET')return;const u=new URL(r.url);if(u.origin!==location.origin)return;
+self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET')return;const u=new URL(r.url);/* v6 (10 Dec owner «حتى ما يحتاج نت وهو يقرأ»): مكتبة Tilawa ونموذجها وملفات تشغيله تُحفظ في الجوال أول مرة وتُقرأ منه بعدها، فتعمل القراءة الحية بلا نت */
+  if(u.origin!==location.origin){if(/(^|\.)(esm\.sh|cdn\.jsdelivr\.net|unpkg\.com|huggingface\.co|hf\.co|tilawa\.dev)$/.test(u.hostname)&&!r.headers.get('range')){e.respondWith((async()=>{const c=await caches.open('itq-ext');const o=await c.match(r.url);if(o)return o;const res=await fetch(r);if(res&&(res.ok||res.type==='opaque'))try{await c.put(r.url,res.clone())}catch(x){}return res})())}return}
   /* v5 (6 Dec owner «تحمله بلا نت»): ملفات ترتيل ومكتبته ونصوص السور تُحفظ في الجوال وتُقرأ منه، فتعمل المطابقة بلا نت */
   if(/\/itqan\/rec\/(lib|m|q)\//.test(u.pathname)){e.respondWith((async()=>{const c=await caches.open('itq-dev');const k=u.origin+u.pathname;const o=await c.match(k);if(o)return o;const res=await fetch(r);if(res&&res.ok)try{await c.put(k,res.clone())}catch(x){}return res})());return}
   if(!(r.mode==='navigate'||/\.html$/.test(u.pathname)||u.pathname.endsWith('/')))return;
