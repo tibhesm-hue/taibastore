@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>مسابقة تاج الوقار</title>
+<title>استذكار</title>
 <style data-own="1">
 *{box-sizing:border-box}
 body{margin:0;background:#f6f5f1;color:#222;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;font-size:16px;line-height:1.6}
@@ -65,7 +65,7 @@ select,input[type=text],input[type=number]{width:100%;padding:9px;border:1px sol
 <style>a.lb{display:block;text-align:center;background:#F1EFE8;color:#2C2C2A!important;border-radius:12px;padding:12px 10px;text-decoration:none!important;font-weight:600;font-size:16px!important}a.lbs{display:inline-block;background:#F1EFE8;color:#2C2C2A!important;border-radius:10px;padding:5px 12px;text-decoration:none!important;font-weight:600;line-height:1.5}a.rd{background:#FCEBEB!important;color:#A32D2D!important;border:1.5px solid #F09595}a.gw{background:rgba(255,255,255,.2)!important;color:#fff!important}</style><style id="nolinks">/* owner 22 Nov: no underlined text links; every link looks like a small button */a:not(.btn):not(.lb):not(.lbs):not([style*="text-decoration:none"]):not([style*="text-decoration: none"]):not([data-tjslot]){display:inline-block;text-decoration:none!important;background:#F1EFE8;border:1px solid #DDD9CE;border-radius:10px;padding:6px 12px;margin:3px 2px;font-size:14px;line-height:1.5}</style></head>
 <body>
 <div class="wrap" data-own="1">
-<h1>مسابقة تاج الوقار</h1>
+<h1>استذكار</h1>
 <div class="nav" id="nav"></div>
 <div id="cd"></div>
 <div id="note"></div>
@@ -111,7 +111,7 @@ window.__tjPub=function(){if(typeof EDITOR==="undefined"||EDITOR)return;var D=C;
 (function(){try{if(/(?:^|[#&])ent=1/.test(location.hash||"")){window.__EMB=1;var st=document.createElement("style");st.textContent="body{background:#fff}.wrap>h1,#nav,#cd{display:none!important}.wrap{padding:2px 0 0!important;max-width:none!important}#view>.card{border:0!important;padding:0!important;margin:0 0 8px!important}.card .card{padding:6px 2px!important;margin:0!important;border:0!important;background:transparent!important}html,body{overflow:hidden}body>div[style*=\"30px 16px\"]{display:none!important}";document.head.appendChild(st)}}catch(e){}})();
 (function(){try{var m=/(?:^|[#&])ia=([^&]+)/.exec(location.hash||"");if(m){var p=decodeURIComponent(m[1]).split("|");if(p.length===2&&/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(p[0])&&/^[0-9a-f]{64}$/.test(p[1]))window.__IA={e:p[0].toLowerCase(),h:p[1]};history.replaceState(null,"",location.pathname+location.search)}}catch(e){}})();
 var PUBLIC=true,pubAt="",EDITOR=false,artCap=null,pubTimer=null,lastSnap="";
-var TPL=(function(){try{var h='<!DOCTYPE html>\n<html lang="ar" dir="rtl">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>مسابقة تاج الوقار</title>\n'+document.querySelector('style[data-own]').outerHTML+'\n</head>\n<body>\n'+document.querySelector('.wrap[data-own]').outerHTML+'\n';
+var TPL=(function(){try{var h='<!DOCTYPE html>\n<html lang="ar" dir="rtl">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>استذكار</title>\n'+document.querySelector('style[data-own]').outerHTML+'\n</head>\n<body>\n'+document.querySelector('.wrap[data-own]').outerHTML+'\n';
   var S=document.querySelectorAll('script[data-own]'),out=[];for(var i=0;i<S.length;i++)out.push(S[i].id==="snap"?"@@SNAP@@":S[i].outerHTML);return h+out.join("\n")+'\n</body>\n</html>\n'}catch(e){return ""}})();
 var LINK="https://claude.ai/artifact/PkvtU66b9ku9iAyDE9Enuv";
 var DEF={weeks:5,start:"2026-10-24",trackFrom:"2026-11-07",levels:[{k:"أ",parts:2,max:75,rv:3,sec:50},{k:"ب",parts:3,max:50,rv:2,sec:40},{k:"ج",parts:5,max:25,rv:1,sec:30},{k:"د-أ",parts:5,max:20,rv:1},{k:"د-ب",parts:10,max:15,rv:1/3},{k:"د-ج",parts:30,max:10,rv:0.2}],cycleDays:25,rep:1,time:1,mRec:100,mNo:50,mDist:200,gPer:75,encName:"أم عبدالله",eRec:40,eNo:20,eWd:80,gWd:75,pFull:50,p1:30,p2:20,p3:10,pStep:5,mLoss:5,listenReps:5,rspp:50,minspp:50,revReps:5,lesReps:35,wpm:30};
