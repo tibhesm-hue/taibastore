@@ -26,7 +26,7 @@ class MainActivity : Activity() {
         super.onCreate(b)
         Notifier.channels(this)
         val need = ArrayList<String>()
-        for (p in listOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.RECORD_AUDIO)) if (checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) need.add(p)
+        for (p in listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.RECORD_AUDIO)) if (checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) need.add(p)
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) need.add(Manifest.permission.POST_NOTIFICATIONS)
         if (need.isNotEmpty()) ActivityCompat.requestPermissions(this, need.toTypedArray(), 1)
         web = WebView(this)
@@ -47,10 +47,21 @@ class MainActivity : Activity() {
             override fun onGeolocationPermissionsShowPrompt(o: String, cb: GeolocationPermissions.Callback) { cb.invoke(o, true, false) }
         }
         web.loadUrl(URL)
+        if (need.isEmpty()) askExact()
+        Scheduler.schedule(this)
+    }
+
+    /* 10 Dec owner («في مشكلة بصلاتي»): نافذة المنبّهات الدقيقة كانت تفتح فوق طلب إذن الموقع فيضيع؛ الآن بعد الإذن، وتُعاد الصفحة لتأخذ الموقع */
+    private fun askExact() {
         if (Build.VERSION.SDK_INT >= 31 && !getSystemService(AlarmManager::class.java).canScheduleExactAlarms()) {
             try { startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName"))) } catch (e: Exception) {}
         }
-        Scheduler.schedule(this)
+    }
+
+    override fun onRequestPermissionsResult(code: Int, perms: Array<out String>, res: IntArray) {
+        super.onRequestPermissionsResult(code, perms, res)
+        if (perms.indices.any { (perms[it] == Manifest.permission.ACCESS_FINE_LOCATION || perms[it] == Manifest.permission.ACCESS_COARSE_LOCATION) && res[it] == PackageManager.PERMISSION_GRANTED }) web.reload()
+        askExact()
     }
 
     override fun onResume() { super.onResume(); Scheduler.schedule(this); PrayerWidget.refresh(this) }
