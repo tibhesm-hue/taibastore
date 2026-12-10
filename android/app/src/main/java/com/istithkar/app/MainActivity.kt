@@ -19,7 +19,8 @@ class MainActivity : Activity() {
     inner class Bridge {
         @JavascriptInterface fun sync(json: String) { Prefs.save(this@MainActivity, json); Scheduler.schedule(this@MainActivity); PrayerWidget.refresh(this@MainActivity) }
         @JavascriptInterface fun openSound() { runOnUiThread { startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)) } }
-        @JavascriptInterface fun test() { Notifier.show(this@MainActivity, "a", "تنبيه تجريبي", "هذا صوت تنبيه الأذان في جوالك", 999) }
+        @JavascriptInterface fun test() { Notifier.show(this@MainActivity, "a_d", "تنبيه تجريبي", "هذا صوت تنبيه الأذان في جوالك", 999) }
+        @JavascriptInterface fun openTone(ch: String) { runOnUiThread { Notifier.channels(this@MainActivity); try { startActivity(Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName).putExtra(Settings.EXTRA_CHANNEL_ID, "itq_" + ch.replace(Regex("[^a-z_]"), ""))) } catch (e: Exception) { startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)) } } }
     }
 
     override fun onCreate(b: Bundle?) {

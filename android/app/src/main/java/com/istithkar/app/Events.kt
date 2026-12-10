@@ -15,11 +15,11 @@ object Events {
                 val n = NM[k]!!
                 if (p.isOn(k)) {
                     if (k == "s") out.add(Ev(T[k]!! + p.offMin("s") * 60000L, "n", "الشروق الآن", ""))
-                    else out.add(Ev(T[k]!!, "a", "حان وقت صلاة $n", "حيّ على الصلاة"))
+                    else out.add(Ev(T[k]!!, "a_$k", "حان وقت صلاة $n", "حيّ على الصلاة"))
                 }
                 if (k != "s") {
                     val iqm = p.iqMin(k)
-                    if (p.iqOn(k) && iqm > 0) out.add(Ev(T[k]!! + iqm * 60000L, "q", "إقامة صلاة $n", "قد قامت الصلاة"))
+                    if (p.iqOn(k) && iqm > 0) out.add(Ev(T[k]!! + iqm * 60000L, "q_$k", "إقامة صلاة $n", "قد قامت الصلاة"))
                     val pr = p.preMin(k)
                     if (pr > 0) out.add(Ev(T[k]!! - pr * 60000L, "p", "اقترب وقت صلاة $n", "بقي $pr دقيقة على الأذان"))
                     // نقاط تغيّر الودجت: بعد الإقامة وبعد ساعة من الأذان
