@@ -32,7 +32,7 @@ class MainActivity : Activity() {
         web = WebView(this)
         setContentView(web)
         val s = web.settings
-        s.javaScriptEnabled = true; s.domStorageEnabled = true; s.mediaPlaybackRequiresUserGesture = false; s.setGeolocationEnabled(true)
+        s.javaScriptEnabled = true; s.domStorageEnabled = true; s.mediaPlaybackRequiresUserGesture = false; s.setGeolocationEnabled(true); s.textZoom = 100 /* 10 Dec owner («الكتابة كبيرة»): لا يكبّر الخط مع تكبير خط الجوال */
         s.userAgentString = s.userAgentString + " IstithkarApp"
         web.addJavascriptInterface(Bridge(), "AndroidPrayer")
         web.webViewClient = object : WebViewClient() {
