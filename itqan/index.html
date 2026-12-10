@@ -3113,7 +3113,7 @@ function oaUse(){var K="";try{K=localStorage.getItem("tajut")||""}catch(e){}var 
   ps=function(n){var a=T.t+T.q;return a?Math.round(100*n/a)+"٪ من التصحيح":""},sn="";
  if(D.since){var q=D.since.split("-");sn=+q[2]+"/"+ +q[1]+"/"+q[0]}
  var h=hd+sel+'<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">'+U(T.t,"ت","Tilawa · "+ps(T.t),'#E1F5EE')+U(T.q,"ق","«قريب» · "+ps(T.q),'#FAEEDA')+U(T.h,"ح","فحص الحركات","#EEEDFE")+'</div>'
-  +'<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:8px">'+U(D.lt,"فحوصات الحروف","")+U(D.hk,"فحوصات الحركات","")+U(oaTm(T.ms),"وقت الخادم","للحركات")+'</div>';
+  +'<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:8px">'+U(D.lt,"فحوصات الحروف","")+U(D.hk,"فحوصات الحركات","تكلفة ≥ $"+(D.hk*0.0006).toFixed(2))+U(oaTm(T.ms),"وقت الخادم","للحركات")+'</div>';
  h+='<div style="margin:14px 2px 6px"><b style="font-size:15px">لكل طالب</b> <span style="font-size:13px;color:#5F5E5A">'+D.n+' طالباً</span></div>';
  if(!D.st.length)h+='<div class="muted" style="text-align:center;padding:6px">لا توجد محاولات في هذه الفترة</div>';
  else h+=D.st.map(function(x){return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;border:1.5px solid #D3D1C7;border-radius:12px;padding:8px 10px;margin-bottom:6px"><b style="font-size:15px">'+esc(x.nm||("طالب "+String(x.s).slice(0,5)))+'</b><span style="font-size:14px" dir="ltr">ت '+x.t+' · ق '+x.q+' · ح '+x.h+'</span></div>'}).join("");
