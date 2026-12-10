@@ -5,6 +5,7 @@ import android.app.Activity
 import android.app.AlarmManager
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -20,7 +21,7 @@ class MainActivity : Activity() {
         @JavascriptInterface fun sync(json: String) { Prefs.save(this@MainActivity, json); Scheduler.schedule(this@MainActivity); PrayerWidget.refresh(this@MainActivity) }
         @JavascriptInterface fun openSound() { runOnUiThread { startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)) } }
         @JavascriptInterface fun test() { Notifier.show(this@MainActivity, "a_d", "تنبيه تجريبي", "هذا صوت تنبيه الأذان في جوالك", 999) }
-        @JavascriptInterface fun openTone(ch: String) { runOnUiThread { Notifier.channels(this@MainActivity); try { startActivity(Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName).putExtra(Settings.EXTRA_CHANNEL_ID, "itq_" + ch.replace(Regex("[^a-z_]"), ""))) } catch (e: Exception) { startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)) } } }
+        @JavascriptInterface fun openTone(ch: String) { runOnUiThread { pickTone(ch.replace(Regex("[^a-z_]"), "")) } }
     }
 
     override fun onCreate(b: Bundle?) {
@@ -50,6 +51,27 @@ class MainActivity : Activity() {
         web.loadUrl(URL)
         if (need.isEmpty()) askExact()
         Scheduler.schedule(this)
+    }
+
+    private var toneFor: String? = null
+    private fun pickTone(id: String) {
+        toneFor = id
+        val i = Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALL)
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "اختر النغمة")
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, true)
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+        try { startActivityForResult(i, 77) } catch (e: Exception) {
+            startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+        }
+    }
+    @Deprecated("result") override fun onActivityResult(req: Int, res: Int, data: Intent?) {
+        super.onActivityResult(req, res, data)
+        val id = toneFor ?: return
+        if (req != 77 || res != RESULT_OK || data == null) return
+        @Suppress("DEPRECATION") val u: Uri? = data.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+        Notifier.setTone(this, id, u?.toString())
+        android.widget.Toast.makeText(this, "تم حفظ النغمة", android.widget.Toast.LENGTH_SHORT).show()
     }
 
     /* 10 Dec owner («في مشكلة بصلاتي»): نافذة المنبّهات الدقيقة كانت تفتح فوق طلب إذن الموقع فيضيع؛ الآن بعد الإذن، وتُعاد الصفحة لتأخذ الموقع */

@@ -18,13 +18,28 @@ object Notifier {
         for ((k, v) in PN) m["q_$k"] = "إقامة $v"
         m["p"] = "قبل الأذان"; m["n"] = "الشروق ونصف الليل والثلث الأخير"; m
     }
+    /* 10 Dec owner («كيف أختار النغمة» — جوال هونر لا يُظهر خيار الصوت في إعدادات القناة): النغمة تُختار من داخل التطبيق، وتُحفظ، وتُنشأ القناة من جديد بالنغمة المختارة */
+    private fun sp(c: Context) = c.getSharedPreferences("tones", 0)
+    fun cid(c: Context, id: String): String { val v = sp(c).getInt("v_$id", 0); return if (v == 0) "itq_$id" else "itq_${id}_$v" }
+    fun setTone(c: Context, id: String, uri: String?) {
+        val m = c.getSystemService(NotificationManager::class.java)
+        try { m.deleteNotificationChannel(cid(c, id)) } catch (e: Exception) {}
+        val v = sp(c).getInt("v_$id", 0) + 1
+        sp(c).edit().putInt("v_$id", v).putString("u_$id", uri ?: "-").apply()
+        channels(c)
+    }
     fun channels(c: Context) {
         val m = c.getSystemService(NotificationManager::class.java)
         for ((id, name) in CH) {
-            if (m.getNotificationChannel("itq_$id") == null) {
-                val ch = NotificationChannel("itq_$id", name, NotificationManager.IMPORTANCE_HIGH)
+            val chId = cid(c, id)
+            if (m.getNotificationChannel(chId) == null) {
+                val ch = NotificationChannel(chId, name, NotificationManager.IMPORTANCE_HIGH)
                 ch.enableVibration(true); ch.vibrationPattern = longArrayOf(0, 300, 120, 300)
-                if (id == "a_f") ch.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM), AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                val u = sp(c).getString("u_$id", null)
+                val alarm = AudioAttributes.Builder().setUsage(if (id.startsWith("a_")) AudioAttributes.USAGE_ALARM else AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+                if (u == "-") ch.setSound(null, null)
+                else if (u != null) ch.setSound(android.net.Uri.parse(u), alarm)
+                else if (id == "a_f") ch.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM), alarm)
                 m.createNotificationChannel(ch)
             }
         }
@@ -33,7 +48,7 @@ object Notifier {
     fun show(c: Context, type: String, title: String, body: String, id: Int) {
         channels(c)
         val pi = PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val n = NotificationCompat.Builder(c, "itq_$type").setSmallIcon(R.drawable.ic_stat).setContentTitle(title).setContentText(body)
+        val n = NotificationCompat.Builder(c, cid(c, type)).setSmallIcon(R.drawable.ic_stat).setContentTitle(title).setContentText(body)
             .setPriority(NotificationCompat.PRIORITY_HIGH).setAutoCancel(true).setContentIntent(pi).setCategory(NotificationCompat.CATEGORY_REMINDER).build()
         try { c.getSystemService(NotificationManager::class.java).notify(id, n) } catch (e: SecurityException) {}
     }
