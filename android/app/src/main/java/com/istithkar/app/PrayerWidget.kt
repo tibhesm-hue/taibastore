@@ -1,0 +1,57 @@
+package com.istithkar.app
+
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.os.SystemClock
+import android.widget.RemoteViews
+import java.time.LocalDate
+import java.time.chrono.HijrahDate
+import java.time.temporal.ChronoField
+import java.util.Calendar
+
+class PrayerWidget : AppWidgetProvider() {
+    override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) { refresh(c); Scheduler.schedule(c) }
+
+    companion object {
+        private val DAYS = arrayOf("الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت")
+        fun refresh(c: Context) {
+            val m = AppWidgetManager.getInstance(c)
+            val ids = m.getAppWidgetIds(ComponentName(c, PrayerWidget::class.java))
+            if (ids.isEmpty()) return
+            val rv = RemoteViews(c.packageName, R.layout.widget_prayer)
+            rv.setOnClickPendingIntent(R.id.root, PendingIntent.getActivity(c, 1, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+            val p = Prefs.load(c)
+            if (p == null) { rv.setTextViewText(R.id.w_label, "افتح استذكار لتحديد موقعك"); rv.setTextViewText(R.id.w_sub, ""); rv.setTextViewText(R.id.w_date, ""); m.updateAppWidget(ids, rv); return }
+            val now = System.currentTimeMillis()
+            val tz = p.tz
+            val d0 = PrayerCalc.dayTimes(now - Events.DAY, tz, p.lat, p.lng)
+            val d1 = PrayerCalc.dayTimes(now, tz, p.lat, p.lng)
+            val d2 = PrayerCalc.dayTimes(now + Events.DAY, tz, p.lat, p.lng)
+            val ev = listOf("i" to d0["i"]!!, "f" to d1["f"]!!, "d" to d1["d"]!!, "a" to d1["a"]!!, "m" to d1["m"]!!, "i" to d1["i"]!!, "f" to d2["f"]!!)
+            var prev: Pair<String, Long>? = null; var nxt: Pair<String, Long>? = null
+            for (e in ev) { if (e.second <= now) prev = e else { nxt = e; break } }
+            var mode = "to"; var k = nxt!!.first; var at = nxt.second; var t = nxt.second
+            if (prev != null) {
+                val iq = p.iqMin(prev.first)
+                if (iq > 0 && p.iqOn(prev.first) && now < prev.second + iq * 60000L) { mode = "iq"; k = prev.first; at = prev.second; t = prev.second + iq * 60000L }
+                else if (now < prev.second + 3600000L) { mode = "since"; k = prev.first; at = prev.second; t = prev.second }
+            }
+            val n = Events.NM[k]!!
+            rv.setTextViewText(R.id.w_label, (if (mode == "iq") "بقي على إقامة " else if (mode == "since") "مضى على أذان " else "بقي على أذان ") + n)
+            val base = if (mode == "since") SystemClock.elapsedRealtime() - (now - t) else SystemClock.elapsedRealtime() + (t - now)
+            rv.setChronometerCountDown(R.id.w_chr, mode != "since")
+            rv.setChronometer(R.id.w_chr, base, null, true)
+            val cal = Calendar.getInstance(); fun hm(ms: Long): String { val x = Calendar.getInstance(); x.timeInMillis = ms; return "${x.get(Calendar.HOUR).let { if (it == 0) 12 else it }}:${"%02d".format(x.get(Calendar.MINUTE))}" }
+            val iqm = p.iqMin(k)
+            rv.setTextViewText(R.id.w_sub, "الأذان " + hm(at) + (if (iqm > 0 && mode != "to") " · الإقامة " + hm(at + iqm * 60000L) else ""))
+            val h = try { HijrahDate.from(LocalDate.now()) } catch (e: Exception) { null }
+            val hs = if (h != null) "هـ ${h.get(ChronoField.DAY_OF_MONTH)} / ${h.get(ChronoField.MONTH_OF_YEAR)} / ${h.get(ChronoField.YEAR)}" else ""
+            rv.setTextViewText(R.id.w_date, DAYS[cal.get(Calendar.DAY_OF_WEEK) - 1] + "  " + hs + "  م ${cal.get(Calendar.DAY_OF_MONTH)} / ${cal.get(Calendar.MONTH) + 1} / ${cal.get(Calendar.YEAR)}")
+            m.updateAppWidget(ids, rv)
+        }
+    }
+}

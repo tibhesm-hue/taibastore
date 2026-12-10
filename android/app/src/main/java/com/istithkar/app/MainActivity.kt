@@ -1,0 +1,58 @@
+package com.istithkar.app
+
+import android.Manifest
+import android.app.Activity
+import android.app.AlarmManager
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import android.webkit.*
+import androidx.core.app.ActivityCompat
+
+class MainActivity : Activity() {
+    private lateinit var web: WebView
+    private val URL = "https://tibhesm-hue.github.io/taibastore/itqan/"
+
+    inner class Bridge {
+        @JavascriptInterface fun sync(json: String) { Prefs.save(this@MainActivity, json); Scheduler.schedule(this@MainActivity); PrayerWidget.refresh(this@MainActivity) }
+        @JavascriptInterface fun openSound() { runOnUiThread { startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)) } }
+        @JavascriptInterface fun test() { Notifier.show(this@MainActivity, "a", "تنبيه تجريبي", "هذا صوت تنبيه الأذان في جوالك", 999) }
+    }
+
+    override fun onCreate(b: Bundle?) {
+        super.onCreate(b)
+        Notifier.channels(this)
+        val need = ArrayList<String>()
+        for (p in listOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.RECORD_AUDIO)) if (checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) need.add(p)
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) need.add(Manifest.permission.POST_NOTIFICATIONS)
+        if (need.isNotEmpty()) ActivityCompat.requestPermissions(this, need.toTypedArray(), 1)
+        web = WebView(this)
+        setContentView(web)
+        val s = web.settings
+        s.javaScriptEnabled = true; s.domStorageEnabled = true; s.mediaPlaybackRequiresUserGesture = false; s.setGeolocationEnabled(true)
+        s.userAgentString = s.userAgentString + " IstithkarApp"
+        web.addJavascriptInterface(Bridge(), "AndroidPrayer")
+        web.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
+                val u = r.url.toString()
+                if (u.startsWith("https://tibhesm-hue.github.io") || u.contains("accounts.google.com") || u.contains("workers.dev")) return false
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u))); return true
+            }
+        }
+        web.webChromeClient = object : WebChromeClient() {
+            override fun onPermissionRequest(r: PermissionRequest) { runOnUiThread { r.grant(r.resources) } }
+            override fun onGeolocationPermissionsShowPrompt(o: String, cb: GeolocationPermissions.Callback) { cb.invoke(o, true, false) }
+        }
+        web.loadUrl(URL)
+        if (Build.VERSION.SDK_INT >= 31 && !getSystemService(AlarmManager::class.java).canScheduleExactAlarms()) {
+            try { startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName"))) } catch (e: Exception) {}
+        }
+        Scheduler.schedule(this)
+    }
+
+    override fun onResume() { super.onResume(); Scheduler.schedule(this); PrayerWidget.refresh(this) }
+    @Deprecated("back") override fun onBackPressed() { if (web.canGoBack()) web.goBack() else super.onBackPressed() }
+}
