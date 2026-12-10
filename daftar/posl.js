@@ -1075,37 +1075,9 @@
     if (SALES_ONLY.indexOf(cu) < 0 || sh === "مبيعات") return;
     NB.sel = Date.now(); try { fwSel("cShift", "مبيعات"); cwRender(); } catch (e) { }
   }
-  /* 9 Dec (diagnosis only): on every cashier phone this tick holds the page about 0.3 s of each second (diag prof). Each part is timed and reported a few times, to find which one it is */
-  var TKP = { n: 0, p: {}, s: 0 };
-  function tk(k, f) { var t = performance.now(); try { f(); } catch (e) { } t = performance.now() - t; TKP.p[k] = (TKP.p[k] || 0) + t; }
-  function tkRep() { if (TKP.n < 45 || TKP.s >= 3 || typeof S === "undefined" || !S.db || typeof diag !== "function") return; var o = {}, k; for (k in TKP.p) if (TKP.p[k] >= 1) o[k] = Math.round(TKP.p[k]); diag({ stage: "tkp", n: TKP.n, own: S.owner ? 1 : 0, tab: S.tab || "", jc: JC.on ? 1 : 0, p: o }); TKP.s++; TKP.n = 0; TKP.p = {}; }
-  function tick() { TKP.n++; tk("tab", tab); tk("sales", sales); tk("sv", svTick); tk("plx", plxTick); tk("plu", function () { pluLoad(false); }); tk("jdx", jdxTick); tk("jc", jcTick); tk("jcNav", jcNav); tk("pv", pvTick); tk("zt", ztTick); tk("nbCss", nbCss); tk("nbNav", nbNav); tk("nbMore", nbMore); tk("nbTiles", nbTiles); tk("nbMenu", nbMenu); tk("nbWho", nbWho); tk("nbSales", nbSales); try { tkRep(); } catch (e) { } }
+  function tick() { try { tab(); } catch (e) { } try { sales(); } catch (e) { } try { svTick(); } catch (e) { } try { plxTick(); } catch (e) { } try { (function () { pluLoad(false); })(); } catch (e) { } try { jdxTick(); } catch (e) { } try { jcTick(); } catch (e) { } try { jcNav(); } catch (e) { } try { pvTick(); } catch (e) { } try { ztTick(); } catch (e) { } try { nbCss(); } catch (e) { } try { nbNav(); } catch (e) { } try { nbMore(); } catch (e) { } try { nbTiles(); } catch (e) { } try { nbMenu(); } catch (e) { } try { nbWho(); } catch (e) { } try { nbSales(); } catch (e) { } }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", tick); else tick();
   setInterval(tick, 1000); tick(); var tk0 = setInterval(tick, 150); setTimeout(function () { clearInterval(tk0); }, 8000);
-  /* 9 Dec (diagnosis only): محمد اليمني's Huawei phone kills the page ~18 times a day (diag bbx: no pagehide, then reload). A heartbeat every 0.5 s is kept on the phone; the next start reports how long the page had been silent before it came back (stuck first, or cut at once) */
-  (function () {
-    var K = "hb9", p = null, t0 = Date.now(); try { p = JSON.parse(localStorage.getItem(K) || "null"); } catch (e) { }
-    function beat() { try { localStorage.setItem(K, JSON.stringify({ t: Date.now(), o: t0, v: document.visibilityState === "visible" ? 1 : 0, j: JC.on ? 1 : 0, c: JC.cam ? 1 : 0 })); } catch (e) { } }
-    beat(); setInterval(beat, 500);
-    addEventListener("pagehide", function () { try { localStorage.removeItem(K); } catch (e) { } });
-    if (!p || !p.t) return;
-    var n = 0, tm = setInterval(function () { n++; try { if (typeof S !== "undefined" && S.db && typeof diag === "function") { clearInterval(tm); var nv = ((performance.getEntriesByType && performance.getEntriesByType("navigation")[0]) || {}).type || "", st = Math.round((performance.timeOrigin || t0) - p.t); diag({ stage: "hbx", nav: nv, stall: st, life: Math.round((p.t - (p.o || p.t)) / 1000), vis: p.v, jc: p.j, cam: p.c, boot: Math.round(Date.now() - (performance.timeOrigin || t0)), uaT: navigator.userAgent.slice(120, 260) }); } } catch (e) { clearInterval(tm); } if (n > 60) clearInterval(tm); }, 1000);
-  })();
-  /* 9 Dec (diagnosis only): which functions hold the page — the browser's own sampler, 15 s at start and 20 s later, reported as the top functions. Not on the Huawei phone (nothing extra is run there) */
-  (function () {
-    if (typeof Profiler === "undefined" || /HMSCore|Huawei/i.test(navigator.userAgent)) return;
-    function rep(tag, iv, tr) {
-      var F = tr.frames || [], ST = tr.stacks || [], R = tr.resources || [], SM = tr.samples || [], self = {}, tot = {}, idle = 0;
-      function key(fi) { var f = F[fi] || {}, r = f.resourceId != null ? String(R[f.resourceId] || "").split("?")[0].split("/").pop().slice(0, 10) : ""; return (f.name || "") + "@" + r + ":" + (f.line || 0) + ":" + (f.column || 0); }
-      for (var i = 0; i < SM.length; i++) { var sid = SM[i].stackId; if (sid == null) { idle++; continue; } var seen = {}, top = 1, g = 0; while (sid != null && g++ < 200) { var st = ST[sid]; if (!st) break; var k = key(st.frameId); if (top) { self[k] = (self[k] || 0) + 1; top = 0; } if (!seen[k]) { seen[k] = 1; tot[k] = (tot[k] || 0) + 1; } sid = st.parentId; } }
-      function topN(o, m) { return Object.keys(o).sort(function (a, b) { return o[b] - o[a]; }).slice(0, m).map(function (k) { return [k, o[k]]; }); }
-      var out = { stage: "jsprof", tag: tag, iv: iv, n: SM.length, idle: idle, self: topN(self, 22), tot: topN(tot, 30) }, n = 0;
-      var tm = setInterval(function () { n++; try { if (typeof S !== "undefined" && S.db && typeof diag === "function") { clearInterval(tm); out.own = S.owner ? 1 : 0; out.tab = S.tab || ""; out.jc = JC.on ? 1 : 0; diag(out); } } catch (e) { clearInterval(tm); } if (n > 60) clearInterval(tm); }, 1000);
-    }
-    function go(tag, ms) { var pf; try { pf = new Profiler({ sampleInterval: 10, maxBufferSize: 4000 }); } catch (e) { return; } var iv = pf.sampleInterval || 10; setTimeout(function () { try { pf.stop().then(function (tr) { rep(tag, iv, tr); }).catch(function () { }); } catch (e) { } }, ms); }
-    go("boot", 15000);
-    setTimeout(function () { if (document.visibilityState === "visible") go("run", 20000); }, 50000);
-  })();
   /* 2 Dec: taking a photo no longer leaves the page. The phone's own camera app (file input with capture) makes Android restart the web app, so the open invoice screen and the photo were lost («الجوال ما يحفظ»). Every capture input now opens the camera INSIDE the page, like the barcode scanner, and hands the photo back to the same input; if the camera can't open, the native way is used as before. */
   (function () {
     var ST = null, SKIP = false;
