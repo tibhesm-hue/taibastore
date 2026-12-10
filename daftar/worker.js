@@ -2247,10 +2247,14 @@ async function jardLedger(env, req, me, p, q) {
   return (await posJardApi(env, req, m2, p.replace("/api/jard", "/api/pos/jard"), q)) || json({ ok: false }, 404);
 }
 async function posShiftApi(env, req, me, p, q, br, B) {
-  if (p === "/api/pos/shift") return json({ ok: true, shift: await posShiftCur(env, me.email) });
+  /* owner 11 Dec (فوزي's handover 21:58, 10 Dec): the sales account shop1 had joined عاصف توصيل's shift at 17:06 on the delivery phone; when shop1 signed in on the sales laptop the POS opened عاصف توصيل's shift by itself.
+     A joined shift belongs to the device it was joined on: signing in with the same account on another device leaves it (the shift stays open for its owner) and the device starts from the name picker */
+  const leaveJoinedElsewhere = async dv => { dv = String(dv || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40); if (!dv) return; const ow = await env.DB.prepare("SELECT id,data FROM docs WHERE col='posshift' AND json_extract(data,'$.by')=? AND json_extract(data,'$.st') IN ('open','joined') ORDER BY at DESC LIMIT 1").bind(me.email).first(); if (!ow) return; const od = JSON.parse(ow.data); if (od.st !== "joined" || !od.dev || String(od.dev) === dv) return; const lt = Date.now(); await env.DB.prepare("UPDATE docs SET data=json_set(data,'$.st','left','$.leftAt',?,'$.leftDev',?,'$.leftAuto',1), at=?, v=v+1 WHERE col='posshift' AND id=? AND json_extract(data,'$.st')='joined'").bind(lt, dv, lt, ow.id).run(); };
+  if (p === "/api/pos/shift") { await leaveJoinedElsewhere(q.get("dev")); return json({ ok: true, shift: await posShiftCur(env, me.email) }); }
   if (p === "/api/pos/shift/open" && req.method === "POST") {
+    const o = await req.json().catch(() => ({})); await leaveJoinedElsewhere(o.dev);
     const cur = await posShiftCur(env, me.email); if (cur) return json({ ok: true, shift: cur });
-    const o = await req.json().catch(() => ({})), fl = posR2(+o.float); if (!(fl >= 0 && fl < 1e6)) return json({ ok: false, err: "float" });
+    const fl = posR2(+o.float); if (!(fl >= 0 && fl < 1e6)) return json({ ok: false, err: "float" });
     if (POS_BR[o.br]) br = o.br; /* owner 30 Nov: the branch he picked when opening */
     const now = Date.now(), id = "sh" + now.toString(36) + rnd().slice(0, 6);
     let who = String(o.who || "").trim(); if (who) { let L = []; try { const cr = await env.DB.prepare("SELECT data FROM docs WHERE col='settings' AND id='main'").first(); L = (cr && JSON.parse(cr.data).cashiers) || []; } catch (e) { } if (br === "del") { try { const cdr = await env.DB.prepare("SELECT v FROM meta WHERE k='pos_cashiers_del'").first(); const cl = cdr && JSON.parse(cdr.v); L = Array.isArray(cl) && cl.length ? cl : ["أحمد", "عاصف"]; } catch (e) { L = ["أحمد", "عاصف"]; } } if (!L.map(x => String(x).trim()).includes(who)) who = ""; }
