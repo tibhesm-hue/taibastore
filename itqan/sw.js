@@ -1,4 +1,4 @@
-/* v7: + تنبيهات الصلاة (push). v6: + ملفات Tilawa (esm.sh وغيره) تُحفظ بلا نت. v5: + ملفات المطابقة بلا نت. v4: الصفحة تُجلب من الشبكة دائماً حتى يصل كل تحديث فوراً؛ وإذا تأخر النت أكثر من ثانية ونصف تُفتح آخر نسخة محفوظة بدل التعليق */
+/* v8: النطق بالصوت عند وصول التنبيه والصفحة مفتوحة. v7: + تنبيهات الصلاة (push). v6: + ملفات Tilawa (esm.sh وغيره) تُحفظ بلا نت. v5: + ملفات المطابقة بلا نت. v4: الصفحة تُجلب من الشبكة دائماً حتى يصل كل تحديث فوراً؛ وإذا تأخر النت أكثر من ثانية ونصف تُفتح آخر نسخة محفوظة بدل التعليق */
 const C='itq-pages';
 self.addEventListener('install',e=>self.skipWaiting());
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
@@ -18,5 +18,5 @@ self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET')return;c
   })());
 });
 /* v7 (10 Dec owner «التنبيه يختار من الجوال»): تنبيه الصلاة من الخادم بصوت التنبيه الافتراضي في الجوال (يختاره المستخدم من إعدادات الإشعارات) */
-self.addEventListener('push',e=>{let d={};try{d=e.data.json()}catch(x){}e.waitUntil(self.registration.showNotification(d.t||'استذكار',{body:d.b||'',icon:'icon-192.png',badge:'icon-192.png',tag:d.g||'itqpr',renotify:true,vibrate:[300,120,300],lang:'ar',dir:'rtl'}))});
+self.addEventListener('push',e=>{let d={};try{d=e.data.json()}catch(x){}e.waitUntil(self.clients.matchAll({type:'window'}).then(cs=>cs.forEach(c=>c.postMessage({itqSpeak:(d.t||'')+'. '+(d.b||'')}))).catch(()=>{}).then(()=>self.registration.showNotification(d.t||'استذكار',{body:d.b||'',icon:'icon-192.png',badge:'icon-192.png',tag:d.g||'itqpr',renotify:true,vibrate:[300,120,300],lang:'ar',dir:'rtl'})))});
 self.addEventListener('notificationclick',e=>{e.notification.close();e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(L=>{for(const c of L){if('focus' in c)return c.focus()}return self.clients.openWindow('./')}))});
