@@ -1,4 +1,4 @@
-/* v6: + ملفات Tilawa (esm.sh وغيره) تُحفظ بلا نت. v5: + ملفات المطابقة بلا نت. v4: الصفحة تُجلب من الشبكة دائماً حتى يصل كل تحديث فوراً؛ وإذا تأخر النت أكثر من ثانية ونصف تُفتح آخر نسخة محفوظة بدل التعليق */
+/* v7: + تنبيهات الصلاة (push). v6: + ملفات Tilawa (esm.sh وغيره) تُحفظ بلا نت. v5: + ملفات المطابقة بلا نت. v4: الصفحة تُجلب من الشبكة دائماً حتى يصل كل تحديث فوراً؛ وإذا تأخر النت أكثر من ثانية ونصف تُفتح آخر نسخة محفوظة بدل التعليق */
 const C='itq-pages';
 self.addEventListener('install',e=>self.skipWaiting());
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
@@ -17,3 +17,6 @@ self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET')return;c
     return Promise.race([net.then(x=>(x&&x.ok)?{x,n:1}:{x:old,n:0}),new Promise(ok=>setTimeout(()=>ok({x:old,n:0}),1500))]).then(w=>{if(!w.n&&r.mode==='navigate'){const ot=tag(old);net.then(res=>{const nt=tag(res);if(res&&res.ok&&nt&&nt!==ot){const say=()=>self.clients.matchAll({type:'window',includeUncontrolled:true}).then(L=>L.forEach(c=>{try{if(new URL(c.url).pathname===u.pathname)c.postMessage({t:'itq-new',v:nt})}catch(z){}})).catch(()=>{});setTimeout(say,900);setTimeout(say,3000);setTimeout(say,6000)}}).catch(()=>{})}return w.x}).catch(()=>old);
   })());
 });
+/* v7 (10 Dec owner «التنبيه يختار من الجوال»): تنبيه الصلاة من الخادم بصوت التنبيه الافتراضي في الجوال (يختاره المستخدم من إعدادات الإشعارات) */
+self.addEventListener('push',e=>{let d={};try{d=e.data.json()}catch(x){}e.waitUntil(self.registration.showNotification(d.t||'استذكار',{body:d.b||'',icon:'icon-192.png',badge:'icon-192.png',tag:d.g||'itqpr',renotify:true,vibrate:[300,120,300],lang:'ar',dir:'rtl'}))});
+self.addEventListener('notificationclick',e=>{e.notification.close();e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(L=>{for(const c of L){if('focus' in c)return c.focus()}return self.clients.openWindow('./')}))});

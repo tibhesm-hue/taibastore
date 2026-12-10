@@ -2,7 +2,7 @@ name: deploy-itqan-worker
 on:
   push:
     branches: [main]
-    paths: ["itqan/worker.js","itqan/b.js","tools/deploy_itqan.mjs"]
+    paths: ["itqan/worker.js","itqan/b.js","itqan/push.js","tools/deploy_itqan.mjs"]
   workflow_dispatch:
 jobs:
   deploy:

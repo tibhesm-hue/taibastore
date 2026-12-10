@@ -14,8 +14,10 @@ const meta={main_module:"worker.js",compatibility_date:st.compatibility_date||"2
 if(!(st.bindings||[]).some(b=>b.type==="r2_bucket"&&b.name==="AU"))meta.bindings=[{type:"r2_bucket",name:"AU",bucket_name:"itqan-audio"}];
 const fd=new FormData();
 fd.append("metadata",new Blob([JSON.stringify(meta)],{type:"application/json"}));
-for(const f of ["worker.js","b.js"])fd.append(f,new Blob([fs.readFileSync("itqan/"+f,"utf8")],{type:"application/javascript+module"}),f);
+for(const f of ["worker.js","b.js","push.js"])fd.append(f,new Blob([fs.readFileSync("itqan/"+f,"utf8")],{type:"application/javascript+module"}),f);
 await j("/accounts/"+acc.id+"/workers/scripts/"+NAME,{method:"PUT",body:fd});
 console.log("uploaded");
+/* 10 Dec: مؤقّت كل دقيقة لتنبيهات الصلاة (push.js) */
+try{const r=await fetch(API+"/accounts/"+acc.id+"/workers/scripts/"+NAME+"/schedules",{method:"PUT",headers:{...H,"Content-Type":"application/json"},body:JSON.stringify([{cron:"* * * * *"}])});console.log("cron:",r.status,(await r.text()).slice(0,200))}catch(e){console.log("cron failed",String(e).slice(0,120))}
 await new Promise(r=>setTimeout(r,4000));
 const r=await fetch("https://itqan.w-f-almateq.workers.dev/");console.log("live:",await r.text());
