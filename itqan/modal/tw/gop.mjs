@@ -1,7 +1,7 @@
 // 10 Dec owner («أبي تلاوة هو اللي يصحح الحركات زين»): فحص حركات/حروف خاص بنا على مخرجات نموذج Tilawa الخام (GOP)
 // لكل حركة قصيرة وكل حرف: هل يفسّر الصوتُ الكلمةَ بحركة/حرف آخر أفضل من المكتوب؟ الفرق (LLR) يُطبع لكل موضع.
 import { createTilawa, readWav } from "@tilawa/core/node";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const ref = JSON.parse(readFileSync(require.resolve("@tilawa/core/assets/ref-v3.json"), "utf8"));
@@ -56,6 +56,7 @@ for (const f of process.argv.slice(2)) {
   const greedy = []; for (let t = 0; t < T; t++) { let bi = 0; for (let j = 1; j < NV; j++) if (L[t][j] > L[t][bi]) bi = j; if (bi && (t === 0 || greedy.at(-1)?.t !== t - 1 || greedy.at(-1)?.id !== bi)) greedy.push({ t, id: bi }); }
   console.log(`== ${f} frames=${T} chunks=${ev.length} greedy: ${greedy.map((g) => TOK[g.id - 1]).join("")}`);
   const span = viterbiSpans(L, W);
+  if (process.env.SPANS) { const spf = samples.length / sampleRate / T; writeFileSync(f + ".spans.json", JSON.stringify(W.map((w, wi) => ({ a: w.a, j: w.j, w: w.w, t0: isFinite(span[wi][0]) ? span[wi][0] * spf : null, t1: isFinite(span[wi][0]) ? (span[wi][1] + 1) * spf : null })))); continue; }
   W.forEach((w, wi) => {
     let [f0, f1] = span[wi]; if (!isFinite(f0)) { console.log(`  ${w.a}:${w.j} ${w.w} NO-SPAN`); return; }
     f0 = Math.max(0, f0 - 2); f1 = Math.min(T - 1, f1 + 2);
