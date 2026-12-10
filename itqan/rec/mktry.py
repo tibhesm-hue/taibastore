@@ -10,8 +10,8 @@ def rep(a, b, n=1):
     s = s.replace(a, b, n)
 
 
-rep('VER="ن178"', 'VER="تجربة ت11"')
-rep('var ZDBG=false,', 'var ZDBG=true,')
+rep('VER="ن179"', 'VER="تجربة ت11"')
+rep('ZDBG=false,', 'ZDBG=true,')
 rep('body:wav16(p),signal:ac.signal', 'body:owWav(p),signal:ac.signal')
 io.open("try.html", "w", encoding="utf8").write(s)
 print("ok", len(s))
