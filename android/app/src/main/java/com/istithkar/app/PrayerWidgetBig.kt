@@ -1,0 +1,71 @@
+package com.istithkar.app
+
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.os.SystemClock
+import android.widget.RemoteViews
+import java.time.LocalDate
+import java.time.chrono.HijrahDate
+import java.time.temporal.ChronoField
+import java.util.Calendar
+
+/* 11 Dec owner («أبي ويدجت كذا… المدينة والتاريخ والعدّاد والصلوات الست ونصف الليل والثلث الأخير»): أداة أوقات الصلاة الكبيرة بألوان استذكار */
+class PrayerWidgetBig : AppWidgetProvider() {
+    override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) { refresh(c); Scheduler.schedule(c) }
+
+    companion object {
+        private val DAYS = arrayOf("الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت")
+        private val KEYS = arrayOf("f", "s", "d", "a", "m", "i")
+        private val CELL = intArrayOf(R.id.c0, R.id.c1, R.id.c2, R.id.c3, R.id.c4, R.id.c5)
+        private val NV = intArrayOf(R.id.n0, R.id.n1, R.id.n2, R.id.n3, R.id.n4, R.id.n5)
+        private val TV = intArrayOf(R.id.t0, R.id.t1, R.id.t2, R.id.t3, R.id.t4, R.id.t5)
+        private fun hm(ms: Long): String { val x = Calendar.getInstance(); x.timeInMillis = ms; return "${x.get(Calendar.HOUR).let { if (it == 0) 12 else it }}:${"%02d".format(x.get(Calendar.MINUTE))}" }
+
+        fun refresh(c: Context) {
+            val m = AppWidgetManager.getInstance(c)
+            val ids = m.getAppWidgetIds(ComponentName(c, PrayerWidgetBig::class.java))
+            if (ids.isEmpty()) return
+            val rv = RemoteViews(c.packageName, R.layout.widget_prayer_big)
+            rv.setOnClickPendingIntent(R.id.root, PendingIntent.getActivity(c, 2, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+            val p = Prefs.load(c)
+            if (p == null) { rv.setTextViewText(R.id.b_label, "افتح استذكار لتحديد موقعك"); m.updateAppWidget(ids, rv); return }
+            val now = System.currentTimeMillis(); val tz = p.tz
+            val cal = Calendar.getInstance(); val fri = cal.get(Calendar.DAY_OF_WEEK) == Calendar.FRIDAY
+            val d0 = PrayerCalc.dayTimes(now - Events.DAY, tz, p.lat, p.lng)
+            val d1 = PrayerCalc.dayTimes(now, tz, p.lat, p.lng)
+            val d2 = PrayerCalc.dayTimes(now + Events.DAY, tz, p.lat, p.lng)
+            val ev = listOf("i" to d0["i"]!!, "f" to d1["f"]!!, "d" to d1["d"]!!, "a" to d1["a"]!!, "m" to d1["m"]!!, "i" to d1["i"]!!, "f" to d2["f"]!!)
+            var prev: Pair<String, Long>? = null; var nxt: Pair<String, Long>? = null
+            for (e in ev) { if (e.second <= now) prev = e else { nxt = e; break } }
+            var mode = "to"; var k = nxt!!.first; var t = nxt.second
+            if (prev != null) {
+                val iq = p.iqMin(prev.first)
+                if (iq > 0 && p.iqOn(prev.first) && now < prev.second + iq * 60000L) { mode = "iq"; k = prev.first; t = prev.second + iq * 60000L }
+            }
+            val nm = { key: String -> if (key == "d" && fri) "الجمعة" else Events.NM[key]!! }
+            rv.setTextViewText(R.id.b_label, (if (mode == "iq") "بقي على إقامة " else "بقي على أذان ") + nm(k))
+            rv.setChronometerCountDown(R.id.b_chr, true)
+            rv.setChronometer(R.id.b_chr, SystemClock.elapsedRealtime() + (t - now), null, true)
+            val h = try { HijrahDate.from(LocalDate.now()) } catch (e: Exception) { null }
+            val hs = if (h != null) "هـ ${h.get(ChronoField.DAY_OF_MONTH)} / ${h.get(ChronoField.MONTH_OF_YEAR)} / ${h.get(ChronoField.YEAR)}" else ""
+            val place = p.place.ifBlank { "" }
+            rv.setTextViewText(R.id.b_date, (if (place.isNotEmpty()) "📍 $place · " else "") + DAYS[cal.get(Calendar.DAY_OF_WEEK) - 1] + "\n" + hs + "\nم ${cal.get(Calendar.DAY_OF_MONTH)} / ${cal.get(Calendar.MONTH) + 1} / ${cal.get(Calendar.YEAR)}")
+            val hl = if (mode == "iq") k else nxt.first
+            for (j in 0 until 6) {
+                val key = KEYS[j]; val on = key == hl
+                rv.setTextViewText(NV[j], nm(key)); rv.setTextViewText(TV[j], hm(d1[key]!!))
+                rv.setInt(CELL[j], "setBackgroundResource", if (on) R.drawable.wcell_on else 0)
+                val col = if (on) 0xFFFFFFFF.toInt() else 0xFF3B2A08.toInt()
+                rv.setTextColor(NV[j], col); rv.setTextColor(TV[j], col)
+            }
+            /* نصف الليل والثلث الأخير: بين مغرب الليلة وفجر الغد */
+            val mg = if (now < d1["f"]!!) d0["m"]!! else d1["m"]!!; val fj = if (now < d1["f"]!!) d1["f"]!! else d2["f"]!!; val n = fj - mg
+            rv.setTextViewText(R.id.b_night, "نصف الليل ${hm(mg + n / 2)}     ·     الثلث الأخير ${hm(fj - n / 3)}")
+            m.updateAppWidget(ids, rv)
+        }
+    }
+}

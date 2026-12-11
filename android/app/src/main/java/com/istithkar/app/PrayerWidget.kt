@@ -20,6 +20,7 @@ class PrayerWidget : AppWidgetProvider() {
         private val DAYS = arrayOf("الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت")
         fun refresh(c: Context) {
             val m = AppWidgetManager.getInstance(c)
+            try { PrayerWidgetBig.refresh(c) } catch (e: Exception) {}
             val ids = m.getAppWidgetIds(ComponentName(c, PrayerWidget::class.java))
             if (ids.isEmpty()) return
             val rv = RemoteViews(c.packageName, R.layout.widget_prayer)

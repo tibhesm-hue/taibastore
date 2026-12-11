@@ -34,6 +34,15 @@ class MainActivity : Activity() {
                 true
             } catch (e: Exception) { false }
         }
+        /* 11 Dec owner («المزيد ← أضف الأداة للشاشة»): يطلب الجوال إضافة أداة أوقات الصلاة للشاشة الرئيسية مباشرة */
+        @JavascriptInterface fun pinWidget(kind: String): String {
+            val m = android.appwidget.AppWidgetManager.getInstance(this@MainActivity)
+            val cn = android.content.ComponentName(this@MainActivity, if (kind == "small") PrayerWidget::class.java else PrayerWidgetBig::class.java)
+            if (m.getAppWidgetIds(cn).isNotEmpty()) return "has"
+            if (!m.isRequestPinAppWidgetSupported) return "no"
+            runOnUiThread { m.requestPinAppWidget(cn, null, null) }
+            return "ok"
+        }
         @JavascriptInterface fun openTone(ch: String) { runOnUiThread { pickTone(ch.replace(Regex("[^a-z_]"), "")) } }
         /* 11 Dec owner («التدوير خله تلقائي داخل الآيات حتى لو ما حط تدوير تلقائي»): داخل المصحف يتبع حساس الجوال ولو كان التدوير مقفلاً */
         @JavascriptInterface fun autoRotate(on: Boolean) { runOnUiThread { requestedOrientation = if (on) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED; bars(!on) } }
