@@ -3959,12 +3959,12 @@ document.addEventListener("click",function(e){var t=e.target.closest&&e.target.c
  /* 10 Dec owner («حفظ علامة مثل كذا»): علامة واحدة على صفحة يحفظها، وزر ينقله إليها، وشريط أحمر على طرف الصفحة المعلَّمة */if(a==="bms"){/* 11 Dec owner («كيف تُزال العلامة؟»): الضغط مرة ثانية على «✓ محفوظة» يزيل العلامة */if(D.bm===D.pg){D.bm=0;sv();t.textContent="حفظ علامة"}else{D.bm=D.pg;sv();t.textContent="✓ محفوظة"}bmMark();return}
  if(a==="bmg"){if(!D.bm){t.textContent="لا علامة بعد";return}var dd=D.bm-D.pg;if(!dd)return;D.pg=D.bm;sv();tyClose();var hp=document.getElementById("wdhp");pgFlip(TWO()?document.getElementById("wdsp"):hp,dd);hmRender();pgGet(D.pg).then(function(){hmTop();bmMark()}).catch(function(){});return}
  if(a==="two"){D.two=D.two?0:1;sv();tyClose();hmRender();pgGet(D.pg).then(hmTop).catch(function(){});bkShow();return}
- if(a==="lst"){stopRec(1);rqStop();V="list";draw();scrollTo(0,0);return}
+ if(a==="lst"){if(V==="read")WSK=1;stopRec(1);rqStop();V="list";draw();scrollTo(0,0);return}
  if(a==="ty"){D.ty=D.ty===0?1:0;sv();tyClose();var q=document.getElementById("wdtyb");if(q)q.textContent=D.ty===0?"بدون تفسير":"بالتفسير";return}
  if(a==="bn"){var bb=document.getElementById("bnav"),mm=document.getElementById("wdmn2");if(bb){var hd=bb.classList.toggle("hid");if(mm)mm.style.bottom=hd?"0":bb.offsetHeight+"px"}return}
  if(a==="fs")return fsOpen();if(a==="fsx")return fsClose();if(a==="tpl"){if(WDA&&!WDA.paused)ayStop();else ayPlay(+p[1],+p[2]);return}if(a==="tyx"){ayStop();tyClose();var fo=document.getElementById("wdfs");if(fo)fo.removeAttribute("data-ty");return}if(a==="pp")return pgGo(-1);if(a==="np")return pgGo(1);
  if(a==="mn"){hmClose();window.WDMN=1;try{accGo("p")}catch(z){}try{render()}catch(z){}window.ITQSHOW&&ITQSHOW("hz");return}
- if(a==="home"){stopRec(1);rqStop();V="home";CW=null;F=null;draw();scrollTo(0,0);return}
+ if(a==="home"){if(V==="read")WSK=1;stopRec(1);rqStop();V="home";CW=null;F=null;draw();scrollTo(0,0);return}
  if(a==="new"||a==="ed"){var w=a==="ed"?D.L.filter(function(x){return x.id===p[1]})[0]:null;stopRec(1);F=w?JSON.parse(JSON.stringify(w)):{n:"",s1:67,a1:1,s2:67,a2:30,tr:"t",al:{on:0,k:"",m:330,d:[]}};if(F.J){F.j1=F.J.j1;F.j2=F.J.j2;F.jd=F.J.sz;F.ju=F.J.u||"j"}F.a1=String(F.a1);F.a2=String(F.a2);F.err="";V="form";draw();scrollTo(0,0);return}
  if(a==="tr"){rdF();F.tr=p[1];if(p[1]==="r")F.rp=F.rp||rpDef();draw();return}
  /* 11 Dec owner («منهج التكرار… أنشئه»): إعدادات مسار التكرار */if(/^x[lvnmtqxd]$/.test(a)){rdF();var R=F.rp=F.rp||rpDef();if(a==="xd"){R.dir=p[1];if(p[1]==="b"&&F.s1<F.s2){var t0=F.s1;F.s1=F.s2;F.s2=t0;F.a1="1";F.a2=""}}if(a==="xl")R.l=p[1];if(a==="xm")R.m=p[1];if(a==="xq")R.q=(RQ[+p[1]]||RQ[0])[0];if(a==="xx")R.ln=Math.max(1,(+R.ln||1)+(+p[1]));if(a==="xt")R.tb=Math.max(0,Math.min(30,(+R.tb||0)+(+p[1])));if(a==="xv")R.v=Math.max(0,Math.min(60,(+R.v||0)+(+p[1])));if(a==="xn")R.n=Math.max(1,Math.min(500,(+R.n||1)+(+p[1])));draw();return}
@@ -3984,7 +3984,8 @@ document.addEventListener("click",function(e){var t=e.target.closest&&e.target.c
  if(a==="rp"||a==="rn"){if(!CW||!CW.pages)return;var j=CW.pi+(a==="rn"?1:-1);if(j<0||j>=CW.pages.length)return;CW.pi=j;rdPage();return}
  if(a==="rst"){if(!CW)return;stopRec();CW.p=0;CW.er={};CW.w.p=0;sv();CW.pi=0;rdPage();wst("اضغط المايك وابدأ القراءة");return}},true);
 document.addEventListener("visibilitychange",function(){if(document.hidden&&REC)stopRec()});
-window.ITQTAB=window.ITQTAB||{};window.ITQTAB.hz=function(p){PAN=p;ld();if(V==="read"&&!CW)V="home";draw()};
+window.ITQTAB=window.ITQTAB||{};/* 12 Dec owner («أول ما يدخل… الورد اللي حدده، إذا ما حدد… الأصلية»): من له ورد لم يتمّه اليوم يفتح «وِردي» عليه مباشرة؛ ومن خرج منه بنفسه يبقى على المصحف حتى يُفتح البرنامج من جديد */var WSK=0;function wdPend(){var L=D.L.slice().sort(function(x,y){return (y.id===D.nw)-(x.id===D.nw)});return L.filter(function(w){return w.dn!==today()})[0]}
+window.ITQTAB.hz=function(p){PAN=p;ld();if(V==="read"&&!CW)V="home";if(V==="home"&&!WSK){var pw=wdPend();if(pw){openW(pw.id);return}}draw()};
 window.WDLEAVE=function(){stopRec(1);hmClose()};
 }catch(e){}})();
 </script>
