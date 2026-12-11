@@ -36,7 +36,7 @@ class MainActivity : Activity() {
         }
         @JavascriptInterface fun openTone(ch: String) { runOnUiThread { pickTone(ch.replace(Regex("[^a-z_]"), "")) } }
         /* 11 Dec owner («التدوير خله تلقائي داخل الآيات حتى لو ما حط تدوير تلقائي»): داخل المصحف يتبع حساس الجوال ولو كان التدوير مقفلاً */
-        @JavascriptInterface fun autoRotate(on: Boolean) { runOnUiThread { requestedOrientation = if (on) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED } }
+        @JavascriptInterface fun autoRotate(on: Boolean) { runOnUiThread { requestedOrientation = if (on) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED; bars(!on) } }
     }
 
     override fun onCreate(b: Bundle?) {
@@ -104,4 +104,11 @@ class MainActivity : Activity() {
 
     override fun onResume() { super.onResume(); Scheduler.schedule(this); PrayerWidget.refresh(this) }
     @Deprecated("back") override fun onBackPressed() { if (web.canGoBack()) web.goBack() else super.onBackPressed() }
+
+    /* 11 Dec owner («الأزرار ما راحت»): داخل المصحف تختفي أزرار الجوال (الرجوع والرئيسية) وشريط الحالة، وتظهر مؤقتاً إذا سحب من الحافة */
+    private fun bars(show: Boolean) {
+        val c = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+        if (show) c.show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+        else { c.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE; c.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars()) }
+    }
 }
