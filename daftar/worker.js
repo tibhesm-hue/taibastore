@@ -2255,10 +2255,11 @@ async function posShiftApi(env, req, me, p, q, br, B) {
     const o = await req.json().catch(() => ({})); await leaveJoinedElsewhere(o.dev);
     const cur = await posShiftCur(env, me.email); if (cur) return json({ ok: true, shift: cur });
     const fl = posR2(+o.float); if (!(fl >= 0 && fl < 1e6)) return json({ ok: false, err: "float" });
-    if (POS_BR[o.br]) br = o.br; /* owner 30 Nov: the branch he picked when opening */
+    /* owner 11 Dec («سوها»): every POS account opens its own shift only — its owner's name and its own branch (sales/delivery); picking a branch or another person's name is gone, so no account ever works as someone else */
+    if (me.owner) { if (POS_BR[o.br]) br = o.br; } else { br = await posBrOf(env, me); o.who = ""; }
     const now = Date.now(), id = "sh" + now.toString(36) + rnd().slice(0, 6);
     let who = String(o.who || "").trim(); if (who) { let L = []; try { const cr = await env.DB.prepare("SELECT data FROM docs WHERE col='settings' AND id='main'").first(); L = (cr && JSON.parse(cr.data).cashiers) || []; } catch (e) { } if (br === "del") { try { const cdr = await env.DB.prepare("SELECT v FROM meta WHERE k='pos_cashiers_del'").first(); const cl = cdr && JSON.parse(cdr.v); L = Array.isArray(cl) && cl.length ? cl : ["أحمد", "عاصف"]; } catch (e) { L = ["أحمد", "عاصف"]; } } if (!L.map(x => String(x).trim()).includes(who)) who = ""; }
-    const d = { by: me.email, u: who ? (br === "del" ? who + " توصيل" : who + " مبيعات") : (me.name || me.email), br, st: "open", openAt: now, day: posDay(now), float: fl, dev: String(o.dev || "").slice(0, 24) || null };
+    const d = { by: me.email, u: who ? (br === "del" ? who + " توصيل" : who + " مبيعات") : (() => { const nm = String(me.name || me.email).trim(), sf = br === "del" ? " توصيل" : " مبيعات"; return me.owner || /(مبيعات|توصيل)$/.test(nm) ? nm : nm + sf; })(), br, st: "open", openAt: now, day: posDay(now), float: fl, dev: String(o.dev || "").slice(0, 24) || null };
     /* owner 30 Nov: same name + same branch already open on another account → join it (never a second shift for the same cashier) */
     { const mm = await env.DB.prepare("SELECT id,data FROM docs WHERE col='posshift' AND json_extract(data,'$.st')='open' AND json_extract(data,'$.br')=? AND json_extract(data,'$.u')=? AND json_extract(data,'$.by')<>? AND json_extract(data,'$.openAt')>? ORDER BY json_extract(data,'$.openAt') ASC LIMIT 1").bind(br, d.u, me.email, now - 3 * 864e5).first();
       if (mm) { const md = JSON.parse(mm.data); md.id = mm.id; await writeDoc(env, "posshift", id, { by: me.email, u: d.u, br, st: "joined", join: mm.id, openAt: now, day: d.day, dev: d.dev }); return json({ ok: true, shift: md, joined: true }); } }
