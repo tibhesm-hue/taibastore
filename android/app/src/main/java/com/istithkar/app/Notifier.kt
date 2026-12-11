@@ -52,6 +52,7 @@ object Notifier {
             .setPriority(NotificationCompat.PRIORITY_HIGH).setAutoCancel(true).setContentIntent(pi).setCategory(NotificationCompat.CATEGORY_REMINDER)
             /* 11 Dec owner («الإشعارات… مؤذن السعودية لها فترة وقت وتروح»): كل تنبيه يختفي وحده بعد مدته */
             .setTimeoutAfter(when { type.startsWith("a_") -> 30; type.startsWith("q_") -> 15; type == "p" -> 20; else -> 60 } * 60000L).build()
-        try { c.getSystemService(NotificationManager::class.java).notify(id, n) } catch (e: SecurityException) {}
+        /* 11 Dec owner («إذا جاء إشعار عقبه يختفي اللي قبله على طول، مثل الأذان والإقامة»): التنبيه الجديد يشيل ما قبله */
+        try { val nm = c.getSystemService(NotificationManager::class.java); nm.cancelAll(); nm.notify(id, n) } catch (e: SecurityException) {}
     }
 }
