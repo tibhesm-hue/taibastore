@@ -45,6 +45,8 @@ class MainActivity : Activity() {
         }
         @JavascriptInterface fun dnd(): String = if (Silent.granted(this@MainActivity)) "1" else "0"
         @JavascriptInterface fun openDnd() { runOnUiThread { try { startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) } catch (e: Exception) {} } }
+        @JavascriptInterface fun upd(): String = if (Updater.has(this@MainActivity)) "1|" + Updater.state + "|" + Updater.pct else "0|" + Updater.state
+        @JavascriptInterface fun doUpd() { Updater.start(this@MainActivity) }
         @JavascriptInterface fun openTone(ch: String) { runOnUiThread { pickTone(ch.replace(Regex("[^a-z_]"), "")) } }
         /* 11 Dec owner («التدوير خله تلقائي داخل الآيات حتى لو ما حط تدوير تلقائي»): داخل المصحف يتبع حساس الجوال ولو كان التدوير مقفلاً */
         @JavascriptInterface fun autoRotate(on: Boolean) { runOnUiThread { requestedOrientation = if (on) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED; bars(!on) } }
@@ -113,7 +115,7 @@ class MainActivity : Activity() {
         askExact()
     }
 
-    override fun onResume() { super.onResume(); Scheduler.schedule(this); PrayerWidget.refresh(this) }
+    override fun onResume() { super.onResume(); Scheduler.schedule(this); PrayerWidget.refresh(this); Updater.check(this) }
     @Deprecated("back") override fun onBackPressed() { if (web.canGoBack()) web.goBack() else super.onBackPressed() }
 
     /* 11 Dec owner («الأزرار ما راحت»): داخل المصحف تختفي أزرار الجوال (الرجوع والرئيسية) وشريط الحالة، وتظهر مؤقتاً إذا سحب من الحافة */
