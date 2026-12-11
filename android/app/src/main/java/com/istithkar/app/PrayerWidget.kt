@@ -46,7 +46,7 @@ class PrayerWidget : AppWidgetProvider() {
             val base = if (mode == "since") SystemClock.elapsedRealtime() - (now - t) else SystemClock.elapsedRealtime() + (t - now)
             rv.setChronometerCountDown(R.id.w_chr, mode != "since")
             rv.setChronometer(R.id.w_chr, base, null, true)
-            val cal = Calendar.getInstance(); fun hm(ms: Long): String { val x = Calendar.getInstance(); x.timeInMillis = ms; return "${x.get(Calendar.HOUR).let { if (it == 0) 12 else it }}:${"%02d".format(x.get(Calendar.MINUTE))}" }
+            val cal = Calendar.getInstance(); fun hm(ms: Long): String { val x = Calendar.getInstance(); x.timeInMillis = ms; return PrayerWidgetBig.ar("${x.get(Calendar.HOUR).let { if (it == 0) 12 else it }}:${String.format(java.util.Locale.US, "%02d", x.get(Calendar.MINUTE))}") }
             val st0 = when (mode) { "iq" -> at; "since" -> t; else -> (prev?.second ?: (t - 6 * 3600000L)) }
             val fr = if (mode == "since") 0.0 else if (t > st0) ((t - now).toDouble() / (t - st0)).coerceIn(0.0, 1.0) else 0.0
             rv.setProgressBar(R.id.w_pb, 1000, (fr * 1000).toInt(), false)
@@ -54,7 +54,7 @@ class PrayerWidget : AppWidgetProvider() {
             val iqm = p.iqMin(k)
             rv.setTextViewText(R.id.w_sub, "الأذان " + hm(at) + (if (iqm > 0 && mode != "to") " · الإقامة " + hm(at + iqm * 60000L) else ""))
             val h = try { HijrahDate.from(LocalDate.now()) } catch (e: Exception) { null }
-            val hs = if (h != null) "هـ ${h.get(ChronoField.DAY_OF_MONTH)} / ${h.get(ChronoField.MONTH_OF_YEAR)} / ${h.get(ChronoField.YEAR)}" else ""
+            val hs = if (h != null) PrayerWidgetBig.ar("هـ ${h.get(ChronoField.DAY_OF_MONTH)} / ${h.get(ChronoField.MONTH_OF_YEAR)} / ${h.get(ChronoField.YEAR)}") else ""
             rv.setTextViewText(R.id.w_date, DAYS[cal.get(Calendar.DAY_OF_WEEK) - 1] + " · " + hs)
             m.updateAppWidget(ids, rv)
         }

@@ -23,7 +23,9 @@ class PrayerWidgetBig : AppWidgetProvider() {
         private val CELL = intArrayOf(R.id.c0, R.id.c1, R.id.c2, R.id.c3, R.id.c4, R.id.c5)
         private val NV = intArrayOf(R.id.n0, R.id.n1, R.id.n2, R.id.n3, R.id.n4, R.id.n5)
         private val TV = intArrayOf(R.id.t0, R.id.t1, R.id.t2, R.id.t3, R.id.t4, R.id.t5)
-        private fun hm(ms: Long): String { val x = Calendar.getInstance(); x.timeInMillis = ms; return "${x.get(Calendar.HOUR).let { if (it == 0) 12 else it }}:${"%02d".format(x.get(Calendar.MINUTE))}" }
+        private val AR = java.util.Locale("ar")
+        fun ar(s: String): String = s.map { if (it in '0'..'9') ('٠' + (it - '0')) else it }.joinToString("")
+        private fun hm(ms: Long): String { val x = Calendar.getInstance(); x.timeInMillis = ms; return ar("${x.get(Calendar.HOUR).let { if (it == 0) 12 else it }}:${String.format(java.util.Locale.US, "%02d", x.get(Calendar.MINUTE))}") }
 
         fun refresh(c: Context) { draw(c, PrayerWidgetBig::class.java, false); draw(c, PrayerWidgetMid::class.java, true) }
         fun draw(c: Context, cls: Class<*>, mid: Boolean) {
@@ -54,7 +56,11 @@ class PrayerWidgetBig : AppWidgetProvider() {
             val h = try { HijrahDate.from(LocalDate.now()) } catch (e: Exception) { null }
             val hs = if (h != null) "هـ ${h.get(ChronoField.DAY_OF_MONTH)} / ${h.get(ChronoField.MONTH_OF_YEAR)} / ${h.get(ChronoField.YEAR)}" else ""
             val place = p.place.ifBlank { "" }
-            rv.setTextViewText(R.id.b_date, (if (place.isNotEmpty()) "📍 $place · " else "") + DAYS[cal.get(Calendar.DAY_OF_WEEK) - 1] + "\n" + hs + "\nم ${cal.get(Calendar.DAY_OF_MONTH)} / ${cal.get(Calendar.MONTH) + 1} / ${cal.get(Calendar.YEAR)}")
+            /* أرقام عربية موحّدة في الأداة كلها */
+            val hs2 = if (h != null) ar("هـ ${h.get(ChronoField.DAY_OF_MONTH)} / ${h.get(ChronoField.MONTH_OF_YEAR)} / ${h.get(ChronoField.YEAR)}") else ""
+            rv.setTextViewText(R.id.b_d1, (if (place.isNotEmpty()) "📍 $place" else DAYS[cal.get(Calendar.DAY_OF_WEEK) - 1]))
+            rv.setTextViewText(R.id.b_d2, (if (place.isNotEmpty()) DAYS[cal.get(Calendar.DAY_OF_WEEK) - 1] + " · " else "") + hs2)
+            rv.setTextViewText(R.id.b_d3, ar("م ${cal.get(Calendar.DAY_OF_MONTH)} / ${cal.get(Calendar.MONTH) + 1} / ${cal.get(Calendar.YEAR)}"))
             val hl = if (mode == "iq") k else nxt.first
             for (j in 0 until 6) {
                 val key = KEYS[j]; val on = key == hl
@@ -65,12 +71,12 @@ class PrayerWidgetBig : AppWidgetProvider() {
             }
             /* نصف الليل والثلث الأخير: بين مغرب الليلة وفجر الغد */
             val mg = if (now < d1["f"]!!) d0["m"]!! else d1["m"]!!; val fj = if (now < d1["f"]!!) d1["f"]!! else d2["f"]!!; val n = fj - mg
-            rv.setTextViewText(R.id.b_night, "نصف الليل ${hm(mg + n / 2)}     ·     الثلث الأخير ${hm(fj - n / 3)}")
+            rv.setTextViewText(R.id.b_night, "نصف الليل ${hm(mg + n / 2)}   ·   الثلث الأخير ${hm(fj - n / 3)}")
             /* 11 Dec owner («ماذا تعرض الأداة؟»): ما يختاره في المزيد */
             val wg = p.wg; fun on(k: String) = wg.optInt(k, 1) == 1
             val G = android.view.View.GONE; val Vv = android.view.View.VISIBLE
             rv.setViewVisibility(R.id.b_cd, if (on("c")) Vv else G)
-            rv.setViewVisibility(R.id.b_date, if (on("d") && !mid) Vv else G)
+            rv.setViewVisibility(R.id.b_dt, if (on("d") && !mid) Vv else G)
             rv.setViewVisibility(R.id.b_row, if (on("t")) Vv else G)
             rv.setViewVisibility(R.id.b_night, if (on("n") && !mid) Vv else G)
             /* 11 Dec owner («خط تحت… ينقص كم باقي على الأذان»): شريط يقصر كلما قرب الأذان */
@@ -81,7 +87,7 @@ class PrayerWidgetBig : AppWidgetProvider() {
             val ex = ArrayList<String>()
             if (on("z") && !mid) { if (now >= d1["f"]!! && now < d1["d"]!!) ex.add("📿 وقت أذكار الصباح") else if (now >= d1["a"]!! && now < d1["i"]!!) ex.add("📿 وقت أذكار المساء") }
             if (on("w") && !mid && p.ws.isNotBlank()) ex.add(p.ws)
-            rv.setTextViewText(R.id.b_extra, ex.joinToString("     "))
+            rv.setTextViewText(R.id.b_extra, ex.joinToString("   ·   "))
             rv.setViewVisibility(R.id.b_extra, if (ex.isEmpty()) G else Vv)
             m.updateAppWidget(ids, rv)
         }
