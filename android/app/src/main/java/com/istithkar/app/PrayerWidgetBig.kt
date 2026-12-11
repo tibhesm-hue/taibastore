@@ -20,9 +20,11 @@ class PrayerWidgetBig : AppWidgetProvider() {
     companion object {
         private val DAYS = arrayOf("الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت")
         private val KEYS = arrayOf("f", "s", "d", "a", "m", "i")
-        private val CELL = intArrayOf(R.id.c0, R.id.c1, R.id.c2, R.id.c3, R.id.c4, R.id.c5)
         private val NV = intArrayOf(R.id.n0, R.id.n1, R.id.n2, R.id.n3, R.id.n4, R.id.n5)
         private val TV = intArrayOf(R.id.t0, R.id.t1, R.id.t2, R.id.t3, R.id.t4, R.id.t5)
+        private val EV = intArrayOf(R.id.e0, R.id.e1, R.id.e2, R.id.e3, R.id.e4, R.id.e5)
+        private val HV = intArrayOf(R.id.h0, R.id.h1, R.id.h2, R.id.h3, R.id.h4, R.id.h5)
+        private val ICO = mapOf("f" to "🌙", "s" to "🌅", "d" to "☀️", "a" to "🌤️", "m" to "🌇", "i" to "🌃")
         private val AR = java.util.Locale("ar")
         fun ar(s: String): String = s.map { if (it in '0'..'9') ('٠' + (it - '0')) else it }.joinToString("")
         private fun hm(ms: Long): String { val x = Calendar.getInstance(); x.timeInMillis = ms; return ar("${x.get(Calendar.HOUR).let { if (it == 0) 12 else it }}:${String.format(java.util.Locale.US, "%02d", x.get(Calendar.MINUTE))}") }
@@ -58,15 +60,21 @@ class PrayerWidgetBig : AppWidgetProvider() {
             val place = p.place.ifBlank { "" }
             /* أرقام عربية موحّدة في الأداة كلها */
             val hs2 = if (h != null) ar("هـ ${h.get(ChronoField.DAY_OF_MONTH)} / ${h.get(ChronoField.MONTH_OF_YEAR)} / ${h.get(ChronoField.YEAR)}") else ""
-            rv.setTextViewText(R.id.b_d1, (if (place.isNotEmpty()) "📍 $place" else DAYS[cal.get(Calendar.DAY_OF_WEEK) - 1]))
-            rv.setTextViewText(R.id.b_d2, (if (place.isNotEmpty()) DAYS[cal.get(Calendar.DAY_OF_WEEK) - 1] + " · " else "") + hs2)
-            rv.setTextViewText(R.id.b_d3, ar("م ${cal.get(Calendar.DAY_OF_MONTH)} / ${cal.get(Calendar.MONTH) + 1} / ${cal.get(Calendar.YEAR)}"))
+            rv.setTextViewText(R.id.b_d1, if (place.isNotEmpty()) "📍 $place" else "")
+            rv.setViewVisibility(R.id.b_d1, if (place.isNotEmpty()) android.view.View.VISIBLE else android.view.View.GONE)
+            rv.setTextViewText(R.id.b_d2, DAYS[cal.get(Calendar.DAY_OF_WEEK) - 1])
+            rv.setTextViewText(R.id.b_d3, hs2)
+            rv.setTextViewText(R.id.b_d4, ar("م ${cal.get(Calendar.DAY_OF_MONTH)} / ${cal.get(Calendar.MONTH) + 1} / ${cal.get(Calendar.YEAR)}"))
+            val T = Theme.of(p)
+            Theme.apply(rv, T, R.id.w_bgi, R.id.w_bdi, intArrayOf(R.id.b_label, R.id.b_chr, R.id.b_d1, R.id.b_d2, R.id.b_d3, R.id.b_d4, R.id.b_extra), intArrayOf(R.id.b_night), R.id.b_pb)
+            rv.setInt(R.id.b_div, "setColorFilter", T.m)
             val hl = if (mode == "iq") k else nxt.first
             for (j in 0 until 6) {
                 val key = KEYS[j]; val on = key == hl
-                rv.setTextViewText(NV[j], nm(key)); rv.setTextViewText(TV[j], hm(d1[key]!!))
-                rv.setInt(CELL[j], "setBackgroundResource", if (on) R.drawable.wcell_on else 0)
-                val col = if (on) 0xFFFFFFFF.toInt() else 0xFF3B2A08.toInt()
+                rv.setTextViewText(NV[j], nm(key)); rv.setTextViewText(TV[j], hm(d1[key]!!)); rv.setTextViewText(EV[j], ICO[key])
+                rv.setViewVisibility(HV[j], if (on) android.view.View.VISIBLE else android.view.View.GONE)
+                rv.setInt(HV[j], "setColorFilter", T.m)
+                val col = if (on) 0xFFFFFFFF.toInt() else T.d
                 rv.setTextColor(NV[j], col); rv.setTextColor(TV[j], col)
             }
             /* نصف الليل والثلث الأخير: بين مغرب الليلة وفجر الغد */
@@ -78,7 +86,7 @@ class PrayerWidgetBig : AppWidgetProvider() {
             rv.setViewVisibility(R.id.b_cd, if (on("c")) Vv else G)
             rv.setViewVisibility(R.id.b_dt, if (on("d") && !mid) Vv else G)
             rv.setViewVisibility(R.id.b_row, if (on("t")) Vv else G)
-            rv.setViewVisibility(R.id.b_night, if (on("n") && !mid) Vv else G)
+            rv.setViewVisibility(R.id.b_nt, if (on("n") && !mid) Vv else G)
             /* 11 Dec owner («خط تحت… ينقص كم باقي على الأذان»): شريط يقصر كلما قرب الأذان */
             val st0 = if (mode == "iq") (t - p.iqMin(k) * 60000L) else (prev?.second ?: (t - 6 * 3600000L))
             val fr = if (t > st0) ((t - now).toDouble() / (t - st0)).coerceIn(0.0, 1.0) else 0.0
