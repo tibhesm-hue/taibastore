@@ -108,6 +108,9 @@ class MainActivity : Activity() {
     /* 11 Dec owner («الأزرار ما راحت»): داخل المصحف تختفي أزرار الجوال (الرجوع والرئيسية) وشريط الحالة، وتظهر مؤقتاً إذا سحب من الحافة */
     private fun bars(show: Boolean) {
         val c = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+        if (Build.VERSION.SDK_INT >= 28) window.attributes = window.attributes.also { it.layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES }
+        /* 11 Dec owner (شريط أسود فوق المصحف): الصفحة تمتد مكان شريط الساعة بعد إخفائه */
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, show)
         if (show) c.show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
         else { c.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE; c.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars()) }
     }
