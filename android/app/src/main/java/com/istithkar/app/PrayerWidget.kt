@@ -47,6 +47,10 @@ class PrayerWidget : AppWidgetProvider() {
             rv.setChronometerCountDown(R.id.w_chr, mode != "since")
             rv.setChronometer(R.id.w_chr, base, null, true)
             val cal = Calendar.getInstance(); fun hm(ms: Long): String { val x = Calendar.getInstance(); x.timeInMillis = ms; return "${x.get(Calendar.HOUR).let { if (it == 0) 12 else it }}:${"%02d".format(x.get(Calendar.MINUTE))}" }
+            val st0 = when (mode) { "iq" -> at; "since" -> t; else -> (prev?.second ?: (t - 6 * 3600000L)) }
+            val fr = if (mode == "since") 0.0 else if (t > st0) ((t - now).toDouble() / (t - st0)).coerceIn(0.0, 1.0) else 0.0
+            rv.setProgressBar(R.id.w_pb, 1000, (fr * 1000).toInt(), false)
+            rv.setViewVisibility(R.id.w_pb, if (p.wg.optInt("p", 1) == 1 && mode != "since") android.view.View.VISIBLE else android.view.View.GONE)
             val iqm = p.iqMin(k)
             rv.setTextViewText(R.id.w_sub, "الأذان " + hm(at) + (if (iqm > 0 && mode != "to") " · الإقامة " + hm(at + iqm * 60000L) else ""))
             val h = try { HijrahDate.from(LocalDate.now()) } catch (e: Exception) { null }

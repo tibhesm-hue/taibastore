@@ -56,6 +56,9 @@ object Events {
             if (p.isOn("h")) out.add(Ev(T["m"]!! + nl / 2 + p.offMin("h") * 60000L, "n", "منتصف الليل الآن", "انتصف الليل؛ وقت للذكر والقيام"))
             if (p.isOn("t")) out.add(Ev(T2["f"]!! - nl / 3 + p.offMin("t") * 60000L, "n", "دخل الثلث الأخير من الليل", "وقت النزول الإلهي والدعاء"))
         }
+        /* تحديث الشريط في الأداة كل 10 دقائق */
+        val q = now - now % 600000L
+        for (z in 1..300) out.add(Ev(q + z * 600000L, "r", "", ""))
         return out.sortedBy { it.t }
     }
 }

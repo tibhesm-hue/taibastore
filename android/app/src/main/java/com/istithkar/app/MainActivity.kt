@@ -37,7 +37,7 @@ class MainActivity : Activity() {
         /* 11 Dec owner («المزيد ← أضف الأداة للشاشة»): يطلب الجوال إضافة أداة أوقات الصلاة للشاشة الرئيسية مباشرة */
         @JavascriptInterface fun pinWidget(kind: String): String {
             val m = android.appwidget.AppWidgetManager.getInstance(this@MainActivity)
-            val cn = android.content.ComponentName(this@MainActivity, if (kind == "small") PrayerWidget::class.java else PrayerWidgetBig::class.java)
+            val cn = android.content.ComponentName(this@MainActivity, when (kind) { "small" -> PrayerWidget::class.java; "mid" -> PrayerWidgetMid::class.java; else -> PrayerWidgetBig::class.java })
             if (m.getAppWidgetIds(cn).isNotEmpty()) return "has"
             if (!m.isRequestPinAppWidgetSupported) return "no"
             runOnUiThread { m.requestPinAppWidget(cn, null, null) }
