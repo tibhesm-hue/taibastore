@@ -49,7 +49,9 @@ object Notifier {
         channels(c)
         val pi = PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = NotificationCompat.Builder(c, cid(c, type)).setSmallIcon(R.drawable.ic_stat).setContentTitle(title).setContentText(body)
-            .setPriority(NotificationCompat.PRIORITY_HIGH).setAutoCancel(true).setContentIntent(pi).setCategory(NotificationCompat.CATEGORY_REMINDER).build()
+            .setPriority(NotificationCompat.PRIORITY_HIGH).setAutoCancel(true).setContentIntent(pi).setCategory(NotificationCompat.CATEGORY_REMINDER)
+            /* 11 Dec owner («الإشعارات… مؤذن السعودية لها فترة وقت وتروح»): كل تنبيه يختفي وحده بعد مدته */
+            .setTimeoutAfter(when { type.startsWith("a_") -> 30; type.startsWith("q_") -> 15; type == "p" -> 20; else -> 60 } * 60000L).build()
         try { c.getSystemService(NotificationManager::class.java).notify(id, n) } catch (e: SecurityException) {}
     }
 }
