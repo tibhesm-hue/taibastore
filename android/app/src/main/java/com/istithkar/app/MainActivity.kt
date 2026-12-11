@@ -43,6 +43,8 @@ class MainActivity : Activity() {
             runOnUiThread { m.requestPinAppWidget(cn, null, null) }
             return "ok"
         }
+        @JavascriptInterface fun dnd(): String = if (Silent.granted(this@MainActivity)) "1" else "0"
+        @JavascriptInterface fun openDnd() { runOnUiThread { try { startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) } catch (e: Exception) {} } }
         @JavascriptInterface fun openTone(ch: String) { runOnUiThread { pickTone(ch.replace(Regex("[^a-z_]"), "")) } }
         /* 11 Dec owner («التدوير خله تلقائي داخل الآيات حتى لو ما حط تدوير تلقائي»): داخل المصحف يتبع حساس الجوال ولو كان التدوير مقفلاً */
         @JavascriptInterface fun autoRotate(on: Boolean) { runOnUiThread { requestedOrientation = if (on) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED; bars(!on) } }

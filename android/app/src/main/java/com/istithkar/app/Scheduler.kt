@@ -20,6 +20,9 @@ object Scheduler {
     }
     fun fire(c: Context, t: Long) {
         val p = Prefs.load(c) ?: return
-        Events.list(p, t).filter { it.t == t && it.type != "r" }.forEach { Notifier.show(c, it.type, it.title, it.body, (it.t / 1000).toInt()) }
+        val L = Events.list(p, t).filter { it.t == t && it.type != "r" }
+        L.filter { !it.type.startsWith("s_") }.forEach { Notifier.show(c, it.type, it.title, it.body, (it.t / 1000).toInt()) }
+        L.filter { it.type == "s_off" }.forEach { Silent.off(c) }
+        L.filter { it.type == "s_on" }.forEach { Silent.on(c, it.title) }
     }
 }
