@@ -15,9 +15,15 @@ import androidx.core.app.ActivityCompat
 
 class MainActivity : Activity() {
     private lateinit var web: WebView
+    private fun ortCb(id: String, res: String) { runOnUiThread { try { web.evaluateJavascript("window.__ortCb&&__ortCb(" + org.json.JSONObject.quote(id) + "," + org.json.JSONObject.quote(res) + ")", null) } catch (e: Throwable) {} } }
     private val URL = "https://tibhesm-hue.github.io/taibastore/itqan/"
 
     inner class Bridge {
+        /* 13 Dec owner («انقله»): نموذج المتابعة الحية بمحرّك الأندرويد (Ort.kt)؛ النتيجة ترجع للصفحة بـ __ortCb */
+        @JavascriptInterface fun ortOk(): Boolean = true
+        @JavascriptInterface fun ortLoad(id: String, req: String) { Ort.load(this@MainActivity, req) { ortCb(id, it) } }
+        @JavascriptInterface fun ortRun(id: String, req: String) { Ort.run(req) { ortCb(id, it) } }
+        @JavascriptInterface fun ortRelease(h: Int) { Ort.release(h) }
         @JavascriptInterface fun sync(json: String) { Prefs.save(this@MainActivity, json); Scheduler.schedule(this@MainActivity); PrayerWidget.refresh(this@MainActivity) }
         @JavascriptInterface fun openSound() { runOnUiThread { startActivity((if (Build.VERSION.SDK_INT >= 26) Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS) else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + packageName))).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)) } }
         /* 12 Dec owner: الشاشة تبقى مضاءة ما دام المصحف ظاهراً */
