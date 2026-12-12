@@ -87,17 +87,17 @@ class PrayerWidgetBig : AppWidgetProvider() {
             val wg = p.wg; fun on(k: String) = wg.optInt(k, 1) == 1
             val G = android.view.View.GONE; val Vv = android.view.View.VISIBLE
             rv.setViewVisibility(R.id.b_cd, if (on("c")) Vv else G)
-            rv.setViewVisibility(R.id.b_dt, if (on("d")) Vv else G) /* 12 Dec owner («ليش مهب موجود التاريخ والمدينة»): التاريخ والمدينة في كل المقاسات إذا كانت مفعّلة */
+            rv.setViewVisibility(R.id.b_dt, if (on("d")) Vv else G) /* 12 Dec owner («ليش مهب موجود التاريخ والمدينة… وبقية الأشياء مع أنها محددين عليها»): كل ما يختاره المستخدم يظهر في كل المقاسات */
             rv.setViewVisibility(R.id.b_row, if (on("t") && !strip) Vv else G)
-            rv.setViewVisibility(R.id.b_nt, if (on("n") && !mid) Vv else G)
+            rv.setViewVisibility(R.id.b_nt, if (on("n")) Vv else G)
             /* 11 Dec owner («خط تحت… ينقص كم باقي على الأذان»): شريط يقصر كلما قرب الأذان */
             val st0 = if (mode == "iq") (t - p.iqMin(k) * 60000L) else (prev?.second ?: (t - 6 * 3600000L))
             val fr = if (mode == "since") (1.0 - (now - t).toDouble() / 2700000.0).coerceIn(0.0, 1.0) else if (t > st0) ((t - now).toDouble() / (t - st0)).coerceIn(0.0, 1.0) else 0.0
             rv.setProgressBar(R.id.b_pb, 1000, (fr * 1000).toInt(), false)
             rv.setViewVisibility(R.id.b_pb, if (on("c") && on("p")) Vv else G)
             val ex = ArrayList<String>()
-            if (on("z") && !mid) { if (now >= d1["f"]!! && now < d1["d"]!!) ex.add("📿 وقت أذكار الصباح") else if (now >= d1["a"]!! && now < d1["i"]!!) ex.add("📿 وقت أذكار المساء") }
-            if (on("w") && !mid && p.ws.isNotBlank()) ex.add(p.ws)
+            if (on("z")) { if (now >= d1["f"]!! && now < d1["d"]!!) ex.add("📿 وقت أذكار الصباح") else if (now >= d1["a"]!! && now < d1["i"]!!) ex.add("📿 وقت أذكار المساء") }
+            if (on("w") && p.ws.isNotBlank()) ex.add(p.ws)
             rv.setTextViewText(R.id.b_extra, ex.joinToString("   ·   "))
             rv.setViewVisibility(R.id.b_extra, if (ex.isEmpty() || strip) G else Vv)
             m.updateAppWidget(ids, rv)
