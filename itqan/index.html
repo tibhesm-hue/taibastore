@@ -420,7 +420,7 @@ function basePay(s,st,cyc){
   return Math.max(0,R2(Math.min(full,share*st.days-(+cfg.mLoss||5)*miss)));
 }
 function svWd(L,cyc){return L.filter(function(s){return s.mode!=="mom"&&wdIn(s,cyc)})}
-function svPay(L,cyc){var R=L.filter(function(s){return s.mode!=="mom"&&stat(s,cyc).part}),W=svWd(L,cyc);return{R:R,wd:W,loss:0,net:R.length*cfg.gPer}}
+/* 12 Dec owner («يخصم من آمنة المشرفة… 75»): المنسحب في الدورة لا يُحسب للمشرفة ولو سجّل قبل انسحابه */function svPay(L,cyc){var R=L.filter(function(s){return s.mode!=="mom"&&stat(s,cyc).part&&!wdIn(s,cyc)}),W=svWd(L,cyc);return{R:R,wd:W,loss:0,net:R.length*cfg.gPer}}
 function svTxt(P){var t=P.R.length?P.R.length+' يسجّلون: '+P.R.map(function(s){return esc(s.name)}).join("، "):'لم يُسجَّل أحد في هذه الدورة بعد';if(P.wd.length)t+='. انسحب ولا يُحسب: '+P.wd.map(function(s){return esc(s.name)}).join("، ");return t}
 function encWd(cyc){return students.filter(function(s){return wdIn(s,cyc)})}
 function encKeep(s,cyc){var ed={};encs.forEach(function(e){if((e.sid===s.id||encSec(e)===secOf(s))&&cycOf(e.date)===cyc)ed[e.date]=1});return encPay(s,{enc:Object.keys(ed).length})}
