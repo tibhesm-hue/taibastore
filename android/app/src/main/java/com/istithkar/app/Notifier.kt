@@ -16,7 +16,7 @@ object Notifier {
         val m = LinkedHashMap<String, String>()
         for ((k, v) in PN) m["a_$k"] = "أذان $v"
         for ((k, v) in PN) m["q_$k"] = "إقامة $v"
-        m["p"] = "اقترب وقت الأذان"; m["h"] = "نصف الليل"; m["t"] = "الثلث الأخير من الليل"; m["s"] = "الشروق"; m["n"] = "تذكير الجمعة"; m
+        m["p"] = "اقترب وقت الأذان"; m["h"] = "نصف الليل"; m["t"] = "الثلث الأخير من الليل"; m["s"] = "الشروق"; m["jb"] = "استعد لصلاة الجمعة"; m["n"] = "تذكير الجمعة"; m
     }
     /* 10 Dec owner («كيف أختار النغمة» — جوال هونر لا يُظهر خيار الصوت في إعدادات القناة): النغمة تُختار من داخل التطبيق، وتُحفظ، وتُنشأ القناة من جديد بالنغمة المختارة */
     private fun sp(c: Context) = c.getSharedPreferences("tones", 0)
@@ -31,13 +31,13 @@ object Notifier {
     /* 12 Dec owner («هذه نغمات… حطهن كنغمة افتراضية ويقدر يغير بالجوال»): نغمات صوتية من التطبيق هي الافتراضية، ومن اختار نغمة بنفسه تبقى نغمته */
     fun defRaw(id: String): String? = when {
         id.startsWith("a_") -> "tn_adhan"; id.startsWith("q_") -> "tn_iqama"
-        id == "p" -> "tn_near"; id == "s" -> "tn_sunrise"; id == "h" -> "tn_half"; id == "t" -> "tn_third"; else -> null
+        id == "p" -> "tn_near"; id == "s" -> "tn_sunrise"; id == "jb" -> "tn_jumua"; id == "h" -> "tn_half"; id == "t" -> "tn_third"; else -> null
     }
     fun defUri(c: Context, id: String): android.net.Uri? = defRaw(id)?.let { android.net.Uri.parse("android.resource://${c.packageName}/raw/$it") }
     /* 12 Dec owner («حط اسم النغمة… ويسمعها»): اسم النغمة الحالية، وتشغيلها للسماع */
     fun defName(id: String): String? = when (defRaw(id)) {
         "tn_adhan" -> "حان وقت الصلاة"; "tn_iqama" -> "حان وقت الإقامة"; "tn_near" -> "اقترب وقت الأذان"
-        "tn_half" -> "حان وقت نصف الليل"; "tn_sunrise" -> "حان وقت الشروق"; "tn_third" -> "حان وقت ثلث الليل الأخير"; else -> null
+        "tn_half" -> "حان وقت نصف الليل"; "tn_sunrise" -> "حان وقت الشروق"; "tn_jumua" -> "استعد لصلاة الجمعة"; "tn_third" -> "حان وقت ثلث الليل الأخير"; else -> null
     }
     fun curUri(c: Context, id: String): android.net.Uri? {
         val u = sp(c).getString("u_$id", null)
@@ -79,6 +79,31 @@ object Notifier {
         for (id in CH.keys) if (sp(c).getString("u_$id", null) == "-") resetTone(c, id, false)
         sp(c).edit().putInt("dv", 2).commit()
     }
+    private fun migrate3(c: Context, m: NotificationManager) {
+        if (sp(c).getInt("dv", 0) >= 3) return
+        val e = sp(c).edit()
+        for (id in CH.keys) { try { m.deleteNotificationChannel(cid(c, id)) } catch (x: Exception) {}; e.putInt("v_$id", sp(c).getInt("v_$id", 0) + 1) }
+        e.putInt("dv", 3).commit()
+    }
+    /* التنبيه الهادئ: بلا صوت ولا نافذة، في قائمة الإشعارات وشاشة القفل، والضغط يفتح الشيء نفسه */
+    private fun quiet(c: Context, go: String, exp: Long, title: String, body: String) {
+        val m = c.getSystemService(NotificationManager::class.java)
+        if (m.getNotificationChannel("itq_z") == null) {
+            val ch = NotificationChannel("itq_z", "الأذكار والورد (هادئ)", NotificationManager.IMPORTANCE_LOW)
+            ch.setSound(null, null); ch.enableVibration(false); ch.lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+            m.createNotificationChannel(ch)
+        }
+        val it = Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra("go", go)
+        val pi = PendingIntent.getActivity(c, go.hashCode(), it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val n = NotificationCompat.Builder(c, "itq_z").setSmallIcon(R.drawable.ic_stat).setContentTitle(title).setContentText(body)
+            .setPriority(NotificationCompat.PRIORITY_LOW).setAutoCancel(true).setContentIntent(pi).setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setTimeoutAfter(exp * 60000L).build()
+        try { m.notify(go, 2000, n) } catch (e: SecurityException) {}
+    }
+    fun clearGo(c: Context, pre: String) {
+        val m = c.getSystemService(NotificationManager::class.java)
+        try { for (s in m.activeNotifications) if (s.tag != null && s.tag.startsWith(pre)) m.cancel(s.tag, s.id) } catch (e: Exception) {}
+    }
     fun resetTone(c: Context, id: String, mk: Boolean = true) {
         val m = c.getSystemService(NotificationManager::class.java)
         try { m.deleteNotificationChannel(cid(c, id)) } catch (e: Exception) {}
@@ -89,7 +114,7 @@ object Notifier {
     fun isDef(c: Context, id: String): Boolean = sp(c).getString("u_$id", null).let { it == null || (defUri(c, id)?.toString() == it) }
     fun channels(c: Context) {
         val m = c.getSystemService(NotificationManager::class.java)
-        migrate(c, m); migrate2(c, m)
+        migrate(c, m); migrate2(c, m); migrate3(c, m)
         for ((id, name) in CH) {
             val chId = cid(c, id)
             m.getNotificationChannel(chId)?.let { if (it.name != name) { it.name = name; m.createNotificationChannel(it) } }
@@ -97,7 +122,7 @@ object Notifier {
                 val ch = NotificationChannel(chId, name, NotificationManager.IMPORTANCE_HIGH)
                 ch.enableVibration(true); ch.vibrationPattern = longArrayOf(0, 300, 120, 300)
                 val u = sp(c).getString("u_$id", null)
-                val alarm = AudioAttributes.Builder().setUsage(if (id.startsWith("a_")) AudioAttributes.USAGE_ALARM else AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+                /* 12 Dec owner («تسمع لو كان الجوال على الاهتزاز… نعم»): كل التنبيهات بصوت المنبّه */val alarm = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
                 if (u == "-") ch.setSound(null, null)
                 else if (u != null) ch.setSound(android.net.Uri.parse(u), alarm)
                 else defUri(c, id)?.let { ch.setSound(it, alarm) }
@@ -107,6 +132,7 @@ object Notifier {
         for (old in listOf("itq_a", "itq_q")) if (m.getNotificationChannel(old) != null) m.deleteNotificationChannel(old)
     }
     fun show(c: Context, type: String, title: String, body: String, id: Int) {
+        if (type.startsWith("z|")) { val q = type.split("|"); quiet(c, q.getOrElse(1) { "" }, q.getOrElse(2) { "180" }.toLongOrNull() ?: 180L, title, body); return }
         channels(c)
         val pi = PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = NotificationCompat.Builder(c, cid(c, type)).setSmallIcon(R.drawable.ic_stat).setContentTitle(title).setContentText(body)
@@ -114,6 +140,6 @@ object Notifier {
             /* 11 Dec owner («الإشعارات… مؤذن السعودية لها فترة وقت وتروح»): كل تنبيه يختفي وحده بعد مدته */
             .setTimeoutAfter(when { type.startsWith("a_") -> 30; type.startsWith("q_") -> 15; type == "p" -> 20; else -> 60 } * 60000L).build()
         /* 11 Dec owner («إذا جاء إشعار عقبه يختفي اللي قبله على طول، مثل الأذان والإقامة»): التنبيه الجديد يشيل ما قبله */
-        try { val nm = c.getSystemService(NotificationManager::class.java); nm.cancelAll(); nm.notify(id, n) } catch (e: SecurityException) {}
+        try { val nm = c.getSystemService(NotificationManager::class.java); nm.notify(1, n) } catch (e: SecurityException) {}
     }
 }

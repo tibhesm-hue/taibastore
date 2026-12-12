@@ -50,6 +50,7 @@ class MainActivity : Activity() {
         @JavascriptInterface fun toneName(ch: String): String = Notifier.toneName(this@MainActivity, ch.replace(Regex("[^a-z_]"), ""))
         @JavascriptInterface fun toneDef(ch: String): Boolean = Notifier.isDef(this@MainActivity, ch.replace(Regex("[^a-z_]"), ""))
         @JavascriptInterface fun resetTone(ch: String) { runOnUiThread { Notifier.resetTone(this@MainActivity, ch.replace(Regex("[^a-z_]"), "")); try { web.evaluateJavascript("window.onToneSet&&window.onToneSet()", null) } catch (e: Exception) {} } }
+        @JavascriptInterface fun clearGo(pre: String) { Notifier.clearGo(this@MainActivity, pre.replace(Regex("[^a-zA-Z0-9:_-]"), "")) }
         @JavascriptInterface fun playTone(ch: String) { runOnUiThread { Notifier.play(this@MainActivity, ch.replace(Regex("[^a-z_]"), "")) } }
         @JavascriptInterface fun openTone(ch: String) { runOnUiThread { pickTone(ch.replace(Regex("[^a-z_]"), "")) } }
         /* 11 Dec owner («التدوير خله تلقائي داخل الآيات حتى لو ما حط تدوير تلقائي»): داخل المصحف يتبع حساس الجوال ولو كان التدوير مقفلاً */
@@ -70,6 +71,7 @@ class MainActivity : Activity() {
         s.userAgentString = s.userAgentString + " IstithkarApp"
         web.addJavascriptInterface(Bridge(), "AndroidPrayer")
         web.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(v: WebView, u: String) { pendingGo?.let { goJs(it) }; pendingGo = null }
             override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
                 val u = r.url.toString()
                 if (u.startsWith("https://tibhesm-hue.github.io") || u.contains("accounts.google.com") || u.contains("workers.dev")) return false
@@ -80,11 +82,19 @@ class MainActivity : Activity() {
             override fun onPermissionRequest(r: PermissionRequest) { runOnUiThread { r.grant(r.resources) } }
             override fun onGeolocationPermissionsShowPrompt(o: String, cb: GeolocationPermissions.Callback) { cb.invoke(o, true, false) }
         }
+        pendingGo = intent?.getStringExtra("go")
         web.loadUrl(URL)
         if (need.isEmpty()) askExact()
         Scheduler.schedule(this)
     }
 
+    /* 12 Dec owner («إذا ضغطه يروح للتطبيق على طول للتنبيه نفسه»): التنبيه الهادئ يفتح الورد أو الذكر نفسه */
+    private var pendingGo: String? = null
+    private fun goJs(go: String) {
+        val s = go.replace(Regex("[^a-zA-Z0-9:_-]"), "")
+        try { web.evaluateJavascript("(function f(n){if(window.itqGo)itqGo('$s');else if(n<60)setTimeout(function(){f(n+1)},250)})(0)", null) } catch (e: Exception) {}
+    }
+    override fun onNewIntent(i: Intent) { super.onNewIntent(i); setIntent(i); i.getStringExtra("go")?.let { goJs(it) } }
     private var toneFor: String? = null
     private fun pickTone(id: String) {
         toneFor = id

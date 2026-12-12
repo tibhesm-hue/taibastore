@@ -34,7 +34,7 @@ object Events {
             fun at(h: Int): Long = java.util.Calendar.getInstance().apply { timeInMillis = T["d"]!!; set(java.util.Calendar.HOUR_OF_DAY, h); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }.timeInMillis
             if (isFri) {
                 if (p.fr.optInt("k", 0) == 1) out.add(Ev(at(9), "n", "📖 سورة الكهف", "يوم الجمعة؛ لا تنسَ قراءة سورة الكهف"))
-                if (p.fr.optInt("b", 0) == 1) out.add(Ev(T["d"]!! - 3600000L, "n", "⏰ التبكير للجمعة", "بقيت ساعة على أذان الجمعة؛ بكّر إليها"))
+                if (p.fr.optInt("b", 0) == 1) out.add(Ev(T["d"]!! - 3600000L, "jb", "⏰ التبكير للجمعة", "بقيت ساعة على أذان الجمعة؛ بكّر إليها"))
                 if (p.fr.optInt("s", 0) == 1) out.add(Ev(T["m"]!! - 3600000L, "n", "🤲 ساعة الإجابة", "آخر ساعة من يوم الجمعة؛ أكثر من الدعاء"))
                 if (p.fr.optInt("p", 0) == 1) out.add(Ev(at(10), "n", "ﷺ الصلاة على النبي", "أكثروا من الصلاة عليّ يوم الجمعة"))
             }
@@ -55,6 +55,21 @@ object Events {
             val nl = T2["f"]!! - T["m"]!!
             if (p.isOn("h")) out.add(Ev(T["m"]!! + nl / 2 + p.offMin("h") * 60000L, "h", "منتصف الليل الآن", "انتصف الليل؛ وقت للذكر والقيام"))
             if (p.isOn("t")) out.add(Ev(T2["f"]!! - nl / 3 + p.offMin("t") * 60000L, "t", "دخل الثلث الأخير من الليل", "وقت النزول الإلهي والدعاء"))
+            /* 12 Dec owner («تنبيه الورد اليومي والأذكار… ما يصير مزعج… إذا ضغطه يروح للتنبيه نفسه»): تنبيهات هادئة للأوراد وأذكار الصباح والمساء والنوم */
+            val c0 = java.util.Calendar.getInstance().apply { timeInMillis = T["d"]!!; set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }
+            val dw = c0.get(java.util.Calendar.DAY_OF_WEEK) - 1
+            for (x in 0 until p.wd.length()) {
+                val w = p.wd.optJSONObject(x) ?: continue
+                val i = w.optString("i", ""); if (i.isEmpty()) continue
+                val k = w.optString("k", ""); val m = w.optInt("m", 0)
+                val dd = w.optJSONArray("d")
+                if (dd != null && dd.length() > 0) { var ok = false; for (z in 0 until dd.length()) if (dd.optInt(z, -1) == dw) ok = true; if (!ok) continue }
+                val t = if (k.isNotEmpty() && T[k] != null) T[k]!! + m * 60000L else c0.timeInMillis + m * 60000L
+                val az = i.startsWith("az")
+                val exp = when (i) { "azs" -> ((T["d"]!! - t) / 60000L).coerceAtLeast(30); "aze" -> ((T["m"]!! - t) / 60000L).coerceAtLeast(30); else -> 180L }
+                val go = if (az) "az:" + i.substring(2) else "wd:$i"
+                out.add(Ev(t, "z|$go|$exp", if (az) w.optString("n") else "📖 حان وقت وِردك", if (az) "اضغط لتفتحها" else w.optString("n")))
+            }
         }
         /* تحديث الشريط في الأداة كل 10 دقائق */
         val q = now - now % 600000L
