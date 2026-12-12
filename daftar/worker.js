@@ -1218,6 +1218,12 @@ document.addEventListener('click',function(e){try{var t=e.target;if(!t||!t.close
   P.push(["function slNowPut(){if(!S.owner)return;", "function slNowPut(){return;"]);
   P.push(["if(_vt)_vt.textContent='نسخة '+(+APPV-472)", "if(_vt)_vt.style.display='none'"]);
   P.push(["async function job(){if(S.owner!==true)return;", "async function job(){return;"]);
+  /* owner 12 Dec (video: «ليز جبنة 25جم» — the cashier taps the «فريش» box under «فريش — بدون تاريخ» and it stays ticked, so he cannot put the expiry date): an old price request for this barcode (23 Nov) carried «فريش», and rcFresh/qkFresh read that history on every redraw, so unticking was undone at once.
+     What the cashier ticks or unticks now wins over the history, and the type moves with it (unticked → «له تاريخ انتهاء») */
+  P.push(["function rcFresh(x){try{return !!x.fresh||", "function rcFresh(x){try{if(x.freshSet)return !!x.fresh;return !!x.fresh||"]);
+  P.push(["if(t.dataset.slfresh!=null){const x=st.items[+t.dataset.slfresh];x.fresh=t.checked;", "if(t.dataset.slfresh!=null){const x=st.items[+t.dataset.slfresh];x.fresh=t.checked;x.freshSet=true;try{const z=wzOf(x);if(!t.checked&&(z.kind==='fresh'||z.kind==='dairy'))z.kind='exp';else if(t.checked&&z.kind==='exp')z.kind='dairy'}catch(e){}"]);
+  P.push(["fr=qkFresh(x)||!!x.fresh;", "fr=x.freshSet?!!x.fresh:(qkFresh(x)||!!x.fresh);"]);
+  P.push(["function qkCard(st,k){const x=st.items[k],p=x.guess,fr=qkFresh(x),", "function qkCard(st,k){const x=st.items[k],p=x.guess,fr=x.freshSet?!!x.fresh:qkFresh(x),"]);
   { const __m = []; P.forEach(([x, y], k) => { if (html.indexOf(x) < 0) __m.push(k + ":" + String(x).slice(0, 80)); html = html.replace(x, () => y); }); APPMISS = __m; }
   { const BA = "if(!S.bcl){try{const d=await S.db.doc('bclink/main').get();"; if (html.split(BA).length !== 3) throw new Error("slpk anchor"); html = html.split(BA).join("if(!S.slpk){try{const pk=await S.db.doc('slpack/main').get();S.slpk=pk.exists?(pk.data().m||{}):{}}catch(e){S.slpk={}}}" + BA); }
   /* 4 Dec: photo ids are base36 (e.g. dmx84d95m762e5eeb99); the old code kept only 0-9a-f of the id, so any id with another letter pointed at a wrong, missing blob (broken photo in المتابعة and other cards). Keep all letters and digits. */
