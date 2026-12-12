@@ -73,9 +73,23 @@ object Notifier {
         }
         e.putInt("dv", 1).commit()
     }
+    /* 12 Dec owner («ليش ما حطيت لها النغمة؟»): «بلا صوت» القديمة جاءت من قائمة نغمات بعض الجوالات (هونر) التي ترجع فارغة، فتُعاد مرة واحدة إلى نغمة التطبيق */
+    private fun migrate2(c: Context, m: NotificationManager) {
+        if (sp(c).getInt("dv", 0) >= 2) return
+        for (id in CH.keys) if (sp(c).getString("u_$id", null) == "-") resetTone(c, id, false)
+        sp(c).edit().putInt("dv", 2).commit()
+    }
+    fun resetTone(c: Context, id: String, mk: Boolean = true) {
+        val m = c.getSystemService(NotificationManager::class.java)
+        try { m.deleteNotificationChannel(cid(c, id)) } catch (e: Exception) {}
+        val v = sp(c).getInt("v_$id", 0) + 1
+        sp(c).edit().putInt("v_$id", v).remove("u_$id").commit()
+        if (mk) channels(c)
+    }
+    fun isDef(c: Context, id: String): Boolean = sp(c).getString("u_$id", null).let { it == null || (defUri(c, id)?.toString() == it) }
     fun channels(c: Context) {
         val m = c.getSystemService(NotificationManager::class.java)
-        migrate(c, m)
+        migrate(c, m); migrate2(c, m)
         for ((id, name) in CH) {
             val chId = cid(c, id)
             m.getNotificationChannel(chId)?.let { if (it.name != name) { it.name = name; m.createNotificationChannel(it) } }

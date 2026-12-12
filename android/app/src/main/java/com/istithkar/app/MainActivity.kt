@@ -48,6 +48,8 @@ class MainActivity : Activity() {
         @JavascriptInterface fun upd(): String = if (Updater.has(this@MainActivity)) "1|" + Updater.state + "|" + Updater.pct else "0|" + Updater.state
         @JavascriptInterface fun doUpd() { Updater.start(this@MainActivity) }
         @JavascriptInterface fun toneName(ch: String): String = Notifier.toneName(this@MainActivity, ch.replace(Regex("[^a-z_]"), ""))
+        @JavascriptInterface fun toneDef(ch: String): Boolean = Notifier.isDef(this@MainActivity, ch.replace(Regex("[^a-z_]"), ""))
+        @JavascriptInterface fun resetTone(ch: String) { runOnUiThread { Notifier.resetTone(this@MainActivity, ch.replace(Regex("[^a-z_]"), "")); try { web.evaluateJavascript("window.onToneSet&&window.onToneSet()", null) } catch (e: Exception) {} } }
         @JavascriptInterface fun playTone(ch: String) { runOnUiThread { Notifier.play(this@MainActivity, ch.replace(Regex("[^a-z_]"), "")) } }
         @JavascriptInterface fun openTone(ch: String) { runOnUiThread { pickTone(ch.replace(Regex("[^a-z_]"), "")) } }
         /* 11 Dec owner («التدوير خله تلقائي داخل الآيات حتى لو ما حط تدوير تلقائي»): داخل المصحف يتبع حساس الجوال ولو كان التدوير مقفلاً */
@@ -89,7 +91,7 @@ class MainActivity : Activity() {
         val i = Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
             .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALL)
             .putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "اختر النغمة")
-            .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, true)
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
             .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
         /* «الافتراضي» في القائمة هو نغمة التطبيق نفسها، فيرجع إليها من أراد */
         Notifier.defUri(this, id)?.let { i.putExtra(RingtoneManager.EXTRA_RINGTONE_DEFAULT_URI, it) }
@@ -103,7 +105,9 @@ class MainActivity : Activity() {
         val id = toneFor ?: return
         if (req != 77 || res != RESULT_OK || data == null) return
         @Suppress("DEPRECATION") val u: Uri? = data.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
-        Notifier.setTone(this, id, u?.toString())
+        /* قائمة بعض الجوالات ترجع فارغة بلا اختيار؛ فلا تُجعل «بلا صوت»، وتبقى النغمة كما هي */
+        if (u == null) return
+        Notifier.setTone(this, id, u.toString())
         android.widget.Toast.makeText(this, "تم حفظ النغمة", android.widget.Toast.LENGTH_SHORT).show()
         try { web.evaluateJavascript("window.onToneSet&&window.onToneSet()", null) } catch (e: Exception) {}
     }
