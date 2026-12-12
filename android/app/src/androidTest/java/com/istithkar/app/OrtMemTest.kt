@@ -19,7 +19,7 @@ class OrtMemTest {
     @Test fun b_old() = runMany("OLD", true)
     private fun runMany(tag: String, old: Boolean) {
         val c = InstrumentationRegistry.getInstrumentation().targetContext
-        val reg = JSONObject(c.assets.open("models-v3.json").bufferedReader().readText()).getJSONArray("tiers").getJSONObject(0)
+        val reg = JSONObject(InstrumentationRegistry.getInstrumentation().context.assets.open("models-v3.json").bufferedReader().readText()).getJSONArray("tiers").getJSONObject(0)
         val m = reg.getJSONObject("manifest")
         val q = LinkedBlockingQueue<String>()
         val req = JSONObject().put("url", "https://tilawa.dev/v3/" + reg.getString("base") + m.getString("file")).put("key", reg.getString("id") + "/" + m.getString("file")).put("bytes", m.getLong("bytes")).put("sha256", m.getString("sha256")).put("threads", 1)
