@@ -51,11 +51,13 @@ class PrayerWidgetBig : AppWidgetProvider() {
             if (prev != null) {
                 val iq = p.iqMin(prev.first)
                 if (iq > 0 && p.iqOn(prev.first) && now < prev.second + iq * 60000L) { mode = "iq"; k = prev.first; t = prev.second + iq * 60000L }
+                /* 12 Dec owner («مضى… 45 دقيقة… وبعدها يجي الوقت اللي بعده»): بعد الأذان (والإقامة) يعدّ «مضى على أذان» 45 دقيقة */
+                else if (now < prev.second + 2700000L) { mode = "since"; k = prev.first; t = prev.second }
             }
             val nm = { key: String -> if (key == "d" && fri) "الجمعة" else Events.NM[key]!! }
-            rv.setTextViewText(R.id.b_label, (if (mode == "iq") "بقي على إقامة " else "بقي على أذان ") + nm(k))
-            rv.setChronometerCountDown(R.id.b_chr, true)
-            rv.setChronometer(R.id.b_chr, SystemClock.elapsedRealtime() + (t - now), null, true)
+            rv.setTextViewText(R.id.b_label, (if (mode == "iq") "بقي على إقامة " else if (mode == "since") "مضى على أذان " else "بقي على أذان ") + nm(k))
+            rv.setChronometerCountDown(R.id.b_chr, mode != "since")
+            rv.setChronometer(R.id.b_chr, if (mode == "since") SystemClock.elapsedRealtime() - (now - t) else SystemClock.elapsedRealtime() + (t - now), null, true)
             val h = try { HijrahDate.from(LocalDate.now()) } catch (e: Exception) { null }
             val hs = if (h != null) "هـ ${h.get(ChronoField.DAY_OF_MONTH)} / ${h.get(ChronoField.MONTH_OF_YEAR)} / ${h.get(ChronoField.YEAR)}" else ""
             val place = p.place.ifBlank { "" }
@@ -69,7 +71,7 @@ class PrayerWidgetBig : AppWidgetProvider() {
             val T = Theme.of(p)
             Theme.apply(rv, T, R.id.w_bgi, R.id.w_bdi, intArrayOf(R.id.b_label, R.id.b_chr, R.id.b_d1, R.id.b_d2, R.id.b_d3, R.id.b_d4, R.id.b_extra), intArrayOf(R.id.b_night), R.id.b_pb)
             rv.setInt(R.id.b_div, "setColorFilter", T.m)
-            val hl = if (mode == "iq") k else nxt.first
+            val hl = if (mode != "to") k else nxt.first
             for (j in 0 until 6) {
                 val key = KEYS[j]; val on = key == hl
                 rv.setTextViewText(NV[j], nm(key)); rv.setTextViewText(TV[j], hm(d1[key]!!)); rv.setTextViewText(EV[j], ICO[key])
@@ -90,7 +92,7 @@ class PrayerWidgetBig : AppWidgetProvider() {
             rv.setViewVisibility(R.id.b_nt, if (on("n") && !mid) Vv else G)
             /* 11 Dec owner («خط تحت… ينقص كم باقي على الأذان»): شريط يقصر كلما قرب الأذان */
             val st0 = if (mode == "iq") (t - p.iqMin(k) * 60000L) else (prev?.second ?: (t - 6 * 3600000L))
-            val fr = if (t > st0) ((t - now).toDouble() / (t - st0)).coerceIn(0.0, 1.0) else 0.0
+            val fr = if (mode == "since") (1.0 - (now - t).toDouble() / 2700000.0).coerceIn(0.0, 1.0) else if (t > st0) ((t - now).toDouble() / (t - st0)).coerceIn(0.0, 1.0) else 0.0
             rv.setProgressBar(R.id.b_pb, 1000, (fr * 1000).toInt(), false)
             rv.setViewVisibility(R.id.b_pb, if (on("c") && on("p")) Vv else G)
             val ex = ArrayList<String>()

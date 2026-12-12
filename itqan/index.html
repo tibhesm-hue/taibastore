@@ -3707,7 +3707,7 @@ function nextP(now){var V=VL(),T=times(new Date(now),V.lat,V.lng),L=["f","d","a"
 var LPH="",LOCWAIT=false;
 function NT(now){var V=VL(),Y=times(new Date(now-864e5),V.lat,V.lng),T=times(new Date(now),V.lat,V.lng),M=times(new Date(now+864e5),V.lat,V.lng),m=now<T.f?Y.m:T.m,f=now<T.f?T.f:M.f,n=f-m;return {h:m+n/2,t:f-n/3}}
 function PH(now){var V=VL(),Y=times(new Date(now-864e5),V.lat,V.lng),T=times(new Date(now),V.lat,V.lng),M=times(new Date(now+864e5),V.lat,V.lng),ev=[["i",Y.i],["f",T.f],["d",T.d],["a",T.a],["m",T.m],["i",T.i],["f",M.f]],p=null,q=null;for(var j=0;j<ev.length;j++){if(ev[j][1]<=now)p=ev[j];else{q=ev[j];break}}
- if(p){var k=p[0],iq=S.iq[k]||0,nq=S.qn[k]==null?!!S.on[k]:!!S.qn[k];if(iq&&nq&&now<p[1]+iq*6e4)return {m:"iq",k:k,t:p[1]+iq*6e4,at:p[1],T:T};if(now<p[1]+36e5)return {m:"since",k:k,t:p[1],at:p[1],T:T}}
+ if(p){var k=p[0],iq=S.iq[k]||0,nq=S.qn[k]==null?!!S.on[k]:!!S.qn[k];if(iq&&nq&&now<p[1]+iq*6e4)return {m:"iq",k:k,t:p[1]+iq*6e4,at:p[1],T:T};/* 12 Dec owner: «مضى على أذان» 45 دقيقة ثم الوقت الذي بعده */if(now<p[1]+27e5)return {m:"since",k:k,t:p[1],at:p[1],T:T}}
  return {m:"to",k:q[0],t:q[1],at:q[1],T:T}}
 function nm(k){return NM.filter(function(x){return x[0]===k})[0]}
 var API="https://itqan.w-f-almateq.workers.dev/";

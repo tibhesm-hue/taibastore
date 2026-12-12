@@ -39,7 +39,7 @@ class PrayerWidget : AppWidgetProvider() {
             if (prev != null) {
                 val iq = p.iqMin(prev.first)
                 if (iq > 0 && p.iqOn(prev.first) && now < prev.second + iq * 60000L) { mode = "iq"; k = prev.first; at = prev.second; t = prev.second + iq * 60000L }
-                else if (now < prev.second + 3600000L) { mode = "since"; k = prev.first; at = prev.second; t = prev.second }
+                else if (now < prev.second + 2700000L) /* 12 Dec owner: «مضى على أذان» 45 دقيقة */ { mode = "since"; k = prev.first; at = prev.second; t = prev.second }
             }
             val n = Events.NM[k]!!
             rv.setTextViewText(R.id.w_label, (if (mode == "iq") "بقي على إقامة " else if (mode == "since") "مضى على أذان " else "بقي على أذان ") + n)
