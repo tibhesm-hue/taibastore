@@ -2229,6 +2229,16 @@ async function posJardApi(env, req, me, p, q) {
   return null;
 }
 /* owner 24 Nov: the stocktake is done from the ledger (cashier tab), the owner follows it on his home screen */
+/* temporary (12 Dec, owner: «وين قائمة الجرد والمتابعة»): run the owner's two الجرد calls once on the server and record status, size, time and any error in meta.jdiag_res — only when meta.jdiag is set */
+async function jdDiag(env) {
+  try { const f = await env.DB.prepare("SELECT v FROM meta WHERE k='jdiag'").first(); if (!f) return; await env.DB.prepare("DELETE FROM meta WHERE k='jdiag'").run();
+    const me = { owner: true, pinOk: true, email: "owner@diag", name: "المالك" }, out = [];
+    for (const u of ["/api/jard/rep", "/api/jard?who=" + encodeURIComponent("المالك")]) { const t0 = Date.now(); let r = { u };
+      try { const url = new URL("https://x" + u), res = await jardLedger(env, new Request(url.href), me, url.pathname, url.searchParams); const tx = res ? await res.text() : ""; r.st = res ? res.status : null; r.len = tx.length; r.head = tx.slice(0, 160); } catch (e) { r.err = String(e && e.stack || e).slice(0, 600); }
+      r.ms = Date.now() - t0; out.push(r); }
+    await env.DB.prepare("INSERT OR REPLACE INTO meta (k,v) VALUES ('jdiag_res',?)").bind(JSON.stringify({ at: Date.now(), out })).run();
+  } catch (e) { try { await env.DB.prepare("INSERT OR REPLACE INTO meta (k,v) VALUES ('jdiag_res',?)").bind(JSON.stringify({ at: Date.now(), fatal: String(e && e.stack || e).slice(0, 600) })).run(); } catch (_) { } }
+}
 async function jardLedger(env, req, me, p, q) {
   const who = String(q.get("who") || "").replace(/\s+/g, " ").trim().slice(0, 40);
   const m2 = Object.assign({}, me, { name: who || me.name || me.email });
@@ -2552,7 +2562,7 @@ async function zRelayWatch(env) {
   } catch (e) { }
 }
 export default {
-  async scheduled(ev, env, ctx) { await init(env); ctx.waitUntil(zRelayWatch(env)); /* owner 1 Dec: Smart Life auto-pull stopped (the ledger/POS is used now) */ ctx.waitUntil(ppTick(env)); ctx.waitUntil(gemSelf(env)); ctx.waitUntil(gwTick(env)); ctx.waitUntil(oldCopy(env)); },
+  async scheduled(ev, env, ctx) { await init(env); ctx.waitUntil(zRelayWatch(env)); /* owner 1 Dec: Smart Life auto-pull stopped (the ledger/POS is used now) */ ctx.waitUntil(ppTick(env)); ctx.waitUntil(gemSelf(env)); ctx.waitUntil(gwTick(env)); ctx.waitUntil(oldCopy(env)); ctx.waitUntil(jdDiag(env)); },
   async fetch(req, env, ctx) {
     if (req.method === "OPTIONS") return new Response(null, { headers: cors });
     const u = new URL(req.url), p = u.pathname, q = u.searchParams;
