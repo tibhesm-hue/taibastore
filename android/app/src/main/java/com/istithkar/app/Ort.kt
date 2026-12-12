@@ -85,6 +85,7 @@ object Ort {
     /* 13 Dec («كل شوي يطلع من التطبيق»): كانت حالة النموذج (2.5 ميجا) تُنسخ في كل قطعة (3 مرات في الثانية) فتمتلئ ذاكرة الجهاز القديم
        ويغلقه النظام بعد نحو 20 ثانية. الآن لا نسخ: مخرجات القطعة نفسها تُدخل في القطعة التالية، وتُغلق بعدها؛ ومدخل الصوت في ذاكرة ثابتة واحدة */
     private fun run0(o: JSONObject): String {
+        val t00 = System.nanoTime()
         val h = hs[o.getInt("h")] ?: throw Exception("no session")
         val e = env!!
         val fs = o.getJSONArray("f")
@@ -131,7 +132,9 @@ object Ort {
             made.add(ten); feeds[name] = ten
         }
         val out = JSONArray()
+        val tr = System.nanoTime()
         val r = h.s.run(feeds)
+        val nms = (System.nanoTime() - tr) / 1000000
         made.forEach { it.close() }
         h.prev?.close()
         h.prev = r
@@ -153,7 +156,7 @@ object Ort {
                 out.put(JSONObject().put("name", name).put("type", ty).put("dims", ds).put("b64", Base64.encodeToString(bb.array(), Base64.NO_WRAP)))
             }
         }
-        return JSONObject().put("o", out).toString()
+        return JSONObject().put("o", out).put("nms", nms).put("tms", (System.nanoTime() - t00) / 1000000).toString()
     }
 
     fun release(hid: Int) = ex.execute { hs.remove(hid)?.let { h -> h.prev?.close(); h.st.clear(); h.S = null; h.s.close() } }

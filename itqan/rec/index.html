@@ -431,7 +431,7 @@ var TWOK=0,TWFAIL=0,TWPCT=0,TWTO=setTimeout(function twTo(){if(!TWOK&&!TWFAIL&&w
 /* 12 Dec owner («ابيك تخلي يقرأ من القراءة الحية» — المتابعة داخل الجهاز لا الخادم): الجهاز الذي لا يلحق نموذجُه القراءة (قياس مباشر: إذا طال التجهيز عن 8 ثوانٍ يُحلَّل 3 ثوانٍ صوت، فإن أخذت أكثر من 3 ثوانٍ) يُعلَّم «بطيء» (twslow)، ومن الفتح التالي يعمل النموذج فيه في مسار جانبي (tww.js) فلا تتجمّد الصفحة ولا المكرفون؛ وإن تعذّر المسار الجانبي يرجع للطريقة العادية */
 var TWSL=0,TWWU=0;try{TWSL=(localStorage.getItem("twslow")==="1"||Q.sv==="1")&&Q.sv!=="0"&&typeof Worker!=="undefined"?1:0}catch(e){}
 function svOn(why){try{localStorage.setItem("twslow","1")}catch(e){}try{UPR("sv","on "+why)}catch(e){}}
-function twW(t0,nat0){return new Promise(function(res,rej){var w,n=0,SS={},lq=-1;try{w=new Worker("tww.js?v=3",{type:"module"})}catch(e){rej(e);return}
+function twW(t0,nat0){return new Promise(function(res,rej){var w,n=0,SS={},lq=-1;try{w=new Worker("tww.js?v=4",{type:"module"})}catch(e){rej(e);return}
  function ses(P,o){var id=++n,x={capabilities:null,fn:null,m:[],pq:[],er:null,subscribe:function(f){x.fn=f},pushAudio:function(a){return new Promise(function(r){x.pq.push(r);w.postMessage({c:"push",id:id,a:a},[a.buffer])})},end:function(){return new Promise(function(r){x.er=r;w.postMessage({c:"end",id:id})})},mistakes:function(){return x.m}};SS[id]=x;w.postMessage({c:"start",id:id,P:P||null,o:o||null});return x}
  w.onerror=function(e){rej(new Error("worker "+(e&&e.message)))};
  w.onmessage=function(ev){var d=ev.data||{},x=SS[d.id];
@@ -440,7 +440,7 @@ function twW(t0,nat0){return new Promise(function(res,rej){var w,n=0,SS={},lq=-1
   else if(d.c==="prog"){try{var np=Math.round(100*d.f);if(d.f<1&&np!==TWPCT){TWPCT=np;var gw=document.getElementById("gowt");if(gw)gw.textContent=np+"٪"}var qq=Math.floor(4*d.f);if(qq!==lq){lq=qq;UPR("z","ww p "+np+" "+(Date.now()-t0)+"ms")}}catch(z){}}
   else if(d.c==="ready"){NDN=1;try{UPR("z","ww ready "+d.ms+"ms coi="+d.coi+" hc="+d.hc+(d.nat?" native=1":""))}catch(z){}res({__nat:!!d.nat,startMemorization:function(P,o){return ses(P,o)},startFreeRecitation:function(){return ses(null,null)}})}
   else if(d.c==="fail"){NDN=1;try{UPR("nat","fail "+d.m)}catch(e){}rej(new Error(d.m))}
-  else if(d.c==="st"){try{UPR("zw","audio="+d.a+"s cpu="+d.ms+"ms")}catch(z){}}
+  else if(d.c==="st"){try{UPR("zw","audio="+d.a+"s cpu="+d.ms+"ms"+(d.nr?" runs="+d.nr+" nat="+d.nm+" and="+d.nk+" rt="+d.rt:""))}catch(z){}}
   else if(!x){}
   else if(d.c==="caps"){x.capabilities=d.cp;try{UPR("zcap",(d.cp&&d.cp.modelVersion)+" sup="+((d.cp&&d.cp.supported)||[]).join(",")+" ww")}catch(z){}}
   else if(d.c==="ev"){try{x.fn&&x.fn(d.e)}catch(z){}}
