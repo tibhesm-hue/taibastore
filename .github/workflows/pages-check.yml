@@ -1,0 +1,12 @@
+name: pages-check
+on: workflow_dispatch
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for i in 1 2 3; do
+          curl -sI "https://tibhesm-hue.github.io/taibastore/itqan/" | grep -i 'cache-control\|age:\|last-modified\|x-cache'
+          curl -s "https://tibhesm-hue.github.io/taibastore/itqan/?x=$RANDOM" | grep -c 'clientWidth\*0.4){l.style.justifyContent' || true
+          curl -s "https://tibhesm-hue.github.io/taibastore/itqan/" | grep -c 'clientWidth\*0.4){l.style.justifyContent' || true
+          sleep 5; done
