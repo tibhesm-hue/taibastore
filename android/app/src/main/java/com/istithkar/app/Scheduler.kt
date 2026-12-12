@@ -24,6 +24,14 @@ object Scheduler {
             else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.t, pi)
         } catch (e: SecurityException) { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.t, pi) }
     }
+    fun exactAt(c: Context, t: Long) {
+        val am = c.getSystemService(AlarmManager::class.java)
+        val pi = PendingIntent.getBroadcast(c, 77, Intent(c, AlarmReceiver::class.java).putExtra("t", t), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        try {
+            if (am.canScheduleExactAlarms()) am.setAlarmClock(AlarmManager.AlarmClockInfo(t, PendingIntent.getActivity(c, 78, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)), pi)
+            else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t, pi)
+        } catch (e: SecurityException) { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t, pi) }
+    }
     fun fire(c: Context, t: Long) {
         val p = Prefs.load(c) ?: return
         val L = Events.list(p, t).filter { it.t == t && it.type != "r" }
