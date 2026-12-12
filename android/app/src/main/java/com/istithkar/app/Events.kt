@@ -7,6 +7,8 @@ object Events {
     /** type: a أذان، q إقامة، p قبل الأذان، n ليل، r تحديث الودجت فقط */
     class Ev(val t: Long, val type: String, val title: String, val body: String)
 
+    /* 12 Dec: «5 دقائق» لا «5 دقيقة» */
+    fun mins(n: Int): String = when { n == 1 -> "دقيقة"; n == 2 -> "دقيقتان"; n in 3..10 -> "$n دقائق"; else -> "$n دقيقة" }
     fun list(p: Prefs, now: Long): List<Ev> {
         val out = ArrayList<Ev>()
         for (d in -1..2) {
@@ -17,7 +19,7 @@ object Events {
                 if (k == "d" && p.isFri(T[k]!!)) {
                     if (p.frAdhan()) out.add(Ev(T[k]!!, "a_d", "حان وقت صلاة الجمعة", "حيّ على الصلاة"))
                     val pj = p.frPre()
-                    if (pj > 0) out.add(Ev(T[k]!! - pj * 60000L, "pj", "استعد لصلاة الجمعة", "بقي $pj دقيقة على أذان الجمعة"))
+                    if (pj > 0) out.add(Ev(T[k]!! - pj * 60000L, "pj", "استعد لصلاة الجمعة", "بقي " + mins(pj) + " على أذان الجمعة"))
                     out.add(Ev(T[k]!!, "r", "", "")); out.add(Ev(T[k]!! + 2700000L, "r", "", ""))
                     continue
                 }
@@ -29,7 +31,7 @@ object Events {
                     val iqm = p.iqMin(k)
                     if (p.iqOn(k) && iqm > 0) out.add(Ev(T[k]!! + iqm * 60000L, "q_$k", "إقامة صلاة $n", "قد قامت الصلاة"))
                     val pr = p.preMin(k)
-                    if (pr > 0) out.add(Ev(T[k]!! - pr * 60000L, "p", "اقترب وقت أذان $n", "بقي $pr دقيقة على الأذان"))
+                    if (pr > 0) out.add(Ev(T[k]!! - pr * 60000L, "p", "اقترب وقت أذان $n", "بقي " + mins(pr) + " على الأذان"))
                     // نقاط تغيّر الودجت: بعد الإقامة وبعد ساعة من الأذان
                     if (iqm > 0) out.add(Ev(T[k]!! + iqm * 60000L, "r", "", ""))
                     out.add(Ev(T[k]!!, "r", "", ""))
