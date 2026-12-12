@@ -48,11 +48,21 @@ object Notifier {
         if (u == defUri(c, id)) return defName(id) ?: "نغمة الجوال"
         return try { RingtoneManager.getRingtone(c, u)?.getTitle(c) ?: "نغمة مختارة" } catch (e: Exception) { "نغمة مختارة" }
     }
-    private var player: android.media.Ringtone? = null
+    /* 12 Dec owner («أحط استمع ما يستمع»): الجوال كان على الاهتزاز فلا يُسمع صوت التنبيهات؛ السماع صار بصوت الوسائط، ويُخبَر إن كانت النغمة بلا صوت أو صوت الوسائط مكتوماً */
+    private var mp: android.media.MediaPlayer? = null
     fun play(c: Context, id: String) {
-        try { player?.stop() } catch (e: Exception) {}
-        val u = curUri(c, id) ?: return
-        player = try { RingtoneManager.getRingtone(c, u)?.also { it.play() } } catch (e: Exception) { null }
+        try { mp?.release() } catch (e: Exception) {}; mp = null
+        val u = curUri(c, id)
+        if (u == null) { android.widget.Toast.makeText(c, "هذه النغمة بلا صوت؛ اضغط «تغيير» واختر نغمة", android.widget.Toast.LENGTH_LONG).show(); return }
+        val am = c.getSystemService(android.media.AudioManager::class.java)
+        if (am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) == 0) android.widget.Toast.makeText(c, "صوت الوسائط مكتوم؛ ارفعه من أزرار الصوت", android.widget.Toast.LENGTH_LONG).show()
+        try {
+            val p = android.media.MediaPlayer()
+            p.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+            p.setDataSource(c, u)
+            p.setOnCompletionListener { try { it.release() } catch (e: Exception) {}; if (mp === it) mp = null }
+            p.prepare(); p.start(); mp = p
+        } catch (e: Exception) { android.widget.Toast.makeText(c, "تعذّر تشغيل النغمة", android.widget.Toast.LENGTH_SHORT).show() }
     }
     private fun migrate(c: Context, m: NotificationManager) {
         if (sp(c).getInt("dv", 0) >= 1) return
