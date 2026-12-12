@@ -47,6 +47,8 @@ class MainActivity : Activity() {
         @JavascriptInterface fun openDnd() { runOnUiThread { try { startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) } catch (e: Exception) {} } }
         @JavascriptInterface fun upd(): String = if (Updater.has(this@MainActivity)) "1|" + Updater.state + "|" + Updater.pct else "0|" + Updater.state
         @JavascriptInterface fun doUpd() { Updater.start(this@MainActivity) }
+        @JavascriptInterface fun toneName(ch: String): String = Notifier.toneName(this@MainActivity, ch.replace(Regex("[^a-z_]"), ""))
+        @JavascriptInterface fun playTone(ch: String) { runOnUiThread { Notifier.play(this@MainActivity, ch.replace(Regex("[^a-z_]"), "")) } }
         @JavascriptInterface fun openTone(ch: String) { runOnUiThread { pickTone(ch.replace(Regex("[^a-z_]"), "")) } }
         /* 11 Dec owner («التدوير خله تلقائي داخل الآيات حتى لو ما حط تدوير تلقائي»): داخل المصحف يتبع حساس الجوال ولو كان التدوير مقفلاً */
         @JavascriptInterface fun autoRotate(on: Boolean) { runOnUiThread { requestedOrientation = if (on) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED; bars(!on) } }
@@ -103,6 +105,7 @@ class MainActivity : Activity() {
         @Suppress("DEPRECATION") val u: Uri? = data.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
         Notifier.setTone(this, id, u?.toString())
         android.widget.Toast.makeText(this, "تم حفظ النغمة", android.widget.Toast.LENGTH_SHORT).show()
+        try { web.evaluateJavascript("window.onToneSet&&window.onToneSet()", null) } catch (e: Exception) {}
     }
 
     /* 10 Dec owner («في مشكلة بصلاتي»): نافذة المنبّهات الدقيقة كانت تفتح فوق طلب إذن الموقع فيضيع؛ الآن بعد الإذن، وتُعاد الصفحة لتأخذ الموقع */

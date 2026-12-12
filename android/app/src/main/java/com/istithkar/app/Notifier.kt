@@ -34,6 +34,26 @@ object Notifier {
         id == "p" -> "tn_near"; id == "h" -> "tn_half"; id == "t" -> "tn_third"; else -> null
     }
     fun defUri(c: Context, id: String): android.net.Uri? = defRaw(id)?.let { android.net.Uri.parse("android.resource://${c.packageName}/raw/$it") }
+    /* 12 Dec owner («حط اسم النغمة… ويسمعها»): اسم النغمة الحالية، وتشغيلها للسماع */
+    fun defName(id: String): String? = when (defRaw(id)) {
+        "tn_adhan" -> "حان وقت الصلاة"; "tn_iqama" -> "حان وقت الإقامة"; "tn_near" -> "اقترب وقت الأذان"
+        "tn_half" -> "حان وقت نصف الليل"; "tn_third" -> "حان وقت ثلث الليل الأخير"; else -> null
+    }
+    fun curUri(c: Context, id: String): android.net.Uri? {
+        val u = sp(c).getString("u_$id", null)
+        return when (u) { null -> defUri(c, id) ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION); "-" -> null; else -> android.net.Uri.parse(u) }
+    }
+    fun toneName(c: Context, id: String): String {
+        val u = curUri(c, id) ?: return "بلا صوت"
+        if (u == defUri(c, id)) return defName(id) ?: "نغمة الجوال"
+        return try { RingtoneManager.getRingtone(c, u)?.getTitle(c) ?: "نغمة مختارة" } catch (e: Exception) { "نغمة مختارة" }
+    }
+    private var player: android.media.Ringtone? = null
+    fun play(c: Context, id: String) {
+        try { player?.stop() } catch (e: Exception) {}
+        val u = curUri(c, id) ?: return
+        player = try { RingtoneManager.getRingtone(c, u)?.also { it.play() } } catch (e: Exception) { null }
+    }
     private fun migrate(c: Context, m: NotificationManager) {
         if (sp(c).getInt("dv", 0) >= 1) return
         val e = sp(c).edit()
