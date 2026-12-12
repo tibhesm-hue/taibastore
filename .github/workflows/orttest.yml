@@ -15,5 +15,6 @@ jobs:
           curl -sSLo kc.zip https://github.com/JetBrains/kotlin/releases/download/v2.0.21/kotlin-compiler-2.0.21.zip && unzip -q kc.zip
           npm pack @tilawa/core@2.3.0 -q && tar xzf tilawa-core-2.3.0.tgz
           mkdir oc && (cd oc && unzip -q ../ort.jar 'ai/onnxruntime/*.class' && jar cf ../ortc.jar ai)
-          ./kotlinc/bin/kotlinc Stubs.kt Ctx.kt Main.kt ../../android/app/src/main/java/com/istithkar/app/Ort.kt -cp ortc.jar:json.jar -include-runtime -d t.jar 2>&1 | grep -v warning || true
-          java -cp t.jar:ort.jar:json.jar MainKt package/dist/models-v3.json
+          ./kotlinc/bin/kotlinc Stubs.kt Ctx.kt Main.kt MainOld.kt RunOld.kt OrtOld.kt ../../android/app/src/main/java/com/istithkar/app/Ort.kt -cp ortc.jar:json.jar -include-runtime -d t.jar 2>&1 | grep -v warning || true
+          echo "=== NEW (Xmx64m)"; java -Xmx64m -cp t.jar:ort.jar:json.jar MainKt package/dist/models-v3.json || echo "NEW EXIT $?"
+          echo "=== OLD (Xmx64m)"; java -Xmx64m -cp t.jar:ort.jar:json.jar RunOld package/dist/models-v3.json || echo "OLD EXIT $?"
