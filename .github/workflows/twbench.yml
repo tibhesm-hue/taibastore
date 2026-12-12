@@ -1,0 +1,10 @@
+name: twbench
+on: workflow_dispatch
+jobs:
+  b:
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-24.04-arm] } }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: "tools/twpack\nitqan/rec/m/tw", sparse-checkout-cone-mode: false }
+      - run: pip install -q onnxruntime numpy && nproc && lscpu | grep -i 'model name' ; python tools/twpack/bench.py itqan/rec/m/tw/lite-packed.onnx
