@@ -20,6 +20,7 @@ class MainActivity : Activity() {
     inner class Bridge {
         @JavascriptInterface fun sync(json: String) { Prefs.save(this@MainActivity, json); Scheduler.schedule(this@MainActivity); PrayerWidget.refresh(this@MainActivity) }
         @JavascriptInterface fun openSound() { runOnUiThread { startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)) } }
+        @JavascriptInterface fun firedLog(): String = getSharedPreferences("flog", 0).getString("l", "[]") ?: "[]"
         @JavascriptInterface fun test() { Notifier.show(this@MainActivity, "a_d", "تنبيه تجريبي", "هذا صوت تنبيه الأذان في جوالك", 999) }
         /* 10 Dec owner («تعذّر إرسال الصورة… هذا بالتطبيق»): متصفح التطبيق لا يدعم مشاركة الصور، فتُشارك صورة الإنجاز من التطبيق نفسه إلى الواتساب */
         @JavascriptInterface fun shareImage(b64: String, name: String): Boolean {
