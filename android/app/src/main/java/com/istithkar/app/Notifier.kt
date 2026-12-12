@@ -49,6 +49,7 @@ object Notifier {
         return when (u) { null -> defUri(c, id) ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION); "-" -> null; else -> android.net.Uri.parse(u) }
     }
     fun toneName(c: Context, id: String): String {
+        if (sp(c).getString("u_$id", null) == null && defRaw(id) == null) return "نغمة الجوال"
         val u = curUri(c, id) ?: return "بلا صوت"
         if (u == defUri(c, id)) return defName(id) ?: "نغمة الجوال"
         RAW[curRaw(c, id)]?.let { return it }
@@ -107,6 +108,21 @@ object Notifier {
             .setTimeoutAfter(exp * 60000L).build()
         try { m.notify(go, 2000, n) } catch (e: SecurityException) {}
     }
+    private fun custom(c: Context, i: String, title: String, body: String) {
+        val m = c.getSystemService(NotificationManager::class.java)
+        val chId = cid(c, i)
+        if (m.getNotificationChannel(chId) == null) {
+            val ch = NotificationChannel(chId, title, NotificationManager.IMPORTANCE_HIGH)
+            ch.enableVibration(true); ch.vibrationPattern = longArrayOf(0, 300, 120, 300)
+            val a = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+            val u = curUri(c, i); if (u == null) ch.setSound(null, null) else ch.setSound(u, a)
+            m.createNotificationChannel(ch)
+        }
+        val pi = PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val n = NotificationCompat.Builder(c, chId).setSmallIcon(R.drawable.ic_stat).setContentTitle(title).setContentText(body)
+            .setPriority(NotificationCompat.PRIORITY_HIGH).setAutoCancel(true).setContentIntent(pi).setCategory(NotificationCompat.CATEGORY_REMINDER).setTimeoutAfter(30 * 60000L).build()
+        try { m.notify(i, 3000, n) } catch (e: SecurityException) {}
+    }
     fun clearGo(c: Context, pre: String) {
         val m = c.getSystemService(NotificationManager::class.java)
         try { for (s in m.activeNotifications) if (s.tag != null && s.tag.startsWith(pre)) m.cancel(s.tag, s.id) } catch (e: Exception) {}
@@ -139,6 +155,7 @@ object Notifier {
         for (old in listOf("itq_a", "itq_q")) if (m.getNotificationChannel(old) != null) m.deleteNotificationChannel(old)
     }
     fun show(c: Context, type: String, title: String, body: String, id: Int) {
+        if (type.startsWith("c|")) { val q = type.split("|"); val i = q.getOrElse(1) { "" }; if (q.getOrElse(2) { "0" } == "1") { quiet(c, "cu:$i", 120L, title, body); return }; custom(c, i, title, body); return }
         if (type.startsWith("z|")) { val q = type.split("|"); quiet(c, q.getOrElse(1) { "" }, q.getOrElse(2) { "180" }.toLongOrNull() ?: 180L, title, body); return }
         channels(c)
         val pi = PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)

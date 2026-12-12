@@ -29,8 +29,9 @@ class PrayerWidgetBig : AppWidgetProvider() {
         fun ar(s: String): String = s.map { if (it in '0'..'9') ('٠' + (it - '0')) else it }.joinToString("")
         private fun hm(ms: Long): String { val x = Calendar.getInstance(); x.timeInMillis = ms; return ar("${x.get(Calendar.HOUR).let { if (it == 0) 12 else it }}:${String.format(java.util.Locale.US, "%02d", x.get(Calendar.MINUTE))}") }
 
-        fun refresh(c: Context) { draw(c, PrayerWidgetBig::class.java, false); draw(c, PrayerWidgetMid::class.java, true) }
-        fun draw(c: Context, cls: Class<*>, mid: Boolean) {
+        /* 12 Dec owner («حط أكثر من مقاس»): عريضة 5×2 مثل المتوسطة، وطويلة 4×5 مثل الكبيرة، وشريط 4×1 بالعدّاد فقط */
+        fun refresh(c: Context) { draw(c, PrayerWidgetBig::class.java, false); draw(c, PrayerWidgetMid::class.java, true); draw(c, PrayerWidgetWide::class.java, true); draw(c, PrayerWidgetTall::class.java, false); draw(c, PrayerWidgetStrip::class.java, true, true) }
+        fun draw(c: Context, cls: Class<*>, mid: Boolean, strip: Boolean = false) {
             val m = AppWidgetManager.getInstance(c)
             val ids = m.getAppWidgetIds(ComponentName(c, cls))
             if (ids.isEmpty()) return
@@ -85,7 +86,7 @@ class PrayerWidgetBig : AppWidgetProvider() {
             val G = android.view.View.GONE; val Vv = android.view.View.VISIBLE
             rv.setViewVisibility(R.id.b_cd, if (on("c")) Vv else G)
             rv.setViewVisibility(R.id.b_dt, if (on("d") && !mid) Vv else G)
-            rv.setViewVisibility(R.id.b_row, if (on("t")) Vv else G)
+            rv.setViewVisibility(R.id.b_row, if (on("t") && !strip) Vv else G)
             rv.setViewVisibility(R.id.b_nt, if (on("n") && !mid) Vv else G)
             /* 11 Dec owner («خط تحت… ينقص كم باقي على الأذان»): شريط يقصر كلما قرب الأذان */
             val st0 = if (mode == "iq") (t - p.iqMin(k) * 60000L) else (prev?.second ?: (t - 6 * 3600000L))
@@ -96,11 +97,14 @@ class PrayerWidgetBig : AppWidgetProvider() {
             if (on("z") && !mid) { if (now >= d1["f"]!! && now < d1["d"]!!) ex.add("📿 وقت أذكار الصباح") else if (now >= d1["a"]!! && now < d1["i"]!!) ex.add("📿 وقت أذكار المساء") }
             if (on("w") && !mid && p.ws.isNotBlank()) ex.add(p.ws)
             rv.setTextViewText(R.id.b_extra, ex.joinToString("   ·   "))
-            rv.setViewVisibility(R.id.b_extra, if (ex.isEmpty()) G else Vv)
+            rv.setViewVisibility(R.id.b_extra, if (ex.isEmpty() || strip) G else Vv)
             m.updateAppWidget(ids, rv)
         }
     }
 }
+class PrayerWidgetWide : AppWidgetProvider() { override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) { PrayerWidgetBig.refresh(c); Scheduler.schedule(c) } }
+class PrayerWidgetTall : AppWidgetProvider() { override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) { PrayerWidgetBig.refresh(c); Scheduler.schedule(c) } }
+class PrayerWidgetStrip : AppWidgetProvider() { override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) { PrayerWidgetBig.refresh(c); Scheduler.schedule(c) } }
 class PrayerWidgetMid : AppWidgetProvider() {
     override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) { PrayerWidgetBig.refresh(c); Scheduler.schedule(c) }
 }

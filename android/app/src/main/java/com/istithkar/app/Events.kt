@@ -65,6 +65,8 @@ object Events {
                 val dd = w.optJSONArray("d")
                 if (dd != null && dd.length() > 0) { var ok = false; for (z in 0 until dd.length()) if (dd.optInt(z, -1) == dw) ok = true; if (!ok) continue }
                 val t = if (k.isNotEmpty() && T[k] != null) T[k]!! + m * 60000L else c0.timeInMillis + m * 60000L
+                /* 12 Dec owner («إضافة تنبيه»): تنبيهات المستخدم بنغمتها أو هادئة */
+                if (i.startsWith("cu")) { out.add(Ev(t, "c|$i|" + w.optInt("q", 0), "⏰ " + w.optString("n"), "تنبيهك")); continue }
                 val az = i.startsWith("az")
                 val exp = when (i) { "azs" -> ((T["d"]!! - t) / 60000L).coerceAtLeast(30); "aze" -> ((T["m"]!! - t) / 60000L).coerceAtLeast(30); else -> 180L }
                 val go = if (az) "az:" + i.substring(2) else "wd:$i"
