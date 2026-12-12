@@ -51,6 +51,9 @@ class MainActivity : Activity() {
         @JavascriptInterface fun toneDef(ch: String): Boolean = Notifier.isDef(this@MainActivity, ch.replace(Regex("[^a-z_]"), ""))
         @JavascriptInterface fun resetTone(ch: String) { runOnUiThread { Notifier.resetTone(this@MainActivity, ch.replace(Regex("[^a-z_]"), "")); try { web.evaluateJavascript("window.onToneSet&&window.onToneSet()", null) } catch (e: Exception) {} } }
         @JavascriptInterface fun clearGo(pre: String) { Notifier.clearGo(this@MainActivity, pre.replace(Regex("[^a-zA-Z0-9:_-]"), "")) }
+        @JavascriptInterface fun appTones(ch: String): String { val id = ch.replace(Regex("[^a-z_]"), ""); val cur = Notifier.curRaw(this@MainActivity, id); return org.json.JSONArray(Notifier.RAW.map { org.json.JSONArray(listOf(it.key, it.value, if (it.key == cur) 1 else 0, if (it.key == Notifier.defRaw(id)) 1 else 0)) }).toString() }
+        @JavascriptInterface fun setAppTone(ch: String, r: String) { runOnUiThread { Notifier.setApp(this@MainActivity, ch.replace(Regex("[^a-z_]"), ""), r.replace(Regex("[^a-z_]"), "")); android.widget.Toast.makeText(this@MainActivity, "تم حفظ النغمة", android.widget.Toast.LENGTH_SHORT).show(); try { web.evaluateJavascript("window.onToneSet&&window.onToneSet()", null) } catch (e: Exception) {} } }
+        @JavascriptInterface fun playRaw(r: String) { runOnUiThread { Notifier.playRaw(this@MainActivity, r.replace(Regex("[^a-z_]"), "")) } }
         @JavascriptInterface fun playTone(ch: String) { runOnUiThread { Notifier.play(this@MainActivity, ch.replace(Regex("[^a-z_]"), "")) } }
         @JavascriptInterface fun openTone(ch: String) { runOnUiThread { pickTone(ch.replace(Regex("[^a-z_]"), "")) } }
         /* 11 Dec owner («التدوير خله تلقائي داخل الآيات حتى لو ما حط تدوير تلقائي»): داخل المصحف يتبع حساس الجوال ولو كان التدوير مقفلاً */
