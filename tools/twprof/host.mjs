@@ -13,7 +13,8 @@ async function ortLoad(req) { const o = JSON.parse(req); const tier = MODEL_REGI
   if (!o.url.endsWith("model.onnx")) throw new Error("url " + o.url);
   const s = await ort.InferenceSession.create(bytes, { executionProviders: ["cpu"], intraOpNumThreads: o.threads || 1, graphOptimizationLevel: "all" }); hs[++nh] = { s, st: {} }; return JSON.stringify({ h: nh }) }
 let bytesIn = 0, bytesOut = 0;
-async function ortRun(req) { bytesIn += req.length; const o = JSON.parse(req), h = hs[o.h]; const feeds = {};
+let runMs = 0; async function ortRun(req) { const tq = performance.now(); try { return await ortRun0(req) } finally { runMs += performance.now() - tq } }
+async function ortRun0(req) { bytesIn += req.length; const o = JSON.parse(req), h = hs[o.h]; const feeds = {};
   for (const t of o.f) { const n = t.dims.reduce((a, b) => a * b, 1);
     if (t.keep) { if (!h.st[t.name]) throw new Error("no kept " + t.name); feeds[t.name] = h.st[t.name]; continue }
     const A = t.type === "int64" ? BigInt64Array : Float32Array;
@@ -37,5 +38,5 @@ const t = await Tilawa.create({ tier: "lite", telemetry: false, threads: 1 }, HO
 const s = t.startMemorization({ surah: 36, fromAyah: 1, toAyah: 8 }, { confirm: { after: "next-word" } });
 const pos = []; s.subscribe(e => { if (e.type === "position" && e.observed && e.observed[0]) pos.push(e.observed[0].word.ayah + ":" + e.observed[0].word.word) });
 const t0 = performance.now(); for (let i = 0; i < pcm.length; i += 4800) await s.pushAudio(pcm.subarray(i, Math.min(pcm.length, i + 4800)), 16000); await s.end();
-console.log("HOSTPATH positions=" + pos.length + " last=" + pos[pos.length - 1] + " mistakes=" + (s.mistakes() || []).length + " ms=" + Math.round(performance.now() - t0) + " in=" + bytesIn + " out=" + bytesOut);
+console.log("HOSTPATH positions=" + pos.length + " last=" + pos[pos.length - 1] + " mistakes=" + (s.mistakes() || []).length + " ms=" + Math.round(performance.now() - t0) + " in=" + bytesIn + " out=" + bytesOut + " hostRunMs=" + Math.round(runMs));
 console.log("HOSTPOS " + pos.join(","));
