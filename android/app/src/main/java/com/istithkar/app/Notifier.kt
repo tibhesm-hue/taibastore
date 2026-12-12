@@ -16,7 +16,7 @@ object Notifier {
         val m = LinkedHashMap<String, String>()
         for ((k, v) in PN) m["a_$k"] = "أذان $v"
         for ((k, v) in PN) m["q_$k"] = "إقامة $v"
-        m["p"] = "قبل الأذان"; m["n"] = "الشروق ونصف الليل والثلث الأخير"; m
+        m["p"] = "اقترب وقت الصلاة"; m["h"] = "نصف الليل"; m["t"] = "الثلث الأخير من الليل"; m["n"] = "الشروق والجمعة"; m
     }
     /* 10 Dec owner («كيف أختار النغمة» — جوال هونر لا يُظهر خيار الصوت في إعدادات القناة): النغمة تُختار من داخل التطبيق، وتُحفظ، وتُنشأ القناة من جديد بالنغمة المختارة */
     private fun sp(c: Context) = c.getSharedPreferences("tones", 0)
@@ -28,8 +28,24 @@ object Notifier {
         sp(c).edit().putInt("v_$id", v).putString("u_$id", uri ?: "-").apply()
         channels(c)
     }
+    /* 12 Dec owner («هذه نغمات… حطهن كنغمة افتراضية ويقدر يغير بالجوال»): نغمات صوتية من التطبيق هي الافتراضية، ومن اختار نغمة بنفسه تبقى نغمته */
+    fun defRaw(id: String): String? = when {
+        id.startsWith("a_") -> "tn_adhan"; id.startsWith("q_") -> "tn_iqama"
+        id == "p" -> "tn_near"; id == "h" -> "tn_half"; id == "t" -> "tn_third"; else -> null
+    }
+    fun defUri(c: Context, id: String): android.net.Uri? = defRaw(id)?.let { android.net.Uri.parse("android.resource://${c.packageName}/raw/$it") }
+    private fun migrate(c: Context, m: NotificationManager) {
+        if (sp(c).getInt("dv", 0) >= 1) return
+        val e = sp(c).edit()
+        for (id in CH.keys) if (defRaw(id) != null && sp(c).getString("u_$id", null) == null) {
+            try { m.deleteNotificationChannel(cid(c, id)) } catch (x: Exception) {}
+            e.putInt("v_$id", sp(c).getInt("v_$id", 0) + 1)
+        }
+        e.putInt("dv", 1).commit()
+    }
     fun channels(c: Context) {
         val m = c.getSystemService(NotificationManager::class.java)
+        migrate(c, m)
         for ((id, name) in CH) {
             val chId = cid(c, id)
             if (m.getNotificationChannel(chId) == null) {
@@ -39,7 +55,7 @@ object Notifier {
                 val alarm = AudioAttributes.Builder().setUsage(if (id.startsWith("a_")) AudioAttributes.USAGE_ALARM else AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
                 if (u == "-") ch.setSound(null, null)
                 else if (u != null) ch.setSound(android.net.Uri.parse(u), alarm)
-                else if (id == "a_f") ch.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM), alarm)
+                else defUri(c, id)?.let { ch.setSound(it, alarm) }
                 m.createNotificationChannel(ch)
             }
         }

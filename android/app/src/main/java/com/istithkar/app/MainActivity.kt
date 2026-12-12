@@ -89,6 +89,9 @@ class MainActivity : Activity() {
             .putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "اختر النغمة")
             .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, true)
             .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+        /* «الافتراضي» في القائمة هو نغمة التطبيق نفسها، فيرجع إليها من أراد */
+        Notifier.defUri(this, id)?.let { i.putExtra(RingtoneManager.EXTRA_RINGTONE_DEFAULT_URI, it) }
+        getSharedPreferences("tones", 0).getString("u_$id", null).let { u -> val cur = if (u == null) Notifier.defUri(this, id) else if (u == "-") null else Uri.parse(u); i.putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, cur) }
         try { startActivityForResult(i, 77) } catch (e: Exception) {
             startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
         }
