@@ -21,7 +21,7 @@ object Events {
                     val iqm = p.iqMin(k)
                     if (p.iqOn(k) && iqm > 0) out.add(Ev(T[k]!! + iqm * 60000L, "q_$k", "إقامة صلاة $n", "قد قامت الصلاة"))
                     val pr = p.preMin(k)
-                    if (pr > 0) out.add(Ev(T[k]!! - pr * 60000L, "p", "اقترب وقت صلاة $n", "بقي $pr دقيقة على الأذان"))
+                    if (pr > 0) out.add(Ev(T[k]!! - pr * 60000L, "p", "اقترب وقت أذان $n", "بقي $pr دقيقة على الأذان"))
                     // نقاط تغيّر الودجت: بعد الإقامة وبعد ساعة من الأذان
                     if (iqm > 0) out.add(Ev(T[k]!! + iqm * 60000L, "r", "", ""))
                     out.add(Ev(T[k]!!, "r", "", ""))

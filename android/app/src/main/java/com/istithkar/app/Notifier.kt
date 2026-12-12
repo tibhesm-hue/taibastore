@@ -16,7 +16,7 @@ object Notifier {
         val m = LinkedHashMap<String, String>()
         for ((k, v) in PN) m["a_$k"] = "أذان $v"
         for ((k, v) in PN) m["q_$k"] = "إقامة $v"
-        m["p"] = "اقترب وقت الصلاة"; m["h"] = "نصف الليل"; m["t"] = "الثلث الأخير من الليل"; m["n"] = "الشروق والجمعة"; m
+        m["p"] = "اقترب وقت الأذان"; m["h"] = "نصف الليل"; m["t"] = "الثلث الأخير من الليل"; m["n"] = "الشروق والجمعة"; m
     }
     /* 10 Dec owner («كيف أختار النغمة» — جوال هونر لا يُظهر خيار الصوت في إعدادات القناة): النغمة تُختار من داخل التطبيق، وتُحفظ، وتُنشأ القناة من جديد بالنغمة المختارة */
     private fun sp(c: Context) = c.getSharedPreferences("tones", 0)
@@ -48,6 +48,7 @@ object Notifier {
         migrate(c, m)
         for ((id, name) in CH) {
             val chId = cid(c, id)
+            m.getNotificationChannel(chId)?.let { if (it.name != name) { it.name = name; m.createNotificationChannel(it) } }
             if (m.getNotificationChannel(chId) == null) {
                 val ch = NotificationChannel(chId, name, NotificationManager.IMPORTANCE_HIGH)
                 ch.enableVibration(true); ch.vibrationPattern = longArrayOf(0, 300, 120, 300)
