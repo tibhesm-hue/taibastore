@@ -33,7 +33,7 @@ let HOST; { const hostCall = async (fn, args) => { const r = fn === "ortLoad" ? 
   const f = new Function("P", "hostCall0", hostPart.replace("function hostCall(fn,args){", "function hostCall(fn,args){return hostCall0(fn,args);") + ";return HOST;"); HOST = f(P, hostCall); }
 HOST.loadText = async f => (await fetch(f.url)).text();
 (0, eval)(readFileSync("tilawa-embedded-2.3.0.js", "utf8") + "\n;globalThis.Tilawa=Tilawa;");
-globalThis.__TWK = +(process.env.TWK || 1);
+globalThis.__TWK = +(process.env.TWK || 1); globalThis.__TWPIPE = +(process.env.PIPE || 0);
 const pcm = new Float32Array(readFileSync(process.argv[2]).buffer.slice(0));
 const t = await Tilawa.create({ tier: "lite", telemetry: false, threads: 1 }, HOST);
 const s = t.startMemorization({ surah: 36, fromAyah: 1, toAyah: 8 }, { confirm: { after: "next-word" } });

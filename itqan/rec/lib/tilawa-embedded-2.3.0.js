@@ -13874,6 +13874,16 @@ var Tilawa = (() => {
         if (recordLegacyGaps) noteLocks(out);
         return emit([...out, ...checker.end(out)]);
       };
+      let pq = Promise.resolve(), kicked = false, ended = false;
+      const kick = () => {
+        if (kicked) return;
+        kicked = true;
+        setTimeout(() => {
+          kicked = false;
+          if (ended) return;
+          try { feed(cells.ready(listener.decoded)); } catch (err) { try { console.error(err); } catch (z) {} }
+        }, 0);
+      };
       const serial = (f) => {
         const run = queue.then(f);
         queue = run.then(() => void 0, () => void 0);
@@ -13888,13 +13898,22 @@ var Tilawa = (() => {
           fn(caps);
           return () => subscribers.delete(fn);
         },
-        pushAudio: (samples, sampleRate) => serial(async () => {
+        /* استذكار 13 Dec («يتأخر»): مع محرّك الأندرويد يعمل النموذج في خيط آخر؛ فنجعل المطابقة (feed) تجري أثناء انتظار
+           نتيجة النموذج للقطعة التالية بدل أن ينتظر كلٌّ منهما الآخر. الترتيب محفوظ؛ والنهاية تنتظر الجميع. */
+        pushAudio: (samples, sampleRate) => globalThis.__TWPIPE ? (() => {
+          keepAudio(samples, sampleRate);
+          const run = pq.then(() => listener.push(samples, sampleRate)).then((e) => { if (e) cells.add(e); kick(); return []; });
+          pq = run.then(() => void 0, () => void 0);
+          return run;
+        })() : serial(async () => {
           keepAudio(samples, sampleRate);
           const e = await listener.push(samples, sampleRate);
           if (e) cells.add(e);
           return feed(cells.ready(listener.decoded));
         }),
         end: () => serial(async () => {
+          ended = true;
+          await pq;
           if (pcmResampler) {
             const tail = pcmResampler.flush();
             if (tail.length) pcmParts.push(Float32Array.from(tail));
