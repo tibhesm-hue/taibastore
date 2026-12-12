@@ -59,15 +59,15 @@ class PrayerWidgetBig : AppWidgetProvider() {
             rv.setChronometerCountDown(R.id.b_chr, mode != "since")
             rv.setChronometer(R.id.b_chr, if (mode == "since") SystemClock.elapsedRealtime() - (now - t) else SystemClock.elapsedRealtime() + (t - now), null, true)
             val h = try { HijrahDate.from(LocalDate.now()) } catch (e: Exception) { null }
-            val hs = if (h != null) "${h.get(ChronoField.DAY_OF_MONTH)}\u2009/\u2009${h.get(ChronoField.MONTH_OF_YEAR)}\u2009/\u2009${h.get(ChronoField.YEAR)}\u2009هـ" else ""
+            val hs = if (h != null) "${h.get(ChronoField.DAY_OF_MONTH)}\u2009/\u2009${h.get(ChronoField.MONTH_OF_YEAR)}\u2009/\u2009${h.get(ChronoField.YEAR)} هـ" else ""
             val place = p.place.ifBlank { "" }
             /* أرقام عربية موحّدة في الأداة كلها */
-            val hs2 = if (h != null) ar("${h.get(ChronoField.DAY_OF_MONTH)}\u2009/\u2009${h.get(ChronoField.MONTH_OF_YEAR)}\u2009/\u2009${h.get(ChronoField.YEAR)}\u2009هـ") else ""
+            val hs2 = if (h != null) ar("${h.get(ChronoField.DAY_OF_MONTH)}\u2009/\u2009${h.get(ChronoField.MONTH_OF_YEAR)}\u2009/\u2009${h.get(ChronoField.YEAR)} هـ") else ""
             rv.setTextViewText(R.id.b_d1, if (place.isNotEmpty()) "📍 $place" else "")
             rv.setViewVisibility(R.id.b_d1, if (place.isNotEmpty()) android.view.View.VISIBLE else android.view.View.GONE)
             rv.setTextViewText(R.id.b_d2, DAYS[cal.get(Calendar.DAY_OF_WEEK) - 1])
             rv.setTextViewText(R.id.b_d3, hs2)
-            rv.setTextViewText(R.id.b_d4, ar("${cal.get(Calendar.DAY_OF_MONTH)}\u2009/\u2009${cal.get(Calendar.MONTH) + 1}\u2009/\u2009${cal.get(Calendar.YEAR)}\u2009م"))
+            rv.setTextViewText(R.id.b_d4, ar("${cal.get(Calendar.DAY_OF_MONTH)}\u2009/\u2009${cal.get(Calendar.MONTH) + 1}\u2009/\u2009${cal.get(Calendar.YEAR)} م"))
             val T = Theme.of(p)
             Theme.apply(rv, T, R.id.w_bgi, R.id.w_bdi, intArrayOf(R.id.b_label, R.id.b_chr, R.id.b_d1, R.id.b_d2, R.id.b_d3, R.id.b_d4, R.id.b_extra), intArrayOf(R.id.b_night), R.id.b_pb, R.drawable.wbig_bg)
             rv.setInt(R.id.b_div, "setColorFilter", T.m)
