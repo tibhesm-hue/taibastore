@@ -1,4 +1,4 @@
-/* v10: تنبيه الصلاة الجديد يحلّ محل القديم فلا تتراكم. v9: يعمل بلا نت (المصحف والتفسير والمعاني والخطوط محفوظة). v8: النطق بالصوت عند وصول التنبيه والصفحة مفتوحة. v7: + تنبيهات الصلاة (push). v6: + ملفات Tilawa (esm.sh وغيره) تُحفظ بلا نت. v5: + ملفات المطابقة بلا نت. v4: الصفحة تُجلب من الشبكة دائماً حتى يصل كل تحديث فوراً؛ وإذا تأخر النت أكثر من ثانية ونصف تُفتح آخر نسخة محفوظة بدل التعليق */
+/* v12: النسخة الجديدة تُحفظ دائماً ولو فُتحت المحفوظة. v10: تنبيه الصلاة الجديد يحلّ محل القديم فلا تتراكم. v9: يعمل بلا نت (المصحف والتفسير والمعاني والخطوط محفوظة). v8: النطق بالصوت عند وصول التنبيه والصفحة مفتوحة. v7: + تنبيهات الصلاة (push). v6: + ملفات Tilawa (esm.sh وغيره) تُحفظ بلا نت. v5: + ملفات المطابقة بلا نت. v4: الصفحة تُجلب من الشبكة دائماً حتى يصل كل تحديث فوراً؛ وإذا تأخر النت أكثر من ثانية ونصف تُفتح آخر نسخة محفوظة بدل التعليق */
 const C='itq-pages',OFF='itq-off1';
 /* v9: تنزيل المصحف كاملاً (604 صفحة) والتفسير ومعاني الكلمات مرة واحدة في الخلفية، فيعمل كل ذلك بلا نت */
 let PRE=null;async function pre(base){const c=await caches.open(OFF);const L=[base+'rec/om.woff2',base+'rec/hafs.woff2',base+'rec/qf/QCF_BSML.woff2',base+'rec/mo/vp.json'];for(let i=1;i<=604;i++)L.push(base+'rec/mo/'+String(i).padStart(3,'0')+'.json');for(let i=1;i<=114;i++){L.push(base+'rec/ty/'+i+'.json');L.push(base+'rec/gh/'+i+'.json')}let n=0,bad=0;for(let i=0;i<L.length;i+=8){await Promise.all(L.slice(i,i+8).map(async k=>{try{if(await c.match(k)){n++;return}const r=await fetch(k,{cache:'no-store'});if(r&&r.ok){await c.put(k,r);n++}else bad++}catch(x){bad++}}))}return {n,bad,all:L.length}}
@@ -12,8 +12,10 @@ self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET')return;c
   if(/\/itqan\/rec\/(lib|m|q)\//.test(u.pathname)){e.respondWith((async()=>{const c=await caches.open('itq-dev');const k=u.origin+u.pathname;const o=await c.match(k);if(o)return o;const res=await fetch(r);if(res&&res.ok)try{await c.put(k,res.clone())}catch(x){}return res})());return}
   if(!(r.mode==='navigate'||/\.html$/.test(u.pathname)||u.pathname.endsWith('/'))){/* v9: بقية ملفات البرنامج (السكربتات وغيرها) من الشبكة، وإذا انقطع النت فمن النسخة المحفوظة */if(!/\/itqan\//.test(u.pathname)||u.pathname.endsWith('/sw.js')||u.search.indexOf('it=')>=0)return;e.respondWith((async()=>{const c=await caches.open(OFF);const k=u.origin+u.pathname;try{const res=await fetch(r);if(res&&res.ok)try{await c.put(k,res.clone())}catch(x){}return res}catch(x){const o=await c.match(k);if(o)return o;throw x}})());return}
   const key=u.origin+u.pathname;
+  /* v12 (12 Dec owner «طلعت من البرنامج ودخلت ولا فيه فايدة»): إذا تأخر النت وفُتحت النسخة المحفوظة، كان الجوال يوقف تنزيل الجديدة في الخلفية فلا تصل أبداً؛ الآن يكمل التنزيل ويُحفظ حتى تظهر في الفتح القادم */
+  const net=fetch(key+u.search,{cache:'no-store',credentials:'same-origin'}).then(async res=>{if(res&&res.ok){const cp=res.clone();try{const c=await caches.open(C);await c.put(key,cp)}catch(x){}}return res});
+  try{e.waitUntil(net.then(()=>{},()=>{}))}catch(x){}
   e.respondWith((async()=>{
-    const net=fetch(key+u.search,{cache:'no-store',credentials:'same-origin'}).then(res=>{if(res&&res.ok){const cp=res.clone();caches.open(C).then(c=>c.put(key,cp)).catch(()=>{})}return res});
     let old=null;try{old=await caches.match(key)}catch(x){}
     if(!old)return net.catch(()=>fetch(r));
     /* 28 Nov: when the saved copy was shown because the net was slow, tell the page once the new one has arrived so it shows it without closing and reopening */
