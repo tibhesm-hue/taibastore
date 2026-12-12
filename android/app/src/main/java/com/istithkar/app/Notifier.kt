@@ -36,11 +36,11 @@ object Notifier {
     fun defUri(c: Context, id: String): android.net.Uri? = defRaw(id)?.let { android.net.Uri.parse("android.resource://${c.packageName}/raw/$it") }
     /* 12 Dec owner («حط اسم النغمة… ويسمعها»): اسم النغمة الحالية، وتشغيلها للسماع */
     fun defName(id: String): String? = when (defRaw(id)) {
-        "tn_adhan" -> "حان وقت الصلاة"; "tn_iqama" -> "حان وقت الإقامة"; "tn_near" -> "اقترب وقت الأذان"
+        "tn_adhan" -> "حان وقت الصلاة"; "tn_iqama" -> "استعد للصلاة"; "tn_near" -> "اقترب وقت الأذان"
         "tn_half" -> "حان وقت نصف الليل"; "tn_sunrise" -> "حان وقت الشروق"; "tn_jumua" -> "استعد لصلاة الجمعة"; "tn_third" -> "حان وقت ثلث الليل الأخير"; else -> null
     }
     /* 12 Dec owner («ما أقدر أحطها… الافتراضي»): قائمة نغمات بعض الجوالات (هونر) لا تُظهر «الافتراضي»؛ فنغمات التطبيق تُختار من داخله */
-    val RAW = linkedMapOf("tn_adhan" to "حان وقت الصلاة", "tn_iqama" to "حان وقت الإقامة", "tn_near" to "اقترب وقت الأذان", "tn_sunrise" to "حان وقت الشروق", "tn_half" to "حان وقت نصف الليل", "tn_third" to "حان وقت ثلث الليل الأخير", "tn_jumua" to "استعد لصلاة الجمعة")
+    val RAW = linkedMapOf("tn_adhan" to "حان وقت الصلاة", "tn_iqama" to "استعد للصلاة", "tn_near" to "اقترب وقت الأذان", "tn_sunrise" to "حان وقت الشروق", "tn_half" to "حان وقت نصف الليل", "tn_third" to "حان وقت ثلث الليل الأخير", "tn_jumua" to "استعد لصلاة الجمعة")
     fun rawUri(c: Context, r: String): android.net.Uri = android.net.Uri.parse("android.resource://${c.packageName}/raw/$r")
     fun setApp(c: Context, id: String, r: String) { if (!RAW.containsKey(r)) return; if (r == defRaw(id)) resetTone(c, id) else setTone(c, id, rawUri(c, r).toString()) }
     fun curRaw(c: Context, id: String): String { val u = curUri(c, id)?.toString() ?: return ""; val p = "android.resource://${c.packageName}/raw/"; return if (u.startsWith(p)) u.removePrefix(p) else "" }
