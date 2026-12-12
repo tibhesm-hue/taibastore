@@ -69,7 +69,7 @@ class PrayerWidgetBig : AppWidgetProvider() {
             rv.setTextViewText(R.id.b_d3, hs2)
             rv.setTextViewText(R.id.b_d4, ar("م ${cal.get(Calendar.DAY_OF_MONTH)} / ${cal.get(Calendar.MONTH) + 1} / ${cal.get(Calendar.YEAR)}"))
             val T = Theme.of(p)
-            Theme.apply(rv, T, R.id.w_bgi, R.id.w_bdi, intArrayOf(R.id.b_label, R.id.b_chr, R.id.b_d1, R.id.b_d2, R.id.b_d3, R.id.b_d4, R.id.b_extra), intArrayOf(R.id.b_night), R.id.b_pb)
+            Theme.apply(rv, T, R.id.w_bgi, R.id.w_bdi, intArrayOf(R.id.b_label, R.id.b_chr, R.id.b_d1, R.id.b_d2, R.id.b_d3, R.id.b_d4, R.id.b_extra), intArrayOf(R.id.b_night), R.id.b_pb, R.drawable.wbig_bg)
             rv.setInt(R.id.b_div, "setColorFilter", T.m)
             val hl = if (mode != "to") k else nxt.first
             for (j in 0 until 6) {
