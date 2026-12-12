@@ -41,3 +41,4 @@ const t0 = performance.now(); for (let i = 0; i < pcm.length; i += 4800) await s
 console.log("HOSTPATH positions=" + pos.length + " last=" + pos[pos.length - 1] + " mistakes=" + (s.mistakes() || []).length + " ms=" + Math.round(performance.now() - t0) + " in=" + bytesIn + " out=" + bytesOut + " hostRunMs=" + Math.round(runMs));
 console.log("EVENTS n=" + evN + " bytes=" + evB + " max=" + evMax + " " + JSON.stringify(evs));
 console.log("HOSTPOS " + pos.join(","));
+process.exit(0);
