@@ -14,7 +14,7 @@ object Events {
             for (k in listOf("f", "s", "d", "a", "m", "i")) {
                 val n = NM[k]!!
                 if (p.isOn(k)) {
-                    if (k == "s") out.add(Ev(T[k]!! + p.offMin("s") * 60000L, "n", "الشروق الآن", ""))
+                    if (k == "s") out.add(Ev(T[k]!! + p.offMin("s") * 60000L, "s", "الشروق الآن", ""))
                     else out.add(Ev(T[k]!!, "a_$k", "حان وقت صلاة $n", "حيّ على الصلاة"))
                 }
                 if (k != "s") {

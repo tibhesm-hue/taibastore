@@ -16,7 +16,7 @@ object Notifier {
         val m = LinkedHashMap<String, String>()
         for ((k, v) in PN) m["a_$k"] = "أذان $v"
         for ((k, v) in PN) m["q_$k"] = "إقامة $v"
-        m["p"] = "اقترب وقت الأذان"; m["h"] = "نصف الليل"; m["t"] = "الثلث الأخير من الليل"; m["n"] = "الشروق والجمعة"; m
+        m["p"] = "اقترب وقت الأذان"; m["h"] = "نصف الليل"; m["t"] = "الثلث الأخير من الليل"; m["s"] = "الشروق"; m["n"] = "تذكير الجمعة"; m
     }
     /* 10 Dec owner («كيف أختار النغمة» — جوال هونر لا يُظهر خيار الصوت في إعدادات القناة): النغمة تُختار من داخل التطبيق، وتُحفظ، وتُنشأ القناة من جديد بالنغمة المختارة */
     private fun sp(c: Context) = c.getSharedPreferences("tones", 0)
@@ -31,13 +31,13 @@ object Notifier {
     /* 12 Dec owner («هذه نغمات… حطهن كنغمة افتراضية ويقدر يغير بالجوال»): نغمات صوتية من التطبيق هي الافتراضية، ومن اختار نغمة بنفسه تبقى نغمته */
     fun defRaw(id: String): String? = when {
         id.startsWith("a_") -> "tn_adhan"; id.startsWith("q_") -> "tn_iqama"
-        id == "p" -> "tn_near"; id == "h" -> "tn_half"; id == "t" -> "tn_third"; else -> null
+        id == "p" -> "tn_near"; id == "s" -> "tn_sunrise"; id == "h" -> "tn_half"; id == "t" -> "tn_third"; else -> null
     }
     fun defUri(c: Context, id: String): android.net.Uri? = defRaw(id)?.let { android.net.Uri.parse("android.resource://${c.packageName}/raw/$it") }
     /* 12 Dec owner («حط اسم النغمة… ويسمعها»): اسم النغمة الحالية، وتشغيلها للسماع */
     fun defName(id: String): String? = when (defRaw(id)) {
         "tn_adhan" -> "حان وقت الصلاة"; "tn_iqama" -> "حان وقت الإقامة"; "tn_near" -> "اقترب وقت الأذان"
-        "tn_half" -> "حان وقت نصف الليل"; "tn_third" -> "حان وقت ثلث الليل الأخير"; else -> null
+        "tn_half" -> "حان وقت نصف الليل"; "tn_sunrise" -> "حان وقت الشروق"; "tn_third" -> "حان وقت ثلث الليل الأخير"; else -> null
     }
     fun curUri(c: Context, id: String): android.net.Uri? {
         val u = sp(c).getString("u_$id", null)
