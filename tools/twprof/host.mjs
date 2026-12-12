@@ -21,7 +21,7 @@ async function ortRun0(req) { bytesIn += req.length; const o = JSON.parse(req), 
     const data = t.b64 ? new A(new Uint8Array(Buffer.from(t.b64, "base64")).buffer) : new A(n);
     if (data.length !== n) throw new Error("len " + t.name + " " + data.length + "!=" + n);
     feeds[t.name] = new ort.Tensor(t.type, data, t.dims) }
-  const r = await h.s.run(feeds); const out = [];
+  const r = await h.s.run(feeds); const out = []; if (+process.env.DELAY) await new Promise(q => setTimeout(q, +process.env.DELAY));
   for (const [name, v] of Object.entries(r)) { if (name.startsWith("new_")) { h.st[name.slice(4)] = new ort.Tensor(v.type, v.data.slice(), v.dims); out.push({ name, type: v.type, dims: v.dims, keep: 1 }) }
     else out.push({ name, type: v.type, dims: v.dims, b64: Buffer.from(v.data.buffer, v.data.byteOffset, v.data.byteLength).toString("base64") }) }
   const s = JSON.stringify({ o: out }); bytesOut += s.length; return s }
