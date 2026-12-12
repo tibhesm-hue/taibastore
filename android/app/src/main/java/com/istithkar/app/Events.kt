@@ -69,8 +69,11 @@ object Events {
                 if (i.startsWith("cu")) { out.add(Ev(t, "c|$i|" + w.optInt("q", 0), "⏰ " + w.optString("n"), "تنبيهك")); continue }
                 val az = i.startsWith("az")
                 val exp = when (i) { "azs" -> ((T["d"]!! - t) / 60000L).coerceAtLeast(30); "aze" -> ((T["m"]!! - t) / 60000L).coerceAtLeast(30); else -> 180L }
-                val go = if (az) "az:" + i.substring(2) else "wd:$i"
-                out.add(Ev(t, "z|$go|$exp", if (az) w.optString("n") else "📖 حان وقت وِردك", if (az) "اضغط لتفتحها" else w.optString("n")))
+                /* 12 Dec owner («تنبيه الليل… ما بقي عليك»): تنبيه أذكار النوم يذكر ما بقي من حصاد ذلك اليوم، ويفتح الحصاد */
+                val dk = "" + c0.get(java.util.Calendar.YEAR) + "-" + (c0.get(java.util.Calendar.MONTH) + 1) + "-" + c0.get(java.util.Calendar.DAY_OF_MONTH)
+                val hs = az && w.optString("dd") == dk && w.optString("b").isNotEmpty()
+                val go = if (hs && w.optString("g") == "hs") "hs" else if (az) "az:" + i.substring(2) else "wd:$i"
+                out.add(Ev(t, "z|$go|$exp", if (az) w.optString("n") else "📖 حان وقت وِردك", if (hs) w.optString("b") else if (az) "اضغط لتفتحها" else w.optString("n")))
             }
         }
         /* تحديث الشريط في الأداة كل 10 دقائق */

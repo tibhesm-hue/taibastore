@@ -103,7 +103,7 @@ object Notifier {
         }
         val it = Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra("go", go)
         val pi = PendingIntent.getActivity(c, go.hashCode(), it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val n = NotificationCompat.Builder(c, "itq_z").setSmallIcon(R.drawable.ic_stat).setContentTitle(title).setContentText(body)
+        val n = NotificationCompat.Builder(c, "itq_z").setSmallIcon(R.drawable.ic_stat).setContentTitle(title).setContentText(body).setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setPriority(NotificationCompat.PRIORITY_LOW).setAutoCancel(true).setContentIntent(pi).setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setTimeoutAfter(exp * 60000L).build()
         try { m.notify(go, 2000, n) } catch (e: SecurityException) {}
