@@ -23,13 +23,23 @@ import java.util.concurrent.Executors
 object Ort {
     private val ex = Executors.newSingleThreadExecutor()
     private var env: OrtEnvironment? = null
-    private class H(val s: OrtSession) { val st = HashMap<String, OnnxTensor>(); var prev: OrtSession.Result? = null; var xb: ByteBuffer? = null }
+    private class P(val off: Int, val n: Int)
+    private class H(val s: OrtSession) { val st = HashMap<String, OnnxTensor>(); var prev: OrtSession.Result? = null; var xb: ByteBuffer? = null
+        var pk: LinkedHashMap<String, P>? = null; var pkDims = HashMap<String, JSONArray>(); var total = 0; var S: OnnxTensor? = null }
+    /* 13 Dec: محاكي أندرويد 7 أثبت سبب الخروج: «JNI ERROR local reference table overflow (max=512)» داخل مكتبة ORT،
+       لأن النموذج له 75 مدخلاً و84 مخرجاً. النسخة المجموعة (tools/twpack) تجمع حالاته الـ73 في مدخل واحد S ومخرج واحد new_S
+       بنفس الحساب تماماً (الفرق 0)، فتصير 3 مدخلات و12 مخرجاً. الصفحة لا تتغير: نفرّق الأسماء هنا. */
+    private const val LITE_SHA = "532f6195f75e4801ce4f99797de891debc5dc6bde27d9cfc4d9a8ab87409533a"
+    private const val PK_URL = "https://tibhesm-hue.github.io/taibastore/itqan/rec/m/tw/lite-packed.onnx"
+    private const val PK_SHA = "87ce02cdb9eaecba7d855d7b42631de1e2a61e274d11e5e3161ec585021fca4e"
+    private const val PK_BYTES = 24886376L
     private val hs = HashMap<Int, H>()
     private var nh = 0
 
     fun load(c: Context, req: String, prog: (String) -> Unit, cb: (String) -> Unit) = ex.execute {
         cb(try {
             val o = JSONObject(req)
+            if (o.optString("sha256").lowercase() == LITE_SHA) o.put("url", PK_URL).put("key", "lite-packed-1.onnx").put("bytes", PK_BYTES).put("sha256", PK_SHA)
             prog("start")
             val f = fetch(c, o.getString("url"), o.getString("key"), o.optLong("bytes"), o.optString("sha256"), prog)
             prog("session")
@@ -38,7 +48,12 @@ object Ort {
             so.setIntraOpNumThreads(maxOf(1, o.optInt("threads", 1)))
             so.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
             val s = e.createSession(f.path, so)
-            val h = ++nh; hs[h] = H(s); prog("ready")
+            val hh = H(s)
+            s.metadata.customMetadata["istithkar_pack"]?.let { js ->
+                val pj = JSONObject(js); hh.total = pj.getInt("total"); val m = LinkedHashMap<String, P>(); val a = pj.getJSONArray("pack")
+                for (i in 0 until a.length()) { val q = a.getJSONObject(i); m[q.getString("name")] = P(q.getInt("off"), q.getInt("n")); hh.pkDims[q.getString("name")] = q.getJSONArray("dims") }
+                hh.pk = m }
+            val h = ++nh; hs[h] = hh; prog("ready")
             JSONObject().put("h", h).toString()
         } catch (t: Throwable) { JSONObject().put("err", t.toString().take(200)).toString() })
     }
@@ -75,8 +90,24 @@ object Ort {
         val fs = o.getJSONArray("f")
         val made = ArrayList<OnnxTensor>()
         val feeds = HashMap<String, OnnxTensor>()
+        val pk = h.pk
+        if (pk != null) {
+            // حالات مجموعة: إن كانت كلها «محفوظة» نمرر new_S السابق كما هو بلا نسخ؛ وإلا نبني S من القطع
+            var allKeep = h.S != null; val parts = ArrayList<JSONObject>()
+            for (i in 0 until fs.length()) { val t = fs.getJSONObject(i); if (pk.containsKey(t.getString("name"))) { parts.add(t); if (t.optInt("keep") != 1) allKeep = false } }
+            if (allKeep) feeds["S"] = h.S!!
+            else {
+                val bb = ByteBuffer.allocateDirect(h.total * 4).order(ByteOrder.nativeOrder()); val fb = bb.asFloatBuffer()
+                val prevS = h.S?.floatBuffer
+                for (t in parts) { val p = pk[t.getString("name")]!!
+                    if (t.has("b64")) { val src = ByteBuffer.wrap(Base64.decode(t.getString("b64"), Base64.NO_WRAP)).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer(); fb.position(p.off); fb.put(src) }
+                    else if (t.optInt("keep") == 1 && prevS != null) { prevS.position(p.off); prevS.limit(p.off + p.n); fb.position(p.off); fb.put(prevS); prevS.clear() } }
+                fb.rewind(); val ten = OnnxTensor.createTensor(e, fb, longArrayOf(h.total.toLong())); made.add(ten); feeds["S"] = ten
+            }
+        }
         for (i in 0 until fs.length()) {
             val t = fs.getJSONObject(i); val name = t.getString("name")
+            if (pk != null && pk.containsKey(name)) continue
             val dj = t.getJSONArray("dims"); val dims = LongArray(dj.length()) { dj.getLong(it) }
             val n = dims.fold(1L) { a, b -> a * b }.toInt()
             val isLong = t.getString("type") == "int64"
@@ -110,7 +141,10 @@ object Ort {
             val shape = v.info.shape; val ds = JSONArray(); shape.forEach { ds.put(it) }
             val isLong = v.info.type == OnnxJavaType.INT64
             val ty = if (isLong) "int64" else "float32"
-            if (name.startsWith("new_")) {
+            if (name == "new_S" && pk != null) {
+                h.S = v
+                for ((sn, _) in pk) out.put(JSONObject().put("name", "new_$sn").put("type", "float32").put("dims", h.pkDims[sn]).put("keep", 1))
+            } else if (name.startsWith("new_")) {
                 h.st[name.removePrefix("new_")] = v
                 out.put(JSONObject().put("name", name).put("type", ty).put("dims", ds).put("keep", 1))
             } else {
@@ -122,5 +156,5 @@ object Ort {
         return JSONObject().put("o", out).toString()
     }
 
-    fun release(hid: Int) = ex.execute { hs.remove(hid)?.let { h -> h.prev?.close(); h.st.clear(); h.s.close() } }
+    fun release(hid: Int) = ex.execute { hs.remove(hid)?.let { h -> h.prev?.close(); h.st.clear(); h.S = null; h.s.close() } }
 }
