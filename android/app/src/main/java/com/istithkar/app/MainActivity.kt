@@ -21,6 +21,7 @@ class MainActivity : Activity() {
     inner class Bridge {
         /* 13 Dec owner («انقله»): نموذج المتابعة الحية بمحرّك الأندرويد (Ort.kt)؛ النتيجة ترجع للصفحة بـ __ortCb */
         @JavascriptInterface fun ortOk(): Boolean = true
+        @JavascriptInterface fun lastCrash(): String { val p = getSharedPreferences("crash", 0); val c = p.getString("c", "") ?: ""; if (c.isNotEmpty()) p.edit().remove("c").apply(); return c }
         @JavascriptInterface fun ortLoad(id: String, req: String) { Ort.load(this@MainActivity, req, { p -> runOnUiThread { try { web.evaluateJavascript("window.__ortProg&&__ortProg(" + org.json.JSONObject.quote(p) + ")", null) } catch (e: Throwable) {} } }) { ortCb(id, it) } }
         @JavascriptInterface fun ortRun(id: String, req: String) { Ort.run(req) { ortCb(id, it) } }
         @JavascriptInterface fun ortRelease(h: Int) { Ort.release(h) }
@@ -85,6 +86,9 @@ class MainActivity : Activity() {
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
+        /* 13 Dec owner («كل شوي يطلع من التطبيق»): أي انهيار في كود التطبيق يُحفظ نصّه، ويُرسل للسجل في الفتح التالي (lastCrash) */
+        val prev = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { t, e -> try { getSharedPreferences("crash", 0).edit().putString("c", (t.name + " " + android.util.Log.getStackTraceString(e)).take(1500)).commit() } catch (x: Throwable) {}; prev?.uncaughtException(t, e) }
         Notifier.channels(this)
         val need = ArrayList<String>()
         for (p in listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.RECORD_AUDIO)) if (checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) need.add(p)
