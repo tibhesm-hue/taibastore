@@ -21,7 +21,7 @@ class MainActivity : Activity() {
     inner class Bridge {
         /* 13 Dec owner («انقله»): نموذج المتابعة الحية بمحرّك الأندرويد (Ort.kt)؛ النتيجة ترجع للصفحة بـ __ortCb */
         @JavascriptInterface fun ortOk(): Boolean = true
-        @JavascriptInterface fun ortLoad(id: String, req: String) { Ort.load(this@MainActivity, req) { ortCb(id, it) } }
+        @JavascriptInterface fun ortLoad(id: String, req: String) { Ort.load(this@MainActivity, req, { p -> runOnUiThread { try { web.evaluateJavascript("window.__ortProg&&__ortProg(" + org.json.JSONObject.quote(p) + ")", null) } catch (e: Throwable) {} } }) { ortCb(id, it) } }
         @JavascriptInterface fun ortRun(id: String, req: String) { Ort.run(req) { ortCb(id, it) } }
         @JavascriptInterface fun ortRelease(h: Int) { Ort.release(h) }
         @JavascriptInterface fun sync(json: String) { Prefs.save(this@MainActivity, json); Scheduler.schedule(this@MainActivity); PrayerWidget.refresh(this@MainActivity) }

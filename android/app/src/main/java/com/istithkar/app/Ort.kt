@@ -27,32 +27,36 @@ object Ort {
     private val hs = HashMap<Int, H>()
     private var nh = 0
 
-    fun load(c: Context, req: String, cb: (String) -> Unit) = ex.execute {
+    fun load(c: Context, req: String, prog: (String) -> Unit, cb: (String) -> Unit) = ex.execute {
         cb(try {
             val o = JSONObject(req)
-            val f = fetch(c, o.getString("url"), o.getString("key"), o.optLong("bytes"), o.optString("sha256"))
+            prog("start")
+            val f = fetch(c, o.getString("url"), o.getString("key"), o.optLong("bytes"), o.optString("sha256"), prog)
+            prog("session")
             val e = env ?: OrtEnvironment.getEnvironment().also { env = it }
             val so = OrtSession.SessionOptions()
             so.setIntraOpNumThreads(maxOf(1, o.optInt("threads", 1)))
             so.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
             val s = e.createSession(f.path, so)
-            val h = ++nh; hs[h] = H(s)
+            val h = ++nh; hs[h] = H(s); prog("ready")
             JSONObject().put("h", h).toString()
         } catch (t: Throwable) { JSONObject().put("err", t.toString().take(200)).toString() })
     }
 
-    private fun fetch(c: Context, url: String, key: String, bytes: Long, sha: String): File {
+    private fun fetch(c: Context, url: String, key: String, bytes: Long, sha: String, prog: (String) -> Unit): File {
         val dir = File(c.filesDir, "tw"); dir.mkdirs()
         val f = File(dir, key.replace(Regex("[^A-Za-z0-9._-]"), "_"))
         val ok = File(dir, f.name + ".ok")
-        if (f.exists() && ok.exists() && (bytes <= 0 || f.length() == bytes)) return f
+        if (f.exists() && ok.exists() && (bytes <= 0 || f.length() == bytes)) { prog("cached"); return f }
+        prog("dl 0")
         val tmp = File(dir, f.name + ".part")
         val cn = URL(url).openConnection() as HttpURLConnection
         cn.instanceFollowRedirects = true; cn.connectTimeout = 20000; cn.readTimeout = 60000
         if (cn.responseCode != 200) throw Exception("http " + cn.responseCode)
+        val total = if (bytes > 0) bytes else cn.contentLength.toLong(); var got = 0L; var lp = 0
         val md = MessageDigest.getInstance("SHA-256")
         cn.inputStream.use { i -> tmp.outputStream().use { o -> val b = ByteArray(1 shl 16); var n: Int
-            while (i.read(b).also { n = it } > 0) { o.write(b, 0, n); md.update(b, 0, n) } } }
+            while (i.read(b).also { n = it } > 0) { o.write(b, 0, n); md.update(b, 0, n); got += n; if (total > 0) { val p = (got * 100 / total).toInt(); if (p >= lp + 5) { lp = p; prog("dl $p") } } } } }
         val hex = md.digest().joinToString("") { "%02x".format(it) }
         if (sha.isNotEmpty() && hex != sha.lowercase()) { tmp.delete(); throw Exception("sha") }
         if (!tmp.renameTo(f)) throw Exception("rename")
