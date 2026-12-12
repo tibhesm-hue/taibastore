@@ -2,7 +2,8 @@ name: twprof
 on: workflow_dispatch
 jobs:
   p:
-    strategy: { matrix: { os: [ubuntu-latest, ubuntu-24.04-arm] } }
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-latest, ubuntu-24.04-arm] } }
+    env: { ONNXRUNTIME_NODE_INSTALL_CUDA: skip, ONNXRUNTIME_NODE_INSTALL: skip }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
