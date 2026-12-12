@@ -87,7 +87,7 @@ class PrayerWidgetBig : AppWidgetProvider() {
             val wg = p.wg; fun on(k: String) = wg.optInt(k, 1) == 1
             val G = android.view.View.GONE; val Vv = android.view.View.VISIBLE
             rv.setViewVisibility(R.id.b_cd, if (on("c")) Vv else G)
-            rv.setViewVisibility(R.id.b_dt, if (on("d") && !mid) Vv else G)
+            rv.setViewVisibility(R.id.b_dt, if (on("d")) Vv else G) /* 12 Dec owner («ليش مهب موجود التاريخ والمدينة»): التاريخ والمدينة في كل المقاسات إذا كانت مفعّلة */
             rv.setViewVisibility(R.id.b_row, if (on("t") && !strip) Vv else G)
             rv.setViewVisibility(R.id.b_nt, if (on("n") && !mid) Vv else G)
             /* 11 Dec owner («خط تحت… ينقص كم باقي على الأذان»): شريط يقصر كلما قرب الأذان */
