@@ -22,4 +22,4 @@ jobs:
           script: |
             adb logcat -c
             gradle -p android -Pemu connectedDebugAndroidTest --no-daemon || echo TESTFAIL
-            adb logcat -d | grep -E "ORTT|FATAL|AndroidRuntime|lowmemorykiller|Process com.istithkar|signal 11|SIGSEGV|libc" | tail -120
+            adb logcat -d | grep -E "ORTT| F |FATAL|lowmemorykiller|Process com.istithkar" | grep -v "native: #" | head -80
