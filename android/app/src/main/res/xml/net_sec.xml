@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 12 Dec owner («نعم عدل»): أندرويد 7.0 لا يعرف شهادات Let's Encrypt وGoogle الأحدث؛ نضيفها مع شهادات النظام -->
+<network-security-config>
+  <base-config>
+    <trust-anchors>
+      <certificates src="system"/>
+      <certificates src="@raw/extra_cas"/>
+    </trust-anchors>
+  </base-config>
+</network-security-config>

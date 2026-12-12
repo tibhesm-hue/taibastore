@@ -8,9 +8,6 @@ import android.content.Context
 import android.content.Intent
 import android.os.SystemClock
 import android.widget.RemoteViews
-import java.time.LocalDate
-import java.time.chrono.HijrahDate
-import java.time.temporal.ChronoField
 import java.util.Calendar
 
 class PrayerWidget : AppWidgetProvider() {
@@ -54,8 +51,8 @@ class PrayerWidget : AppWidgetProvider() {
             Theme.apply(rv, Theme.of(p), R.id.w_bgi, R.id.w_bdi, intArrayOf(R.id.w_date, R.id.w_label, R.id.w_chr, R.id.w_sub), intArrayOf(), R.id.w_pb)
             val iqm = p.iqAt(k, at)
             rv.setTextViewText(R.id.w_sub, "الأذان " + hm(at) + (if (iqm > 0 && mode != "to") " · الإقامة " + hm(at + iqm * 60000L) else ""))
-            val h = try { HijrahDate.from(LocalDate.now()) } catch (e: Exception) { null }
-            val hs = if (h != null) PrayerWidgetBig.ar("${h.get(ChronoField.DAY_OF_MONTH)}\u2009/\u2009${h.get(ChronoField.MONTH_OF_YEAR)}\u2009/\u2009${h.get(ChronoField.YEAR)} هـ") else ""
+            val h = try { Hj.today() } catch (e: Exception) { null }
+            val hs = if (h != null) PrayerWidgetBig.ar("${h[2]}\u2009/\u2009${h[1]}\u2009/\u2009${h[0]} هـ") else ""
             rv.setTextViewText(R.id.w_date, DAYS[cal.get(Calendar.DAY_OF_WEEK) - 1] + " · " + hs)
             m.updateAppWidget(ids, rv)
         }

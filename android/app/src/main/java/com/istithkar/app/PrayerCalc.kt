@@ -1,9 +1,5 @@
 package com.istithkar.app
 
-import java.time.LocalDate
-import java.time.ZoneOffset
-import java.time.chrono.HijrahDate
-import java.time.temporal.ChronoField
 import kotlin.math.abs
 import kotlin.math.floor
 
@@ -54,11 +50,11 @@ object PrayerCalc {
     /** أوقات يوم محلي كاملة بالمللي ثانية: f s d a m i */
     fun dayTimes(ms: Long, tzHours: Double, lat: Double, lng: Double): Map<String, Long> {
         val tzMs = (tzHours * 3600000).toLong()
-        val ld = java.time.Instant.ofEpochMilli(ms + tzMs).atZone(ZoneOffset.UTC).toLocalDate()
-        val y = ld.year; val mo = ld.monthValue; val da = ld.dayOfMonth
-        val ram = try { HijrahDate.from(LocalDate.of(y, mo, da)).get(ChronoField.MONTH_OF_YEAR) == 9 } catch (e: Exception) { false }
+        val cu = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")); cu.timeInMillis = ms + tzMs
+        val y = cu.get(java.util.Calendar.YEAR); val mo = cu.get(java.util.Calendar.MONTH) + 1; val da = cu.get(java.util.Calendar.DAY_OF_MONTH)
+        val ram = try { Hj.of(y, mo, da)?.get(1) == 9 } catch (e: Exception) { false }
         val t = raw(y, mo, da, lat, lng)
-        val base = LocalDate.of(y, mo, da).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli() - tzMs
+        val base = Hj.utcMidnight(y, mo, da) - tzMs
         val keys = listOf("f", "s", "d", "a", "m")
         val o = HashMap<String, Long>()
         for (i in keys.indices) o[keys[i]] = base + Math.round((t[i] + tzHours - lng / 15) * 60) * 60000L

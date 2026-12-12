@@ -19,7 +19,7 @@ class MainActivity : Activity() {
 
     inner class Bridge {
         @JavascriptInterface fun sync(json: String) { Prefs.save(this@MainActivity, json); Scheduler.schedule(this@MainActivity); PrayerWidget.refresh(this@MainActivity) }
-        @JavascriptInterface fun openSound() { runOnUiThread { startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)) } }
+        @JavascriptInterface fun openSound() { runOnUiThread { startActivity((if (Build.VERSION.SDK_INT >= 26) Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS) else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + packageName))).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)) } }
         /* 12 Dec owner: الشاشة تبقى مضاءة ما دام المصحف ظاهراً */
         @JavascriptInterface fun keepOn(on: Boolean) { runOnUiThread { if (on) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) } }
         @JavascriptInterface fun firedLog(): String = getSharedPreferences("flog", 0).getString("l", "[]") ?: "[]"
@@ -37,12 +37,26 @@ class MainActivity : Activity() {
                 true
             } catch (e: Exception) { false }
         }
+        /* 12 Dec owner («إرسال للحالة وعلى طول يرسل للحالة»): صورة «حديث اليوم» تفتح في الواتساب مباشرة (الواتساب لا يسمح بالنشر في الحالة دون اختيار «حالتي») */
+        @JavascriptInterface fun shareWa(b64: String, name: String): Boolean {
+            return try {
+                val bytes = android.util.Base64.decode(b64.substringAfter(","), android.util.Base64.DEFAULT)
+                val dir = java.io.File(cacheDir, "share"); dir.mkdirs()
+                val f = java.io.File(dir, name.replace(Regex("[^A-Za-z0-9._-]"), "").ifEmpty { "hadith.png" })
+                f.writeBytes(bytes)
+                val uri = androidx.core.content.FileProvider.getUriForFile(this@MainActivity, "com.istithkar.app.share", f)
+                val base = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                val pk = listOf("com.whatsapp", "com.whatsapp.w4b").firstOrNull { try { packageManager.getPackageInfo(it, 0); true } catch (e: Exception) { false } }
+                runOnUiThread { if (pk != null) startActivity(Intent(base).setPackage(pk)) else startActivity(Intent.createChooser(base, "أرسل حديث اليوم").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) }
+                true
+            } catch (e: Exception) { false }
+        }
         /* 11 Dec owner («المزيد ← أضف الأداة للشاشة»): يطلب الجوال إضافة أداة أوقات الصلاة للشاشة الرئيسية مباشرة */
         @JavascriptInterface fun pinWidget(kind: String): String {
             val m = android.appwidget.AppWidgetManager.getInstance(this@MainActivity)
             val cn = android.content.ComponentName(this@MainActivity, when (kind) { "small" -> PrayerWidget::class.java; "mid" -> PrayerWidgetMid::class.java; "wide" -> PrayerWidgetWide::class.java; "tall" -> PrayerWidgetTall::class.java; "strip" -> PrayerWidgetStrip::class.java; else -> PrayerWidgetBig::class.java })
             if (m.getAppWidgetIds(cn).isNotEmpty()) return "has"
-            if (!m.isRequestPinAppWidgetSupported) return "no"
+            if (Build.VERSION.SDK_INT < 26 || !m.isRequestPinAppWidgetSupported) return "no"
             runOnUiThread { m.requestPinAppWidget(cn, null, null) }
             return "ok"
         }
@@ -113,7 +127,7 @@ class MainActivity : Activity() {
         Notifier.defUri(this, id)?.let { i.putExtra(RingtoneManager.EXTRA_RINGTONE_DEFAULT_URI, it) }
         getSharedPreferences("tones", 0).getString("u_$id", null).let { u -> val cur = if (u == null) Notifier.defUri(this, id) else if (u == "-") null else Uri.parse(u); i.putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, cur) }
         try { startActivityForResult(i, 77) } catch (e: Exception) {
-            startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+            startActivity((if (Build.VERSION.SDK_INT >= 26) Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS) else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + packageName))).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
         }
     }
     @Deprecated("result") override fun onActivityResult(req: Int, res: Int, data: Intent?) {

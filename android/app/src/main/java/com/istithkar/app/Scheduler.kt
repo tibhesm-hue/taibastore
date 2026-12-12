@@ -6,31 +6,35 @@ import android.content.Context
 import android.content.Intent
 
 object Scheduler {
+    /* 12 Dec: canScheduleExactAlarms من أندرويد 12، وsetExactAndAllowWhileIdle من 6؛ الأجهزة الأقدم كانت تتعطل عندها */
+    private fun canExact(am: AlarmManager) = if (android.os.Build.VERSION.SDK_INT >= 31) am.canScheduleExactAlarms() else true
+    private fun soft(am: AlarmManager, t: Long, pi: PendingIntent) { if (android.os.Build.VERSION.SDK_INT >= 23) am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t, pi) else am.set(AlarmManager.RTC_WAKEUP, t, pi) }
+    private fun exact(am: AlarmManager, t: Long, pi: PendingIntent) { if (android.os.Build.VERSION.SDK_INT >= 23) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t, pi) else am.setExact(AlarmManager.RTC_WAKEUP, t, pi) }
     /** يضبط المنبّه التالي فقط؛ وعند وقوعه يُضبط الذي بعده. */
     fun schedule(c: Context) {
         val p = Prefs.load(c) ?: return
         val now = System.currentTimeMillis()
         val all = Events.list(p, now)
         val next = all.firstOrNull { it.t > now + 500 } ?: return
-        val am = c.getSystemService(AlarmManager::class.java)
+        val am = androidx.core.content.ContextCompat.getSystemService(c, AlarmManager::class.java)!!
         val pi = PendingIntent.getBroadcast(c, 77, Intent(c, AlarmReceiver::class.java).putExtra("t", next.t), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         /* 12 Dec owner («حاط قبل بـ5 ونبه قبل بـ3»): الجوال يؤخّر المنبّهات العادية وقت توفير الطاقة (كان التأخير دقيقة ونصف)؛ التنبيهات الحقيقية تُضبط منبّهاً دقيقاً لا يؤخّره الجوال، وتحديث الأداة وحده يبقى عادياً */
         val real = all.any { it.t == next.t && it.type != "r" }
         try {
-            if (real && am.canScheduleExactAlarms()) {
+            if (real && canExact(am)) {
                 val show = PendingIntent.getActivity(c, 78, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
                 am.setAlarmClock(AlarmManager.AlarmClockInfo(next.t, show), pi)
-            } else if (am.canScheduleExactAlarms()) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.t, pi)
-            else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.t, pi)
-        } catch (e: SecurityException) { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.t, pi) }
+            } else if (canExact(am)) exact(am, next.t, pi)
+            else soft(am, next.t, pi)
+        } catch (e: SecurityException) { soft(am, next.t, pi) }
     }
     fun exactAt(c: Context, t: Long) {
-        val am = c.getSystemService(AlarmManager::class.java)
+        val am = androidx.core.content.ContextCompat.getSystemService(c, AlarmManager::class.java)!!
         val pi = PendingIntent.getBroadcast(c, 77, Intent(c, AlarmReceiver::class.java).putExtra("t", t), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         try {
-            if (am.canScheduleExactAlarms()) am.setAlarmClock(AlarmManager.AlarmClockInfo(t, PendingIntent.getActivity(c, 78, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)), pi)
-            else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t, pi)
-        } catch (e: SecurityException) { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t, pi) }
+            if (canExact(am)) am.setAlarmClock(AlarmManager.AlarmClockInfo(t, PendingIntent.getActivity(c, 78, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)), pi)
+            else soft(am, t, pi)
+        } catch (e: SecurityException) { soft(am, t, pi) }
     }
     fun fire(c: Context, t: Long) {
         val p = Prefs.load(c) ?: return

@@ -8,9 +8,6 @@ import android.content.Context
 import android.content.Intent
 import android.os.SystemClock
 import android.widget.RemoteViews
-import java.time.LocalDate
-import java.time.chrono.HijrahDate
-import java.time.temporal.ChronoField
 import java.util.Calendar
 
 /* 11 Dec owner («أبي ويدجت كذا… المدينة والتاريخ والعدّاد والصلوات الست ونصف الليل والثلث الأخير»): أداة أوقات الصلاة الكبيرة بألوان استذكار */
@@ -58,11 +55,11 @@ class PrayerWidgetBig : AppWidgetProvider() {
             rv.setTextViewText(R.id.b_label, (if (mode == "iq") "بقي على إقامة " else if (mode == "since") "مضى على أذان " else "بقي على أذان ") + nm(k))
             rv.setChronometerCountDown(R.id.b_chr, mode != "since")
             rv.setChronometer(R.id.b_chr, if (mode == "since") SystemClock.elapsedRealtime() - (now - t) else SystemClock.elapsedRealtime() + (t - now), null, true)
-            val h = try { HijrahDate.from(LocalDate.now()) } catch (e: Exception) { null }
-            val hs = if (h != null) "${h.get(ChronoField.DAY_OF_MONTH)}\u2009/\u2009${h.get(ChronoField.MONTH_OF_YEAR)}\u2009/\u2009${h.get(ChronoField.YEAR)} هـ" else ""
+            val h = try { Hj.today() } catch (e: Exception) { null }
+            val hs = if (h != null) "${h[2]}\u2009/\u2009${h[1]}\u2009/\u2009${h[0]} هـ" else ""
             val place = p.place.ifBlank { "" }
             /* أرقام عربية موحّدة في الأداة كلها */
-            val hs2 = if (h != null) ar("${h.get(ChronoField.DAY_OF_MONTH)}\u2009/\u2009${h.get(ChronoField.MONTH_OF_YEAR)}\u2009/\u2009${h.get(ChronoField.YEAR)} هـ") else ""
+            val hs2 = if (h != null) ar("${h[2]}\u2009/\u2009${h[1]}\u2009/\u2009${h[0]} هـ") else ""
             rv.setTextViewText(R.id.b_d1, if (place.isNotEmpty()) "📍 $place" else "")
             rv.setViewVisibility(R.id.b_d1, if (place.isNotEmpty()) android.view.View.VISIBLE else android.view.View.GONE)
             rv.setTextViewText(R.id.b_d2, DAYS[cal.get(Calendar.DAY_OF_WEEK) - 1])
