@@ -13,6 +13,14 @@ object Events {
             val T = PrayerCalc.dayTimes(now + d * DAY, p.tz, p.lat, p.lng)
             for (k in listOf("f", "s", "d", "a", "m", "i")) {
                 val n = NM[k]!!
+                /* 12 Dec owner: يوم الجمعة: «استعد لصلاة الجمعة» قبل الأذان بنغمته، و«حان وقت صلاة الجمعة»، ولا إقامة (وقت الخطبة) */
+                if (k == "d" && p.isFri(T[k]!!)) {
+                    if (p.frAdhan()) out.add(Ev(T[k]!!, "a_d", "حان وقت صلاة الجمعة", "حيّ على الصلاة"))
+                    val pj = p.frPre()
+                    if (pj > 0) out.add(Ev(T[k]!! - pj * 60000L, "pj", "استعد لصلاة الجمعة", "بقي $pj دقيقة على أذان الجمعة"))
+                    out.add(Ev(T[k]!!, "r", "", "")); out.add(Ev(T[k]!! + 2700000L, "r", "", ""))
+                    continue
+                }
                 if (p.isOn(k)) {
                     if (k == "s") out.add(Ev(T[k]!! + p.offMin("s") * 60000L, "s", "الشروق الآن", ""))
                     else out.add(Ev(T[k]!!, "a_$k", "حان وقت صلاة $n", "حيّ على الصلاة"))

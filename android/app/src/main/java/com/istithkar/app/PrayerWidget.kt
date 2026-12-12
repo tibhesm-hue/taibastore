@@ -37,11 +37,11 @@ class PrayerWidget : AppWidgetProvider() {
             for (e in ev) { if (e.second <= now) prev = e else { nxt = e; break } }
             var mode = "to"; var k = nxt!!.first; var at = nxt.second; var t = nxt.second
             if (prev != null) {
-                val iq = p.iqMin(prev.first)
+                val iq = p.iqAt(prev.first, prev.second)
                 if (iq > 0 && p.iqOn(prev.first) && now < prev.second + iq * 60000L) { mode = "iq"; k = prev.first; at = prev.second; t = prev.second + iq * 60000L }
                 else if (now < prev.second + 2700000L) /* 12 Dec owner: «مضى على أذان» 45 دقيقة */ { mode = "since"; k = prev.first; at = prev.second; t = prev.second }
             }
-            val n = Events.NM[k]!!
+            val n = if (k == "d" && p.isFri(at)) "الجمعة" else Events.NM[k]!!
             rv.setTextViewText(R.id.w_label, (if (mode == "iq") "بقي على إقامة " else if (mode == "since") "مضى على أذان " else "بقي على أذان ") + n)
             val base = if (mode == "since") SystemClock.elapsedRealtime() - (now - t) else SystemClock.elapsedRealtime() + (t - now)
             rv.setChronometerCountDown(R.id.w_chr, mode != "since")
@@ -52,7 +52,7 @@ class PrayerWidget : AppWidgetProvider() {
             rv.setProgressBar(R.id.w_pb, 1000, (fr * 1000).toInt(), false)
             rv.setViewVisibility(R.id.w_pb, if (p.wg.optInt("p", 1) == 1 && mode != "since") android.view.View.VISIBLE else android.view.View.GONE)
             Theme.apply(rv, Theme.of(p), R.id.w_bgi, R.id.w_bdi, intArrayOf(R.id.w_date, R.id.w_label, R.id.w_chr, R.id.w_sub), intArrayOf(), R.id.w_pb)
-            val iqm = p.iqMin(k)
+            val iqm = p.iqAt(k, at)
             rv.setTextViewText(R.id.w_sub, "الأذان " + hm(at) + (if (iqm > 0 && mode != "to") " · الإقامة " + hm(at + iqm * 60000L) else ""))
             val h = try { HijrahDate.from(LocalDate.now()) } catch (e: Exception) { null }
             val hs = if (h != null) PrayerWidgetBig.ar("هـ ${h.get(ChronoField.DAY_OF_MONTH)} / ${h.get(ChronoField.MONTH_OF_YEAR)} / ${h.get(ChronoField.YEAR)}") else ""

@@ -49,7 +49,7 @@ class PrayerWidgetBig : AppWidgetProvider() {
             for (e in ev) { if (e.second <= now) prev = e else { nxt = e; break } }
             var mode = "to"; var k = nxt!!.first; var t = nxt.second
             if (prev != null) {
-                val iq = p.iqMin(prev.first)
+                val iq = p.iqAt(prev.first, prev.second)
                 if (iq > 0 && p.iqOn(prev.first) && now < prev.second + iq * 60000L) { mode = "iq"; k = prev.first; t = prev.second + iq * 60000L }
                 /* 12 Dec owner («مضى… 45 دقيقة… وبعدها يجي الوقت اللي بعده»): بعد الأذان (والإقامة) يعدّ «مضى على أذان» 45 دقيقة */
                 else if (now < prev.second + 2700000L) { mode = "since"; k = prev.first; t = prev.second }

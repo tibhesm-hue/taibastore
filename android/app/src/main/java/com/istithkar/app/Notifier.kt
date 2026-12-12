@@ -16,7 +16,7 @@ object Notifier {
         val m = LinkedHashMap<String, String>()
         for ((k, v) in PN) m["a_$k"] = "أذان $v"
         for ((k, v) in PN) m["q_$k"] = "إقامة $v"
-        m["p"] = "اقترب وقت الأذان"; m["h"] = "نصف الليل"; m["t"] = "الثلث الأخير من الليل"; m["s"] = "الشروق"; m["jb"] = "استعد لصلاة الجمعة"; m["n"] = "تذكير الجمعة"; m
+        m["p"] = "اقترب وقت الأذان"; m["h"] = "نصف الليل"; m["t"] = "الثلث الأخير من الليل"; m["s"] = "الشروق"; m["jb"] = "التبكير للجمعة"; m["pj"] = "استعد لصلاة الجمعة"; m["n"] = "تذكير الجمعة"; m
     }
     /* 10 Dec owner («كيف أختار النغمة» — جوال هونر لا يُظهر خيار الصوت في إعدادات القناة): النغمة تُختار من داخل التطبيق، وتُحفظ، وتُنشأ القناة من جديد بالنغمة المختارة */
     private fun sp(c: Context) = c.getSharedPreferences("tones", 0)
@@ -31,7 +31,7 @@ object Notifier {
     /* 12 Dec owner («هذه نغمات… حطهن كنغمة افتراضية ويقدر يغير بالجوال»): نغمات صوتية من التطبيق هي الافتراضية، ومن اختار نغمة بنفسه تبقى نغمته */
     fun defRaw(id: String): String? = when {
         id.startsWith("a_") -> "tn_adhan"; id.startsWith("q_") -> "tn_iqama"
-        id == "p" -> "tn_near"; id == "s" -> "tn_sunrise"; id == "jb" -> "tn_jumua"; id == "h" -> "tn_half"; id == "t" -> "tn_third"; else -> null
+        id == "p" -> "tn_near"; id == "s" -> "tn_sunrise"; id == "jb" || id == "pj" -> "tn_jumua"; id == "h" -> "tn_half"; id == "t" -> "tn_third"; else -> null
     }
     fun defUri(c: Context, id: String): android.net.Uri? = defRaw(id)?.let { android.net.Uri.parse("android.resource://${c.packageName}/raw/$it") }
     /* 12 Dec owner («حط اسم النغمة… ويسمعها»): اسم النغمة الحالية، وتشغيلها للسماع */
@@ -162,7 +162,7 @@ object Notifier {
         val n = NotificationCompat.Builder(c, cid(c, type)).setSmallIcon(R.drawable.ic_stat).setContentTitle(title).setContentText(body)
             .setPriority(NotificationCompat.PRIORITY_HIGH).setAutoCancel(true).setContentIntent(pi).setCategory(NotificationCompat.CATEGORY_REMINDER)
             /* 11 Dec owner («الإشعارات… مؤذن السعودية لها فترة وقت وتروح»): كل تنبيه يختفي وحده بعد مدته */
-            .setTimeoutAfter(when { type.startsWith("a_") -> 30; type.startsWith("q_") -> 15; type == "p" -> 20; else -> 60 } * 60000L).build()
+            .setTimeoutAfter(when { type.startsWith("a_") -> 30; type.startsWith("q_") -> 15; type == "p" || type == "pj" -> 20; else -> 60 } * 60000L).build()
         /* 11 Dec owner («إذا جاء إشعار عقبه يختفي اللي قبله على طول، مثل الأذان والإقامة»): التنبيه الجديد يشيل ما قبله */
         try { val nm = c.getSystemService(NotificationManager::class.java); nm.notify(1, n) } catch (e: SecurityException) {}
     }
