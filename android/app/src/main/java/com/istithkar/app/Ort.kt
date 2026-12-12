@@ -23,7 +23,7 @@ import java.util.concurrent.Executors
 object Ort {
     private val ex = Executors.newSingleThreadExecutor()
     private var env: OrtEnvironment? = null
-    private class H(val s: OrtSession) { val st = HashMap<String, OnnxTensor>() }
+    private class H(val s: OrtSession) { val st = HashMap<String, OnnxTensor>(); var prev: OrtSession.Result? = null; var xb: ByteBuffer? = null }
     private val hs = HashMap<Int, H>()
     private var nh = 0
 
@@ -67,6 +67,8 @@ object Ort {
         cb(try { run0(JSONObject(req)) } catch (t: Throwable) { JSONObject().put("err", t.toString().take(200)).toString() })
     }
 
+    /* 13 Dec («كل شوي يطلع من التطبيق»): كانت حالة النموذج (2.5 ميجا) تُنسخ في كل قطعة (3 مرات في الثانية) فتمتلئ ذاكرة الجهاز القديم
+       ويغلقه النظام بعد نحو 20 ثانية. الآن لا نسخ: مخرجات القطعة نفسها تُدخل في القطعة التالية، وتُغلق بعدها؛ ومدخل الصوت في ذاكرة ثابتة واحدة */
     private fun run0(o: JSONObject): String {
         val h = hs[o.getInt("h")] ?: throw Exception("no session")
         val e = env!!
@@ -77,35 +79,48 @@ object Ort {
             val t = fs.getJSONObject(i); val name = t.getString("name")
             val dj = t.getJSONArray("dims"); val dims = LongArray(dj.length()) { dj.getLong(it) }
             val n = dims.fold(1L) { a, b -> a * b }.toInt()
+            val isLong = t.getString("type") == "int64"
             val kept = if (t.optInt("keep") == 1) h.st[name] else null
             if (kept != null) { feeds[name] = kept; continue }
-            val bb: ByteBuffer = if (t.has("b64")) ByteBuffer.wrap(Base64.decode(t.getString("b64"), Base64.NO_WRAP)).order(ByteOrder.LITTLE_ENDIAN)
-                else ByteBuffer.allocate(n * (if (t.getString("type") == "int64") 8 else 4)).order(ByteOrder.LITTLE_ENDIAN)
-            val ten = if (t.getString("type") == "int64") OnnxTensor.createTensor(e, bb.asLongBuffer(), dims) else OnnxTensor.createTensor(e, bb.asFloatBuffer(), dims)
+            val ten: OnnxTensor
+            if (t.has("b64")) {
+                val raw = Base64.decode(t.getString("b64"), Base64.NO_WRAP)
+                if (name == "x" && !isLong) {
+                    var xb = h.xb; if (xb == null || xb.capacity() != raw.size) { xb = ByteBuffer.allocateDirect(raw.size).order(ByteOrder.nativeOrder()); h.xb = xb }
+                    xb!!.clear(); val fb = xb.asFloatBuffer(); fb.put(ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()); fb.rewind()
+                    ten = OnnxTensor.createTensor(e, fb, dims)
+                } else {
+                    val bb = ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN)
+                    ten = if (isLong) OnnxTensor.createTensor(e, bb.asLongBuffer(), dims) else OnnxTensor.createTensor(e, bb.asFloatBuffer(), dims)
+                }
+            } else {
+                val bb = ByteBuffer.allocateDirect(n * (if (isLong) 8 else 4)).order(ByteOrder.nativeOrder())
+                ten = if (isLong) OnnxTensor.createTensor(e, bb.asLongBuffer(), dims) else OnnxTensor.createTensor(e, bb.asFloatBuffer(), dims)
+            }
             made.add(ten); feeds[name] = ten
         }
         val out = JSONArray()
         val r = h.s.run(feeds)
-        try {
-            for (kv in r) {
-                val name = kv.key; val v = kv.value as OnnxTensor
-                val shape = v.info.shape; val ds = JSONArray(); shape.forEach { ds.put(it) }
-                val isLong = v.info.type == OnnxJavaType.INT64
-                val ty = if (isLong) "int64" else "float32"
-                if (name.startsWith("new_")) {
-                    val sn = name.removePrefix("new_")
-                    val copy = if (isLong) OnnxTensor.createTensor(e, v.longBuffer, shape) else OnnxTensor.createTensor(e, v.floatBuffer, shape)
-                    h.st.put(sn, copy)?.let { old -> if (!made.contains(old)) old.close() }
-                    out.put(JSONObject().put("name", name).put("type", ty).put("dims", ds).put("keep", 1))
-                } else {
-                    val bb = ByteBuffer.allocate(shape.fold(1L) { a, b -> a * b }.toInt() * (if (isLong) 8 else 4)).order(ByteOrder.LITTLE_ENDIAN)
-                    if (isLong) bb.asLongBuffer().put(v.longBuffer) else bb.asFloatBuffer().put(v.floatBuffer)
-                    out.put(JSONObject().put("name", name).put("type", ty).put("dims", ds).put("b64", Base64.encodeToString(bb.array(), Base64.NO_WRAP)))
-                }
+        made.forEach { it.close() }
+        h.prev?.close()
+        h.prev = r
+        h.st.clear()
+        for (kv in r) {
+            val name = kv.key; val v = kv.value as OnnxTensor
+            val shape = v.info.shape; val ds = JSONArray(); shape.forEach { ds.put(it) }
+            val isLong = v.info.type == OnnxJavaType.INT64
+            val ty = if (isLong) "int64" else "float32"
+            if (name.startsWith("new_")) {
+                h.st[name.removePrefix("new_")] = v
+                out.put(JSONObject().put("name", name).put("type", ty).put("dims", ds).put("keep", 1))
+            } else {
+                val bb = ByteBuffer.allocate(shape.fold(1L) { a, b -> a * b }.toInt() * (if (isLong) 8 else 4)).order(ByteOrder.LITTLE_ENDIAN)
+                if (isLong) bb.asLongBuffer().put(v.longBuffer) else bb.asFloatBuffer().put(v.floatBuffer)
+                out.put(JSONObject().put("name", name).put("type", ty).put("dims", ds).put("b64", Base64.encodeToString(bb.array(), Base64.NO_WRAP)))
             }
-        } finally { r.close(); made.forEach { if (!h.st.containsValue(it)) it.close() } }
+        }
         return JSONObject().put("o", out).toString()
     }
 
-    fun release(hid: Int) = ex.execute { hs.remove(hid)?.let { h -> h.st.values.forEach { it.close() }; h.s.close() } }
+    fun release(hid: Int) = ex.execute { hs.remove(hid)?.let { h -> h.prev?.close(); h.st.clear(); h.s.close() } }
 }
