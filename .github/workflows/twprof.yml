@@ -1,0 +1,13 @@
+name: twprof
+on: workflow_dispatch
+jobs:
+  p:
+    strategy: { matrix: { os: [ubuntu-latest, ubuntu-24.04-arm] } }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: "tools/twprof\nitqan/audio/036-001-008.mp3", sparse-checkout-cone-mode: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: cd tools/twprof && npm i --no-audit --no-fund -q && ffmpeg -v error -i ../../itqan/audio/036-001-008.mp3 -ac 1 -ar 16000 -f f32le a.raw && node prof.mjs a.raw
