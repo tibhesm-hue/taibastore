@@ -14,5 +14,6 @@ jobs:
           curl -sSLo json.jar https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar
           curl -sSLo kc.zip https://github.com/JetBrains/kotlin/releases/download/v2.0.21/kotlin-compiler-2.0.21.zip && unzip -q kc.zip
           npm pack @tilawa/core@2.3.0 -q && tar xzf tilawa-core-2.3.0.tgz
-          ./kotlinc/bin/kotlinc Stubs.kt Ctx.kt Main.kt ../../android/app/src/main/java/com/istithkar/app/Ort.kt -cp ort.jar:json.jar -include-runtime -d t.jar 2>&1 | grep -v warning || true
+          mkdir oc && (cd oc && unzip -q ../ort.jar 'ai/onnxruntime/*.class' && jar cf ../ortc.jar ai)
+          ./kotlinc/bin/kotlinc Stubs.kt Ctx.kt Main.kt ../../android/app/src/main/java/com/istithkar/app/Ort.kt -cp ortc.jar:json.jar -include-runtime -d t.jar 2>&1 | grep -v warning || true
           java -cp t.jar:ort.jar:json.jar MainKt package/dist/models-v3.json
