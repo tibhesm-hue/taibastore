@@ -4497,5 +4497,18 @@ var cs=document.createElement("style");cs.textContent=".hstb{display:flex;gap:8p
 (function(){var on=null,WL=null;function want(){if(document.hidden)return false;var L=document.querySelectorAll(".mvpg");for(var i=0;i<L.length;i++){var r=L[i].getBoundingClientRect();if(L[i].offsetParent!==null&&r.width>0&&r.bottom>0&&r.top<innerHeight)return true}return false}
 function set(v){if(v===on)return;on=v;try{if(window.AndroidPrayer&&AndroidPrayer.keepOn)AndroidPrayer.keepOn(!!v)}catch(e){}try{if(v){if(navigator.wakeLock&&!WL)navigator.wakeLock.request("screen").then(function(l){WL=l;l.addEventListener("release",function(){WL=null})}).catch(function(){})}else if(WL){WL.release();WL=null}}catch(e){}}
 setInterval(function(){set(want())},2000);document.addEventListener("visibilitychange",function(){on=null;set(want())})})();</script>
+<script>/* 12 Dec owner («اسم المستخدم رقم الجوال… البرنامج على طول يتعرف على رقم الجوال… إذا صار رقم الجوال موجود تنبه… ويغيّر اسم المستخدم»، «نعم»): اسم المستخدم يُكتب من نفسه برقم الجوال، ويُفحص هل هو مستعمل؛ ورقم الجوال نفسه يبقى ولو تكرر بين الإخوة */
+(function(){var CH={},Q=['[data-pti="un"]','#itu','#gsu'];
+function ph(){try{return (window.wzPh&&wzPh(PTS.wzph||(PTS.gs&&PTS.gs.gsph)||""))||""}catch(e){return ""}}
+function vis(){return Q.map(function(q){return document.querySelector(q)}).filter(function(e){return e&&e.offsetParent!==null})}
+function sync(el,v){try{if(el.getAttribute("data-pti")==="un"){PTS.f=PTS.f||{};PTS.f.un=v}else if(el.id==="gsu"){PTS.gs=PTS.gs||{};PTS.gs.gsu=v}}catch(e){}}
+function st(el,k){var d=el.nextElementSibling;if(!d||!d.classList||!d.classList.contains("unst")){el.insertAdjacentHTML("afterend",'<div class="unst" style="font-size:14px;font-weight:700;line-height:1.7;margin:-4px 0 10px"></div>');d=el.nextElementSibling}var p=ph(),me=String(el.value||"").trim()===p&&p;el.setAttribute("data-taken",k==="bad"?"1":"0");d.style.color=k==="bad"?"#A32D2D":"#2E7D32";d.innerHTML=k==="ok"?(me?"✓ اسم المستخدم متاح، وهو رقم جوالك":"✓ اسم المستخدم متاح"):k==="bad"?(me?"⚠️ رقم الجوال هذا مسجّل اسمَ مستخدم من قبل (مثل حساب أخيك). اكتب اسم مستخدم آخر غير مستعمل، ويبقى رقم جوالك كما هو.":"⚠️ اسم المستخدم هذا مستعمل، فاكتب اسماً آخر"):""}
+function chk(el){var v=String(el.value||"").trim(),u=window.itUn&&itUn(v);if(!u){st(el,"");return}if(CH[u]===1||CH[u]===0){st(el,CH[u]?"ok":"bad");return}if(CH[u]==="?")return;CH[u]="?";itCall("ufree",{u:u}).then(function(r){CH[u]=r&&r.ok?(r.free?1:0):null;vis().forEach(function(x){if(itUn(String(x.value||"").trim())===u)st(x,CH[u]===1?"ok":CH[u]===0?"bad":"")})}).catch(function(){CH[u]=null})}
+function run(){var p=ph();vis().forEach(function(el){if(p&&(!el.value||el.value===el.__a)&&el.value!==p){el.value=p;el.__a=p;sync(el,p)}if(el.__c!==el.value||!el.nextElementSibling||!el.nextElementSibling.classList.contains("unst")){el.__c=el.value;chk(el)}})}
+setInterval(function(){try{run()}catch(e){}},700);
+document.addEventListener("input",function(ev){var t=ev.target;if(t&&Q.some(function(q){return t.matches&&t.matches(q)})){t.__a=null;setTimeout(function(){try{chk(t)}catch(e){}},400)}},true);
+/* لا يُكمل التسجيل باسم مستخدم مستعمل */var BL={wznx:1,tregok:1,oregok:1,oclmok:1,gs2:1,save:1};
+var _pa=window.ptAct;if(typeof _pa==="function"){window.ptAct=ptAct=function(a){var k=String(a||"").split("|")[0];if(BL[k]){var t=vis().filter(function(e){return e.getAttribute("data-taken")==="1"})[0];if(t){try{t.scrollIntoView({block:"center"});t.focus()}catch(e){}return}}return _pa.apply(this,arguments)}}
+})();</script>
 </body>
 </html>
