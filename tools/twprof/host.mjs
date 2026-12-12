@@ -33,12 +33,13 @@ let HOST; { const hostCall = async (fn, args) => { const r = fn === "ortLoad" ? 
   const f = new Function("P", "hostCall0", hostPart.replace("function hostCall(fn,args){", "function hostCall(fn,args){return hostCall0(fn,args);") + ";return HOST;"); HOST = f(P, hostCall); }
 HOST.loadText = async f => (await fetch(f.url)).text();
 (0, eval)(readFileSync("tilawa-embedded-2.3.0.js", "utf8") + "\n;globalThis.Tilawa=Tilawa;");
+globalThis.__TWK = +(process.env.TWK || 1);
 const pcm = new Float32Array(readFileSync(process.argv[2]).buffer.slice(0));
 const t = await Tilawa.create({ tier: "lite", telemetry: false, threads: 1 }, HOST);
 const s = t.startMemorization({ surah: 36, fromAyah: 1, toAyah: 8 }, { confirm: { after: "next-word" } });
 const pos = []; const evs = {}; let evN = 0, evB = 0, evMax = 0; s.subscribe(e => { const L = JSON.stringify(e).length; evN++; evB += L; evMax = Math.max(evMax, L); evs[e.type] = (evs[e.type] || 0) + L; if (e.type === "position" && e.observed && e.observed[0]) pos.push(e.observed[0].word.ayah + ":" + e.observed[0].word.word) });
 const t0 = performance.now(); for (let i = 0; i < pcm.length; i += 4800) await s.pushAudio(pcm.subarray(i, Math.min(pcm.length, i + 4800)), 16000); await s.end();
-console.log("HOSTPATH positions=" + pos.length + " last=" + pos[pos.length - 1] + " mistakes=" + (s.mistakes() || []).length + " ms=" + Math.round(performance.now() - t0) + " in=" + bytesIn + " out=" + bytesOut + " hostRunMs=" + Math.round(runMs));
+console.log("HOSTPATH positions=" + pos.length + " last=" + pos[pos.length - 1] + " mistakes=" + JSON.stringify((s.mistakes() || []).map(m => (m.type||m.kind) + "@" + (m.word ? m.word.ayah + ":" + m.word.word : (m.at||"")))) + " ms=" + Math.round(performance.now() - t0) + " in=" + bytesIn + " out=" + bytesOut + " hostRunMs=" + Math.round(runMs));
 console.log("EVENTS n=" + evN + " bytes=" + evB + " max=" + evMax + " " + JSON.stringify(evs));
-console.log("HOSTPOS " + pos.join(","));
+console.log("K=" + globalThis.__TWK + " HOSTPOS " + pos.join(","));
 process.exit(0);

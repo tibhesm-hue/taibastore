@@ -7004,6 +7004,7 @@ var Tilawa = (() => {
         furthest = v3 ? Math.max(next, endWord) : -1;
       }
     };
+    let evalN = 0;
     return {
       push(evidence, events) {
         if (boundaryToken) {
@@ -7033,7 +7034,8 @@ var Tilawa = (() => {
           if (obs.length > HISTORY) obs = obs.slice(-HISTORY);
         } else {
           const window = obs;
-          evaluate(out, false);
+          /* استذكار 13 Dec («يتأخر»): في الأجهزة البطيئة يُعاد حساب المطابقة كل K قطع بدل كل قطعة (النهاية تُحسب دائماً) */
+          if (!(globalThis.__TWK > 1) || (++evalN) % globalThis.__TWK === 0) evaluate(out, false);
           const measured = measureDurations();
           if (pronunciationCfg && obs === window) judgePronunciation(out, measured, false);
         }
