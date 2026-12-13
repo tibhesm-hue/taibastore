@@ -42,7 +42,7 @@ class MainActivity : Activity() {
                 f.writeBytes(bytes)
                 val uri = androidx.core.content.FileProvider.getUriForFile(this@MainActivity, "com.istithkar.app.share", f)
                 val i = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                runOnUiThread { startActivity(Intent.createChooser(i, "أرسل الإنجاز").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) }
+                runOnUiThread { startActivity(Intent.createChooser(i, "مشاركة").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) }
                 true
             } catch (e: Exception) { false }
         }
