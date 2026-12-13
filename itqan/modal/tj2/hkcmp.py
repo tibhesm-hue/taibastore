@@ -95,32 +95,36 @@ while True:
     if not cur or not j["result"]: break
 random.seed(7); random.shuffle(ks)
 NMAX = int(os.environ.get("N", "90")); PER = 12
-per = collections.Counter(); R = []; t0 = time.time()
+per = collections.Counter(); R = []; t0 = time.time(); WHY = collections.Counter()
+ks = [k for k in ks if k.split("/")[2] >= "2026-12-06"] or ks
+print("keys", len(ks), flush=True)
 for k in ks:
     if len(R) >= NMAX or time.time() - t0 > 1500: break
     sid = k.split("/")[1]
     if per[sid] >= PER: continue
     try: J = json.loads(get(B + "/" + urllib.parse.quote(k, safe=""), raw=True))
-    except Exception: continue
+    except Exception as e: WHY["json " + repr(e)[:40]] += 1; continue
+    WHY["seen"] += 1
+    if WHY["seen"] % 40 == 0: print(dict(WHY), flush=True)
     its = [x for x in J.get("it", []) if "hk" in x and x.get("ht") and 8 <= (x.get("du") or 0) <= 90]
-    if not its: continue
+    if not its: WHY["no-hk"] += 1; continue
     x = max(its, key=lambda z: len(z.get("hk") or []))
     q = nrm(x["ht"])
     for pre in ("بسم الله الرحمن الرحيم", "بالسم الله الرحمن الرحيم"):
         if q.startswith(pre) and len(q) > 60: q = q[len(pre):].strip()
-    if len(q) < 25: continue
+    if len(q) < 25: WHY["short"] += 1; continue
     al = fuzz.partial_ratio_alignment(q, FULL)
-    if not al or al.score < 65: continue
+    if not al or al.score < 65: WHY["align %d" % (al.score // 10 * 10 if al else 0)] += 1; continue
     kk = [W[i][0] for i in range(len(W)) if al.dest_start <= OFF[i] < al.dest_end]
     if not kk: continue
     sur = max(set(z.split(":")[0] for z in kk), key=lambda s: sum(1 for z in kk if z.startswith(s + ":")))
     ays = sorted(set(int(z.split(":")[1]) for z in kk if z.split(":")[0] == sur)); a1, a2 = ays[0], ays[-1]
-    if a2 - a1 > 25: continue
+    if a2 - a1 > 25: WHY["span"] += 1; continue
     try:
         au = get(B + "/" + urllib.parse.quote(k[:-5] + ".a", safe=""), raw=True)[x["o"]:x["o"] + x["l"]]
         pc = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", "-", "-f", "s16le", "-ar", "16000", "-ac", "1", "-"], input=au, capture_output=True).stdout
-    except Exception: continue
-    if len(pc) < 16000 * 2 * 6: continue
+    except Exception as e: WHY["au " + repr(e)[:40]] += 1; continue
+    if len(pc) < 16000 * 2 * 6: WHY["pcm"] += 1; continue
     xa = np.frombuffer(pc, "<i2").astype(np.float32) / 32768
     words, wk, E, ew, end = [], [], [], [], []
     for ay in range(a1, a2 + 1):
@@ -154,4 +158,4 @@ tot = collections.Counter()
 for r in R:
     for f in ("nw", "heard", "srv", "tj", "both", "tjL", "srv_unmapped"): tot[f] += r[f]
 json.dump({"n": len(R), "tot": dict(tot), "items": R}, open(os.path.join(REC, "tj2hk.json"), "w"), ensure_ascii=False, indent=0)
-print("TOTAL", dict(tot))
+print("TOTAL", dict(tot), dict(WHY))
