@@ -12,7 +12,7 @@ META = json.load(open(os.path.join(REC, "m", "tj2", "config.json")))
 so = ort.SessionOptions(); so.intra_op_num_threads = 2
 S = ort.InferenceSession(os.path.join(REC, "m", "tj2", "model-int8.onnx"), so, providers=["CPUExecutionProvider"])
 FE = FeatureExtractor(feature_size=80); LEAD = 6400
-HARR = re.compile(r"[ؐ-ًؚ-ٰٟۖ-ۭـ]")
+HARR = re.compile("[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]")
 def nrm(t):
     t = HARR.sub("", t); t = re.sub("[إأآٱ]", "ا", t).replace("ى", "ي").replace("ة", "ه").replace("ؤ", "و").replace("ئ", "ي")
     return re.sub(r"\s+", " ", re.sub(r"[^ء-ي ]", " ", t)).strip()
