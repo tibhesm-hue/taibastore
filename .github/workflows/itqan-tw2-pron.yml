@@ -26,4 +26,4 @@ jobs:
           cd itqan/modal/tw2 && npm init -y >/dev/null && npm i -s @tilawa/core@2.4.0 onnxruntime-node && node pron.mjs
           cp pron.json man.json ../../rec/ 2>/dev/null; cd ../../..; mv itqan/rec/pron.json itqan/rec/tw2pron.json; mv itqan/rec/man.json itqan/rec/tw2man.json
           git config user.name tw-bot && git config user.email tw-bot@users.noreply.github.com
-          git add itqan/rec/tw2pron.json itqan/rec/tw2man.json && git commit -m "استذكار: نتيجة تجربة وضع النطق في Tilawa على تسجيلات محفوظة" && for t in 1 2 3; do git pull --rebase origin main && git push origin HEAD:main && break; sleep 10; done
+          git add itqan/rec/tw2pron.json itqan/rec/tw2man.json && git commit -m "استذكار: نتيجة تجربة وضع النطق في Tilawa على تسجيلات محفوظة" && for t in 1 2 3; do git pull --rebase --autostash origin main && git push origin HEAD:main && break; sleep 10; done

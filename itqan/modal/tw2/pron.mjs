@@ -1,28 +1,39 @@
-// 14 Dec owner («ابي تشوف لي مثلا تلاوة… تبع الحركات»): Tilawa 2.4 فيه «وضع النطق» (الحركات والحروف) غير مفعّل عندنا.
-// يُجرَّب هنا على تسجيلات الطلاب المحفوظة (مقارنةً بفحص الخادم) وعلى تلاوات قرّاء متقنين (لعدّ التنبيهات الخاطئة). قراءة فقط.
+// 14 Dec owner («ليش ما يلقط الا القليل»): «وضع النطق» في Tilawa 2.4 حذر في الحركات والحروف؛ نجرّب عتبات أخفّ
+// ونقيس: كم يلتقط عند الطلاب (ومع فحص الخادم)، وكم ينبّه خطأً على تلاوة القرّاء المتقنين. قراءة فقط.
 import { createTilawa, readWav } from "@tilawa/core/node";
 import fs from "node:fs";
-const out = { students: [], reciters: [] };
 const MAN = JSON.parse(fs.readFileSync("man.json", "utf8"));
 const REC = JSON.parse(fs.readFileSync("rec.json", "utf8"));
-async function run(t, f, surah, from, to) {
+const CL = ["short_vowel", "consonant_h_ha", "consonant_ain_hamza", "consonant_sad_sin", "consonant_dad_dal", "consonant_ta_ta", "consonant_qaf_kaf", "consonant_dhal_zay", "consonant_tha_sin"];
+const CFG = {
+  def: {},
+  s3: { slipNeed: 3 },
+  s3c6: { slipNeed: 3, minConf: 0.6 },
+  s2c5: { slipNeed: 2, minConf: 0.5, agreeShare: 0.3 },
+  s1c4: { slipNeed: 1, minConf: 0.4, agreeShare: 0.2 },
+};
+const t = await createTilawa({ tier: "lite", telemetry: false });
+const out = {};
+async function run(f, surah, from, to, pc) {
   const { samples, sampleRate } = await readWav(f);
-  const s = t.startMemorization({ surah, fromAyah: from, toAyah: to }, { confirm: { after: "next-word" }, pronunciation: true });
-  const ev = new Map(); const heard = new Set();
-  s.subscribe((e) => {
-    if (e.type === "position" && e.state === "locked" && e.observed && e.observed[0]) { const w = e.observed[0].word; heard.add(`${w.surah}:${w.ayah}:${w.word}`); }
-    if (e.type === "checker") ev.set(e.id, e);
-  });
-  const step = Math.round(sampleRate * 0.3); const t0 = Date.now();
+  const s = t.startMemorization({ surah, fromAyah: from, toAyah: to }, { confirm: { after: "next-word" }, pronunciation: { classes: CL, ...pc } });
+  const ev = new Map(); s.subscribe((e) => { if (e.type === "checker") ev.set(e.id, e); });
+  const step = Math.round(sampleRate * 0.3);
   for (let i = 0; i < samples.length; i += step) await s.pushAudio(samples.subarray(i, i + step), sampleRate);
   await s.end();
-  const L = [...ev.values()].filter((e) => e.state === "confirmed" || e.state === "uncertain").map((e) => ({ k: `${e.location.surah}:${e.location.ayah}:${e.location.word}`, c: e.errorClass, st: e.state, x: e.expected, o: e.observed, cf: +(e.confidence || 0).toFixed(2) }));
-  return { L, heard: [...heard], sec: +(samples.length / sampleRate).toFixed(1), ms: Date.now() - t0 };
+  return [...ev.values()].filter((e) => CL.includes(e.errorClass) && (e.state === "confirmed" || e.state === "uncertain"))
+    .map((e) => ({ k: `${e.location.surah}:${e.location.ayah}:${e.location.word}`, c: e.errorClass, st: e.state, x: e.expected, o: e.observed, cf: +(e.confidence || 0).toFixed(2) }));
 }
-for (const tier of ["lite", "full"]) {
-  const t = await createTilawa({ tier, telemetry: false });
-  for (const m of MAN) { try { const r = await run(t, m.f, m.surah, m.from, m.to); out.students.push({ tier, f: m.f, sid: m.sid, s: m.surah, a: [m.from, m.to], ...r }); console.log(tier, m.f, m.sid, r.sec, "s", r.L.filter((x) => x.st === "confirmed").map((x) => x.c + "@" + x.k).join(" ")); } catch (e) { console.log("ERR", m.f, String(e).slice(0, 200)); } }
-  for (const m of REC) { try { const r = await run(t, m.f, m.surah, m.from, m.to); out.reciters.push({ tier, f: m.f, s: m.surah, a: [m.from, m.to], ...r }); console.log(tier, "REC", m.f, r.sec, "s", r.L.filter((x) => x.st === "confirmed").map((x) => x.c + "@" + x.k).join(" ")); } catch (e) { console.log("ERR", m.f, String(e).slice(0, 200)); } }
-  await t.dispose();
+for (const [name, pc] of Object.entries(CFG)) {
+  const R = { st: [], rc: [] };
+  for (const m of MAN) { try { R.st.push({ f: m.f, L: await run(m.f, m.surah, m.from, m.to, pc) }); } catch (e) { console.log("ERR", m.f, String(e).slice(0, 150)); } }
+  for (const m of REC) { try { R.rc.push({ f: m.f, L: await run(m.f, m.surah, m.from, m.to, pc) }); } catch (e) { console.log("ERR", m.f, String(e).slice(0, 150)); } }
+  let sc = 0, su = 0, rc = 0, ru = 0, agree = 0, srvN = 0;
+  for (const x of R.st) { const m = MAN.find((z) => z.f === x.f); const srv = new Set(m.srv); srvN += srv.size;
+    const cw = new Set(x.L.filter((l) => l.st === "confirmed" && l.c === "short_vowel").map((l) => l.k)); sc += x.L.filter((l) => l.st === "confirmed").length; su += x.L.filter((l) => l.st === "uncertain").length;
+    for (const k of cw) if (srv.has(k)) agree++; }
+  for (const x of R.rc) { rc += x.L.filter((l) => l.st === "confirmed").length; ru += x.L.filter((l) => l.st === "uncertain").length; }
+  console.log("CFG", name, JSON.stringify(pc), "students confirmed", sc, "uncertain", su, "harakat agree with server", agree, "/ server", srvN, "| reciters confirmed", rc, "uncertain", ru);
+  out[name] = R;
 }
 fs.writeFileSync("pron.json", JSON.stringify(out));
