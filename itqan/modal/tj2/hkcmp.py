@@ -95,7 +95,7 @@ while True:
     if not cur or not j["result"]: break
 random.seed(7); random.shuffle(ks)
 NMAX = int(os.environ.get("N", "90")); PER = 12
-per = collections.Counter(); R = []; t0 = time.time(); WHY = collections.Counter()
+per = collections.Counter(); R = []; TW2 = []; t0 = time.time(); WHY = collections.Counter(); DUP = set()
 ks = [k for k in ks if k.split("/")[2] >= "2026-12-06"] or ks
 print("keys", len(ks), flush=True)
 for k in ks:
@@ -109,6 +109,9 @@ for k in ks:
     its = [x for x in J.get("it", []) if "hk" in x and x.get("ht") and 8 <= (x.get("du") or 0) <= 90]
     if not its: WHY["no-hk"] += 1; continue
     x = max(its, key=lambda z: len(z.get("hk") or []))
+    sg = (sid, x.get("du"), x.get("pc"), x.get("l"))
+    if sg in DUP: WHY["dup"] += 1; continue
+    DUP.add(sg)
     q = nrm(x["ht"])
     for pre in ("بسم الله الرحمن الرحيم", "بالسم الله الرحمن الرحيم"):
         if q.startswith(pre) and len(q) > 60: q = q[len(pre):].strip()
@@ -147,6 +150,14 @@ for k in ks:
             else: srv[("?", ay, h[1])].append(1)
         except Exception: pass
     per[sid] += 1
+    # نسخة للـTilawa: الصوت والموضع وأخطاء الخادم بمفتاح سورة:آية:كلمة(من 1)
+    import wave as _wv
+    os.makedirs(os.path.join(H, "..", "tw2"), exist_ok=True); fn = "c%03d.wav" % len(R)
+    _w = _wv.open(os.path.join(H, "..", "tw2", fn), "wb"); _w.setnchannels(1); _w.setsampwidth(2); _w.setframerate(16000); _w.writeframes(pc); _w.close()
+    TW2.append({"f": fn, "sid": sid, "surah": int(sur), "from": a1, "to": a2, "srv": sorted(set("%s:%s:%d" % (sur, wk[w].split(":")[0], int(wk[w].split(":")[1]) + 1) for w in srv if isinstance(w, int))),
+                "heardTj": [("%s:%s:%d" % (sur, wk[w].split(":")[0], int(wk[w].split(":")[1]) + 1)) for w in range(len(words)) if heardW[w]],
+                "tj": sorted(set("%s:%s:%d" % (sur, wk[w].split(":")[0], int(wk[w].split(":")[1]) + 1) for w in V)), "key": k + "#" + str(x["o"]),
+                "words": {"%s:%s:%d" % (sur, wk[w].split(":")[0], int(wk[w].split(":")[1]) + 1): words[w] for w in range(len(words))}})
     R.append({"sid": sid, "s": int(sur), "a": [a1, a2], "sec": round(len(xa) / 16000, 1), "pc": x.get("pc"), "nw": len(words),
               "heard": sum(heardW), "srv": len([z for z in srv if isinstance(z, int)]), "srv_unmapped": len([z for z in srv if not isinstance(z, int)]),
               "tj": len(V), "both": len([w for w in V if w in srv]), "tjL": len(L),
@@ -159,3 +170,4 @@ for r in R:
     for f in ("nw", "heard", "srv", "tj", "both", "tjL", "srv_unmapped"): tot[f] += r[f]
 json.dump({"n": len(R), "tot": dict(tot), "items": R}, open(os.path.join(REC, "tj2hk.json"), "w"), ensure_ascii=False, indent=0)
 print("TOTAL", dict(tot), dict(WHY))
+json.dump(TW2, open(os.path.join(H, "..", "tw2", "man.json"), "w"), ensure_ascii=False)

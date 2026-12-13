@@ -1,0 +1,29 @@
+name: itqan-tw2-pron
+# 14 Dec: «وضع النطق» في Tilawa 2.4 (الحركات والحروف) على تسجيلات الطلاب المحفوظة وتلاوات القرّاء (قراءة فقط)
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/itqan-tw2-pron.yml", "itqan/modal/tw2/pron.mjs"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  d:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      CF_TOKEN: ${{ secrets.CF_TOKEN }}
+      N: "60"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11"}
+      - uses: actions/setup-node@v4
+        with: {node-version: "22"}
+      - run: pip install -q rapidfuzz imageio-ffmpeg onnxruntime numpy faster-whisper quran-transcript levenshtein && mkdir -p ~/bin && ln -sf $(python3 -c "import imageio_ffmpeg;print(imageio_ffmpeg.get_ffmpeg_exe())") ~/bin/ffmpeg && echo ~/bin >> $GITHUB_PATH
+      - run: python3 itqan/modal/tj2/hkcmp.py && python3 itqan/modal/tw2/recprep.py
+      - run: |
+          cd itqan/modal/tw2 && npm init -y >/dev/null && npm i -s @tilawa/core@2.4.0 onnxruntime-node && node pron.mjs
+          cp pron.json man.json ../../rec/ 2>/dev/null; cd ../../..; mv itqan/rec/pron.json itqan/rec/tw2pron.json; mv itqan/rec/man.json itqan/rec/tw2man.json
+          git config user.name tw-bot && git config user.email tw-bot@users.noreply.github.com
+          git add itqan/rec/tw2pron.json itqan/rec/tw2man.json && git commit -m "استذكار: نتيجة تجربة وضع النطق في Tilawa على تسجيلات محفوظة" && for t in 1 2 3; do git pull --rebase origin main && git push origin HEAD:main && break; sleep 10; done
