@@ -1,0 +1,26 @@
+name: itqan-tj2-stud
+# 13 Dec: نموذج الحركات المجاني (HisnLabs Tajweed v2) على عينة من تسجيلات الطلاب المحفوظة (قراءة فقط)
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/itqan-tj2-stud.yml", "itqan/modal/tj2/**"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  d:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      CF_TOKEN: ${{ secrets.CF_TOKEN }}
+      N: "70"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11"}
+      - run: pip install -q rapidfuzz imageio-ffmpeg onnxruntime numpy faster-whisper quran-transcript levenshtein && mkdir -p ~/bin && ln -sf $(python3 -c "import imageio_ffmpeg;print(imageio_ffmpeg.get_ffmpeg_exe())") ~/bin/ffmpeg && echo ~/bin >> $GITHUB_PATH
+      - run: cd itqan/modal/tw && python3 prep.py
+      - run: |
+          python3 itqan/modal/tj2/stud.py
+          git config user.name tw-bot && git config user.email tw-bot@users.noreply.github.com
+          git add itqan/rec/tj2stud.json && git commit -m "استذكار: نتيجة تجربة نموذج الحركات المجاني على عينة تسجيلات" && for t in 1 2 3; do git pull --rebase origin main && git push origin HEAD:main && break; sleep 10; done
