@@ -47,6 +47,10 @@ class MainActivity : Activity() {
             } catch (e: Exception) { false }
         }
         /* 12 Dec owner («إرسال للحالة وعلى طول يرسل للحالة»): صورة «حديث اليوم» تفتح في الواتساب مباشرة (الواتساب لا يسمح بالنشر في الحالة دون اختيار «حالتي») */
+        /* 13 Dec owner («يقدر يشارك الذكر»): مشاركة نص الذكر بقائمة المشاركة في الجوال */
+        @JavascriptInterface fun shareText(t: String): Boolean {
+            return try { runOnUiThread { startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(android.content.Intent.EXTRA_TEXT, t) }, "مشاركة")) }; true } catch (e: Throwable) { false }
+        }
         @JavascriptInterface fun shareWa(b64: String, name: String): Boolean {
             return try {
                 val bytes = android.util.Base64.decode(b64.substringAfter(","), android.util.Base64.DEFAULT)
