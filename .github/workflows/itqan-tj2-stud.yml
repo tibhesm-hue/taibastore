@@ -3,7 +3,7 @@ name: itqan-tj2-stud
 on:
   push:
     branches: [main]
-    paths: [".github/workflows/itqan-tj2-stud.yml", "itqan/modal/tj2/**"]
+    paths: [".github/workflows/itqan-tj2-stud.yml"]
   workflow_dispatch:
 permissions:
   contents: write
