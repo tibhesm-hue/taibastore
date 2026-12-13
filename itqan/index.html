@@ -2920,6 +2920,8 @@ function wrapDb(d){function dw(path){var x=d.doc(path);return{set:function(a,b){
   return{doc:dw,collection:function(n){var c=d.collection(n);return{add:function(a){return c.add(a).then(function(r){schedulePub();return r})},onSnapshot:function(a,b){return c.onSnapshot(a,b)},get:function(){return c.get()}}}}}
 function effTab(){if(PUBLIC)return tab;if(tab==="mn")return "pls";if(tab==="admin"&&psub.adm==="plan")return "plan";if(tab==="inp")return psub.inp;return tab}
 function render(){
+  /* 13 Dec owner (صورة معلمة «حلقة إيمان»: صفحة المسابقة القديمة «المتنافسون/المتنافسات» بدل الحلقة): في استذكار تبقى الصفحة الرئيسية على شاشات استذكار دائماً؛ وإن تغيّرت يُسجَّل سببها في الخادم */
+  try{if(window.ITQ&&!EDITOR&&typeof tab!=="undefined"&&tab!=="family"&&window.__tabOK){var tb0=tab;tab="family";if(!window.__tabLog){window.__tabLog=1;fetch("https://itqan.w-f-almateq.workers.dev/?it=uperr&k=taj-48132d5dec65",{method:"POST",headers:{"content-type":"text/plain"},body:JSON.stringify({e:"a"+"@b.co",sid:"",d:todayStr(),step:"tabfix",msg:("was="+tb0+" v="+(PTS.v||"")+" auth="+(itAuth()?1:0)+" "+String(new Error().stack||"").replace(/https?:\/\/[^\s)]+/g,"").slice(0,300))})}).catch(function(){})}}}catch(e){}
   if(!PTS.v)window.__ptS=null;if(window.ITQ){clearTimeout(window.__its);window.__its=setTimeout(itSync,8000)}diag.renders++;dpush("render",tab+" dirty="+dirty);
   renderNav();
   var v=document.getElementById("view");
@@ -3525,7 +3527,7 @@ addEventListener("beforeinstallprompt",function(e){e.preventDefault();dp=e;try{i
 addEventListener("appinstalled",function(){dp=null;try{render()}catch(x){}});
 document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("#itqi");if(!b)return;e.preventDefault();if(dp){dp.prompt();dp.userChoice.then(function(){dp=null;try{render()}catch(x){}});return}var n=document.getElementById("itqh");if(n){n.remove();return}var ios=/iphone|ipad|ipod/i.test(navigator.userAgent);n=document.createElement("div");n.id="itqh";n.style.cssText="background:#EEEDFE;color:#3C3489;border-radius:10px;padding:10px;margin-bottom:14px;font-size:15px;line-height:1.9";n.innerHTML=ios?"📲 <b>تثبيته على الشاشة الرئيسية:</b> افتح الرابط في سفاري، واضغط زر المشاركة ⬆️ تحت، ثم «إضافة إلى الشاشة الرئيسية»":"📲 <b>تثبيته على الشاشة الرئيسية:</b> اضغط النقاط الثلاث ⋮ في كروم فوق، ثم «إضافة إلى الشاشة الرئيسية» أو «تثبيت التطبيق»";b.insertAdjacentElement("afterend",n)},true);
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
-tab="family";if(!PTS.v){PTS.v=location.hash==="#admin"?"adm":"list";/* 7 Dec owner: التحديث يرجع لنفس الشاشة، لا للرئيسية */try{var NV=JSON.parse(sessionStorage.getItem("qnav")||"null");if(NV&&NV.v&&location.hash!=="#admin"&&!/[#&](g|o|inv|sj|ia)=/.test(location.hash||"")&&itAuth()){PTS.v=NV.v;if(NV.t)PTS.acctb=NV.t;if(NV.id)PTS.id=NV.id;if(NV.ok){OK2.open=1;if(NV.okt)OK2.tb=NV.okt}}}catch(e){}}
+tab="family";window.__tabOK=1;if(!PTS.v){PTS.v=location.hash==="#admin"?"adm":"list";/* 7 Dec owner: التحديث يرجع لنفس الشاشة، لا للرئيسية */try{var NV=JSON.parse(sessionStorage.getItem("qnav")||"null");if(NV&&NV.v&&location.hash!=="#admin"&&!/[#&](g|o|inv|sj|ia)=/.test(location.hash||"")&&itAuth()){PTS.v=NV.v;if(NV.t)PTS.acctb=NV.t;if(NV.id)PTS.id=NV.id;if(NV.ok){OK2.open=1;if(NV.okt)OK2.tb=NV.okt}}}catch(e){}}
 var _rN=render;render=function(){var r=_rN.apply(this,arguments);try{sessionStorage.setItem("qnav",JSON.stringify({v:PTS.v,t:PTS.acctb||"",id:PTS.id||"",ok:OK2.open?1:0,okt:OK2.tb||""}))}catch(e){}return r};itProbe();render();
 })();
 </script>
