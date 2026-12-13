@@ -1,5 +1,5 @@
 # 6 Dec owner («أبي الحل الكامل للحركات»): نموذج القرآن الكبير (whisper-large-v3-turbo مضبوط على التلاوة)
-# يعمل على كرت شاشة عند Modal، ويرجع النص بالتشكيل. لا يُشغَّل إلا عند الطلب، وينطفئ بعد دقيقتين بلا استخدام.
+# يعمل على كرت شاشة عند Modal، ويرجع النص بالتشكيل. لا يُشغَّل إلا عند الطلب، وينطفئ بعد 15 ثانية بلا استخدام.
 import os
 import modal
 
@@ -24,7 +24,8 @@ image = (
 app = modal.App("itq-qasr", image=image)
 
 
-@app.cls(gpu="T4", scaledown_window=120, timeout=180,
+# 13 Dec owner («نعم»): الكرت ينطفئ بعد 15 ثانية بلا استخدام (كان دقيقتين، وأكثر الصرف كان انتظاراً)
+@app.cls(gpu="T4", scaledown_window=15, timeout=180,
          secrets=[modal.Secret.from_name("itq-qasr")])
 class Q:
     @modal.enter()
