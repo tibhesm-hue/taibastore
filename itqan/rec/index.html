@@ -458,7 +458,7 @@ function twLoad(){if(TWP)return TWP;var t0=Date.now(),w0=0,wu=0;try{window.__lvs
 try{twLoad().catch(function(){})}catch(e){}
 /* 13 Dec owner («ابي الخطأ يقراه زين»): عند تنبيه السرعة يبدأ مصحّح ثانٍ يسمع الإعادة من الكلمة المظلّلة؛ وعند «تم» يكون الحكم على كلمات الموضع المستعجل منه لا من القراءة السريعة الأولى */
 var RR=[];
-function rrStart(a,h){try{if(!ZT||!HME||!TWS)return;if(ZT.__nat&&!(window.AndroidPrayer&&AndroidPrayer.ortMulti)){UPR("rr","no-multi");return}
+function rrStart(a,h){try{if(!ZT||!HME||!TWS)return;/* 13 Dec owner («وش السبب… جوال عبدالعزيز»): محرّك المتصفح لا يقبل جلستين معاً؛ فتح مصحّح الإعادة كان يوقف المتابعة الأصلية (Session already started / pushAudio after the session ended) فتقف عند كلمة الاستعجال. مصحّح الإعادة لمحرّك الأندرويد الذي يقبل الجلستين فقط */if(!ZT.__nat||!(window.AndroidPrayer&&AndroidPrayer.ortMulti)){UPR("rr","no-multi");return}
  var ks={},su=null,f=1e9,t=0,mx=0,k,q;for(k=a;k<h;k++){var e=HME[k];if(!e||!e[1])continue;q=e[0].split(":").map(Number);if(su==null)su=q[0];if(q[0]!==su)continue;ks[e[0]]=1;if(q[1]<f)f=q[1];if(q[1]>t)t=q[1]}
  if(su==null)return;HME.forEach(function(e){if(e&&e[1]){var z=e[0].split(":").map(Number);if(z[0]===su&&z[1]>mx)mx=z[1]}});var ta=Math.min(mx,t+1);
  var r={ks:ks,from:Date.now()+700,stop:0,p:null,m:null,s:ZT.startMemorization({surah:su,fromAyah:f,toAyah:ta},{confirm:{after:"next-word"}})};try{r.s.subscribe(function(){})}catch(z){}
