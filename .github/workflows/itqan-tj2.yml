@@ -1,0 +1,30 @@
+name: itqan-tj2
+# 13 Dec owner («شف لنا برنامج يكتشف الحركات مجاني يحمل عن طريق الجوال» ← «نعم»): نموذج HisnLabs Tajweed v2 (Apache-2.0، 23 ميجا) يُحفظ في موقع استذكار لتجربته في مربع «تجربة» عند المالك
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/itqan-tj2.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: fetch
+        run: |
+          set -e
+          D=itqan/rec/m/tj2; mkdir -p $D
+          curl -sfL -o $D/model-int8.onnx https://huggingface.co/HisnLabs/tajweed-v2/resolve/main/onnx/model-int8.onnx
+          curl -sfL -o $D/LICENSE https://raw.githubusercontent.com/HisnLabs/tajweed/main/LICENSE
+          curl -sfL -o $D/config.json https://raw.githubusercontent.com/HisnLabs/tajweed/main/config.json
+          ls -la $D; sha256sum $D/model-int8.onnx
+          S=$(stat -c%s $D/model-int8.onnx); if [ $S -lt 10000000 ] || [ $S -gt 47000000 ]; then echo "bad size $S"; exit 1; fi
+      - name: commit
+        run: |
+          git config user.name "itqan-bot"
+          git config user.email "itqan-bot@users.noreply.github.com"
+          git add -A itqan/rec/m/tj2
+          git commit -m "استذكار: نموذج فحص الحركات داخل الجوال (HisnLabs Tajweed v2) للتجربة" || echo nothing
+          for t in 1 2 3 4 5; do git pull --rebase origin main && git push origin HEAD:main && break; sleep 15; done
