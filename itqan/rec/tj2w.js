@@ -2,7 +2,7 @@
 importScripts("m/tj2/ort/ort.wasm.min.js");
 var MEL=null,SES=null,LD=null,PHC={};
 var PH=["ء","ب","ت","ث","ج","ح","خ","د","ذ","ر","ز","س","ش","ص","ض","ط","ظ","ع","غ","ف","ق","ك","ل","م","ن","ه","و","ي","ا","ۦ","ۥ","َ","ُ","ِ","۪","ـ","ٲ","ڇ","ں","۾","ۜ","ؙ"];
-var HAR="َُِ",CONS="ءبتثجحخدذرزسشصضطظعغفقكلمنهوي",VN={"َ":"فتحة","ُ":"ضمة","ِ":"كسرة"},THR=0.7,ONSET=3;
+var LNG="اۦۥ",LNM={"ا":"ـا","ۦ":"ـي","ۥ":"ـو"},HAR="َُِ",CONS="ءبتثجحخدذرزسشصضطظعغفقكلمنهوي",VN={"َ":"فتحة","ُ":"ضمة","ِ":"كسرة"},THR=0.7,ONSET=3;
 
 var SES=null;
 /* ---- لوغاريتم طيف ميل كما في Whisper (80 حزمة، نافذة 400، قفزة 160) ---- */
@@ -28,7 +28,7 @@ function judge(R,h){/* R: {E:[], w:[كلمة لكل رمز], ae:{آخر رمز �
  var heardW=[];for(var w=0;w<nw;w++)heardW[w]=tot[w]>0&&ok[w]>=0.5*tot[w];
  function sure(j){for(var k=j-1;k<=j+1;k++)if(k>=0&&k<P.length&&P[k]<THR)return false;return true}
  for(i=0;i<E.length;i++){var j=map[i];if(j<0||H[j]===E[i])continue;var w=R.w[i];if(!heardW[w])continue;var e=E[i],g=H[j];if(!sure(j))continue;
-  if(HAR.indexOf(e)>=0&&HAR.indexOf(g)>=0){if(i>0&&map[i-1]>=0&&H[map[i-1]]===E[i-1])notes.push({w:w,k:"v",t:"الحركة: "+VN[g]+" بدل "+VN[e]})}
+  /* 14 Dec owner («قلت ولا الضالون… ما خطأها»): حرف المدّ المبدّل (ياء مكان واو أو ألف) خطأ حركة أيضاً، ولو في آخر الآية */if(LNG.indexOf(e)>=0&&LNG.indexOf(g)>=0){notes.push({w:w,k:"v",t:"قلتَ «"+LNM[g]+"» بدل «"+LNM[e]+"»"})}else if(HAR.indexOf(e)>=0&&HAR.indexOf(g)>=0){if(i>0&&map[i-1]>=0&&H[map[i-1]]===E[i-1])notes.push({w:w,k:"v",t:"الحركة: "+VN[g]+" بدل "+VN[e]})}
   else if(CONS.indexOf(e)>=0&&CONS.indexOf(g)>=0){if(i<ONSET||onset[j]||R.end[i])continue;var nb=(i>0&&map[i-1]>=0&&H[map[i-1]]===E[i-1])||(i+1<E.length&&map[i+1]>=0&&H[map[i+1]]===E[i+1]);if(nb)notes.push({w:w,k:"l",t:"نطقتَ «"+g+"» بدل «"+e+"»"})}}
  return {notes:notes,heardW:heardW}}
 var PHC={};
