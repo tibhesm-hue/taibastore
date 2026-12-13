@@ -13880,7 +13880,10 @@ var Tilawa = (() => {
         if (ftm) { clearTimeout(ftm); ftm = null; }
         if (!pend || ended) return;
         pend = false;
+        const ft0 = Date.now();
+        globalThis.__twFN = (globalThis.__twFN || 0) + 1;
         try { feed(cells.ready(listener.decoded)); } catch (err) { try { console.error(err); } catch (z) {} }
+        globalThis.__twFT = (globalThis.__twFT || 0) + Date.now() - ft0;
       };
       const kick = () => {
         pend = true;
