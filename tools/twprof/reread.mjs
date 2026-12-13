@@ -54,4 +54,7 @@ for (const target of ["3:2", "4:3", "5:3", "6:4", "7:5", "8:3"]) {
     console.log("CUT " + target + " back=" + back + " at=" + cutT.toFixed(1) + " mistakes=[" + B.m.join(" ") + "] first=" + B.pos.slice(0, 4).map(x => x.k).join(","));
   }
 }
+{ const pb = new Float32Array(readFileSync("b.raw").buffer.slice(0));
+  const F = await runS({ surah: 36, fromAyah: 1, toAyah: 8 }, pb, 0); console.log("GAPFULL mistakes=[" + F.m.join(" ") + "]");
+  for (const c of [7.5, 8.4]) { const G = await runS({ surah: 36, fromAyah: 3, toAyah: 8 }, pb.subarray(Math.floor(c * 16000)), c); console.log("GAPCUT at=" + c + " mistakes=[" + G.m.join(" ") + "]") } }
 process.exit(0);
