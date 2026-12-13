@@ -13874,15 +13874,18 @@ var Tilawa = (() => {
         if (recordLegacyGaps) noteLocks(out);
         return emit([...out, ...checker.end(out)]);
       };
-      let pq = Promise.resolve(), kicked = false, ended = false;
+      /* المطابقة تُشغَّل من داخل طلب النموذج التالي (بعد إرساله للأندرويد) فتجري أثناء عمله؛ وإن لم يأتِ طلب خلال 80ms تُشغَّل وحدها */
+      let pq = Promise.resolve(), ftm = null, pend = false, ended = false;
+      const doFeed = () => {
+        if (ftm) { clearTimeout(ftm); ftm = null; }
+        if (!pend || ended) return;
+        pend = false;
+        try { feed(cells.ready(listener.decoded)); } catch (err) { try { console.error(err); } catch (z) {} }
+      };
       const kick = () => {
-        if (kicked) return;
-        kicked = true;
-        setTimeout(() => {
-          kicked = false;
-          if (ended) return;
-          try { feed(cells.ready(listener.decoded)); } catch (err) { try { console.error(err); } catch (z) {} }
-        }, 0);
+        pend = true;
+        globalThis.__twFeed = doFeed;
+        if (!ftm) ftm = setTimeout(doFeed, 80);
       };
       const serial = (f) => {
         const run = queue.then(f);

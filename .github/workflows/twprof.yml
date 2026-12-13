@@ -11,4 +11,4 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: '22' }
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
-      - run: cd tools/twprof && npm i --no-audit --no-fund -q && ffmpeg -v error -i ../../itqan/audio/036-001-008.mp3 -ac 1 -ar 16000 -f f32le a.raw && cp ../../itqan/rec/lib/tilawa-embedded-2.3.0.js . && (head -c 576000 a.raw; tail -c +768001 a.raw) > b.raw; for f in a b; do for c in "1 0" "3 1"; do set -- $c; echo FILE=$f; TWK=$1 PIPE=$2 DELAY=12 timeout 300 node host.mjs $f.raw; done; done; grep -n "mistakes" /dev/null; true
+      - run: cd tools/twprof && npm i --no-audit --no-fund -q && ffmpeg -v error -i ../../itqan/audio/036-001-008.mp3 -ac 1 -ar 16000 -f f32le a.raw && cp ../../itqan/rec/lib/tilawa-embedded-2.3.0.js . && (head -c 576000 a.raw; tail -c +768001 a.raw) > b.raw; for f in a b; do for c in "1 0" "3 1"; do set -- $c; echo FILE=$f K=$1 PIPE=$2; TWK=$1 PIPE=$2 DELAY=12 GAP=1 timeout 300 node host.mjs $f.raw; done; done; grep -n "mistakes" /dev/null; true
