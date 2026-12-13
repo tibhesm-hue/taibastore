@@ -24,8 +24,11 @@ object Ort {
     private val ex = Executors.newSingleThreadExecutor()
     private var env: OrtEnvironment? = null
     private class P(val off: Int, val n: Int)
-    private class H(val s: OrtSession) { val st = HashMap<String, OnnxTensor>(); var prev: OrtSession.Result? = null; var xb: ByteBuffer? = null
-        var pk: LinkedHashMap<String, P>? = null; var pkDims = HashMap<String, JSONArray>(); var total = 0; var S: OnnxTensor? = null }
+    /* 13 Dec owner («ابي الخطأ يقراه زين»): قد تعمل جلستان معاً على نفس النموذج (القراءة ومصحّح الإعادة بعد تنبيه السرعة)؛
+       فحالة النموذج تُحفظ لكل سلسلة برقمها (rid) لا حالة واحدة مشتركة، حتى لا تختلط الجلستان */
+    private class K(val r: OrtSession.Result) { val st = HashMap<String, OnnxTensor>(); var S: OnnxTensor? = null }
+    private class H(val s: OrtSession) { val res = LinkedHashMap<Int, K>(); var nr = 0; var xb: ByteBuffer? = null
+        var pk: LinkedHashMap<String, P>? = null; var pkDims = HashMap<String, JSONArray>(); var total = 0 }
     /* 13 Dec: محاكي أندرويد 7 أثبت سبب الخروج: «JNI ERROR local reference table overflow (max=512)» داخل مكتبة ORT،
        لأن النموذج له 75 مدخلاً و84 مخرجاً. النسخة المجموعة (tools/twpack) تجمع حالاته الـ73 في مدخل واحد S ومخرج واحد new_S
        بنفس الحساب تماماً (الفرق 0)، فتصير 3 مدخلات و12 مخرجاً. الصفحة لا تتغير: نفرّق الأسماء هنا. */
@@ -92,14 +95,19 @@ object Ort {
         val made = ArrayList<OnnxTensor>()
         val feeds = HashMap<String, OnnxTensor>()
         val pk = h.pk
+        var rid = -1; var hasKeep = false
+        for (i in 0 until fs.length()) { val t = fs.getJSONObject(i); if (t.optInt("keep") == 1) { hasKeep = true; rid = t.optInt("rid", -1); break } }
+        // بلا rid (صفحة قديمة): آخر حالة كما كان سابقاً؛ وبداية سلسلة جديدة (أصفار) لا تمسّ حالات الجلسات الأخرى
+        val src: K? = if (rid >= 0) h.res[rid] else if (hasKeep) h.res.values.lastOrNull() else null
+        if (rid >= 0 && src == null) throw Exception("no kept rid $rid")
         if (pk != null) {
             // حالات مجموعة: إن كانت كلها «محفوظة» نمرر new_S السابق كما هو بلا نسخ؛ وإلا نبني S من القطع
-            var allKeep = h.S != null; val parts = ArrayList<JSONObject>()
+            var allKeep = src?.S != null; val parts = ArrayList<JSONObject>()
             for (i in 0 until fs.length()) { val t = fs.getJSONObject(i); if (pk.containsKey(t.getString("name"))) { parts.add(t); if (t.optInt("keep") != 1) allKeep = false } }
-            if (allKeep) feeds["S"] = h.S!!
+            if (allKeep) feeds["S"] = src!!.S!!
             else {
                 val bb = ByteBuffer.allocateDirect(h.total * 4).order(ByteOrder.nativeOrder()); val fb = bb.asFloatBuffer()
-                val prevS = h.S?.floatBuffer
+                val prevS = src?.S?.floatBuffer
                 for (t in parts) { val p = pk[t.getString("name")]!!
                     if (t.has("b64")) { val src = ByteBuffer.wrap(Base64.decode(t.getString("b64"), Base64.NO_WRAP)).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer(); fb.position(p.off); fb.put(src) }
                     else if (t.optInt("keep") == 1 && prevS != null) { prevS.position(p.off); prevS.limit(p.off + p.n); fb.position(p.off); fb.put(prevS); prevS.clear() } }
@@ -112,7 +120,7 @@ object Ort {
             val dj = t.getJSONArray("dims"); val dims = LongArray(dj.length()) { dj.getLong(it) }
             val n = dims.fold(1L) { a, b -> a * b }.toInt()
             val isLong = t.getString("type") == "int64"
-            val kept = if (t.optInt("keep") == 1) h.st[name] else null
+            val kept = if (t.optInt("keep") == 1) src?.st?.get(name) else null
             if (kept != null) { feeds[name] = kept; continue }
             val ten: OnnxTensor
             if (t.has("b64")) {
@@ -136,20 +144,20 @@ object Ort {
         val r = h.s.run(feeds)
         val nms = (System.nanoTime() - tr) / 1000000
         made.forEach { it.close() }
-        h.prev?.close()
-        h.prev = r
-        h.st.clear()
+        if (src != null) { h.res.values.remove(src); try { src.r.close() } catch (x: Throwable) {} }
+        val kk = K(r); val nrid = ++h.nr; h.res[nrid] = kk
+        while (h.res.size > 8) { val f = h.res.keys.first(); try { h.res.remove(f)?.r?.close() } catch (x: Throwable) {} }
         for (kv in r) {
             val name = kv.key; val v = kv.value as OnnxTensor
             val shape = v.info.shape; val ds = JSONArray(); shape.forEach { ds.put(it) }
             val isLong = v.info.type == OnnxJavaType.INT64
             val ty = if (isLong) "int64" else "float32"
             if (name == "new_S" && pk != null) {
-                h.S = v
-                for ((sn, _) in pk) out.put(JSONObject().put("name", "new_$sn").put("type", "float32").put("dims", h.pkDims[sn]).put("keep", 1))
+                kk.S = v
+                for ((sn, _) in pk) out.put(JSONObject().put("name", "new_$sn").put("type", "float32").put("dims", h.pkDims[sn]).put("keep", 1).put("rid", nrid))
             } else if (name.startsWith("new_")) {
-                h.st[name.removePrefix("new_")] = v
-                out.put(JSONObject().put("name", name).put("type", ty).put("dims", ds).put("keep", 1))
+                kk.st[name.removePrefix("new_")] = v
+                out.put(JSONObject().put("name", name).put("type", ty).put("dims", ds).put("keep", 1).put("rid", nrid))
             } else {
                 val bb = ByteBuffer.allocate(shape.fold(1L) { a, b -> a * b }.toInt() * (if (isLong) 8 else 4)).order(ByteOrder.LITTLE_ENDIAN)
                 if (isLong) bb.asLongBuffer().put(v.longBuffer) else bb.asFloatBuffer().put(v.floatBuffer)
@@ -159,5 +167,5 @@ object Ort {
         return JSONObject().put("o", out).put("nms", nms).put("tms", (System.nanoTime() - t00) / 1000000).toString()
     }
 
-    fun release(hid: Int) = ex.execute { hs.remove(hid)?.let { h -> h.prev?.close(); h.st.clear(); h.S = null; h.s.close() } }
+    fun release(hid: Int) = ex.execute { hs.remove(hid)?.let { h -> h.res.values.forEach { try { it.r.close() } catch (x: Throwable) {} }; h.res.clear(); h.s.close() } }
 }

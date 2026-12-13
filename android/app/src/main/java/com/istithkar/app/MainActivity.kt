@@ -21,6 +21,7 @@ class MainActivity : Activity() {
     inner class Bridge {
         /* 13 Dec owner («انقله»): نموذج المتابعة الحية بمحرّك الأندرويد (Ort.kt)؛ النتيجة ترجع للصفحة بـ __ortCb */
         @JavascriptInterface fun ortOk(): Boolean = true
+        @JavascriptInterface fun ortMulti(): Boolean = true
         @JavascriptInterface fun appVer(): Long = Updater.cur(this@MainActivity)
         @JavascriptInterface fun lastCrash(): String { val p = getSharedPreferences("crash", 0); val c = p.getString("c", "") ?: ""; if (c.isNotEmpty()) p.edit().remove("c").apply(); return c }
         @JavascriptInterface fun ortLoad(id: String, req: String) { Ort.load(this@MainActivity, req, { p -> runOnUiThread { try { web.evaluateJavascript("window.__ortProg&&__ortProg(" + org.json.JSONObject.quote(p) + ")", null) } catch (e: Throwable) {} } }) { ortCb(id, it) } }
