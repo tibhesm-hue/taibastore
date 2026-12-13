@@ -3876,7 +3876,15 @@ function inAsk(b,msg,yes){try{var o=document.getElementById("inask");if(o){if(o.
 (function(){try{
 var K="itqwd",D,PAN=null,V="home",CW=null,F=null,FS=null,PL={},DN=["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"];
 function ld(){try{D=JSON.parse(localStorage.getItem(K)||"null")}catch(e){D=null}if(!D||typeof D!=="object")D={pg:1,L:[]};if(!Array.isArray(D.L))D.L=[];D.pg=Math.max(1,Math.min(604,+D.pg||1))}ld();
-function sv(){try{localStorage.setItem(K,JSON.stringify(D))}catch(e){}try{window.ITQPR&&ITQPR.appSync()}catch(e){}}
+function sv(nu){if(!nu)D.ut=Date.now();try{localStorage.setItem(K,JSON.stringify(D))}catch(e){}try{window.ITQPR&&ITQPR.appSync()}catch(e){}if(!nu)wdUp()}
+/* 13 Dec owner («نعم» — الأوراد تُحفظ في حساب المستخدم على الخادم وترجع في أي جوال يدخل منه بنفس الإيميل):
+   كل حفظ أو تقدّم يُرفع لحسابه بعد ثوانٍ؛ وعند الفتح تُنزّل نسخة الحساب إن كانت أحدث، وإذا كان في الجوال أوراد قديمة لم تُرفع بعد تُدمج معها ولا تضيع */
+var WUT=null;function wdA(){try{var A=window.itAuth&&itAuth();return A&&A.e&&A.h&&window.itCall?A:null}catch(e){return null}}
+function wdUp(now){clearTimeout(WUT);WUT=setTimeout(function(){WUT=null;var A=wdA();if(!A)return;var me=String(A.e).toLowerCase();if(D.own&&D.own!==me)return;D.own=me;try{localStorage.setItem(K,JSON.stringify(D))}catch(e){}try{itCall("wdset",{e:A.e,h:A.h,t:D.ut||Date.now(),d:JSON.stringify(D)}).catch(function(){})}catch(e){}},now?0:3000)}
+function wdDown(){var A=wdA();if(!A)return;var me=String(A.e).toLowerCase();if(D.own&&D.own!==me)return;try{itCall("wdget",{e:A.e,h:A.h}).then(function(r){if(!r||!r.ok)return;var S0=null;try{S0=r.d?JSON.parse(r.d):null}catch(e){}if(!S0||!Array.isArray(S0.L)){if(D.L.length||D.ut)wdUp(1);return}var lt=+D.ut||0,st=+r.t||0;
+  if(!lt&&D.L.length){var ids={};S0.L.forEach(function(w){ids[w.id]=1});D.L.forEach(function(w){if(!ids[w.id])S0.L.push(w)});S0.ut=Date.now();S0.own=me;D=S0;sv(1);wdUp(1);try{draw()}catch(e){}return}
+  if(st>lt){S0.own=me;S0.ut=st;D=S0;sv(1);try{if(V!=="form"&&V!=="read")draw()}catch(e){}}else if(lt>st)wdUp(1)},function(){})}catch(e){}}
+setTimeout(wdDown,1500);document.addEventListener("visibilitychange",function(){try{if(document.hidden){if(WUT){clearTimeout(WUT);WUT=null;wdUp(1)}}else wdDown()}catch(e){}});
 /* 11 Dec owner («ماذا تعرض الأداة… وِرد اليوم»): ملخص الورد للأداة */window.WDL=function(){return D.L};window.WDSUM=function(){try{if(!D||!D.L||!D.L.length)return "";var n=D.L.filter(function(w){return w.dn!==today()}).length;return n?"📖 بقي عليك "+(n===1?"وِرد واحد":n===2?"وِردان":n+" أوراد")+" اليوم":"✅ أتممت وِردك اليوم"}catch(e){return ""}};
 function E(t){return String(t==null?"":t).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 window.wdPush=function(){ld();var O=[];D.L.filter(function(w){return w.al&&w.al.on}).forEach(function(w){var K=aks(w.al);if(!K.length)O.push({i:w.id,n:w.n,k:"",m:+w.al.m||0,d:w.al.d||[]});else K.forEach(function(k,j){O.push({i:j?String(w.id).slice(0,11)+k:w.id,n:w.n,k:k,m:+w.al.m||0,d:w.al.d||[]})})});return O};
