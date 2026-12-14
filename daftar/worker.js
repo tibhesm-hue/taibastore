@@ -1439,26 +1439,6 @@ function posLocParse(s) {
   for (const p of pats) { const m = s.match(p); if (m) { const la = +m[1], ln = +m[2]; if (la > 15 && la < 33 && ln > 34 && ln < 56) return [la, ln]; } }
   return null;
 }
-/* owner 14 Dec («ليش ما يرسل الموقع»): a place shared from the Google Maps app comes as a short maps.app.goo.gl link whose page has no coordinates in its address, and from our server Google answers with its consent page — so the link is followed by hand with the consent cookie, and the coordinates are read from the address, the place page or Google's own map preview */
-async function posLocUrl(u0) {
-  const H = { "User-Agent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36", "Accept-Language": "ar,en;q=0.8", "Cookie": "CONSENT=YES+cb.20240101-00-p0.en+FX+000; SOCS=CAESHAgBEhJnd3NfMjAyNDAxMDEtMF9SQzIaAmVuIAEaBgiA_LyuBg" };
-  const out = { ll: null, steps: [] }; let u = String(u0 || "");
-  try {
-    for (let i = 0; i < 6 && u; i++) {
-      out.steps.push(u.slice(0, 220)); const fromU = posLocParse(u); if (fromU) { out.ll = fromU; return out; }
-      if (/consent\.google\./.test(u)) { const c = /[?&]continue=([^&]+)/.exec(u); if (c) { try { u = decodeURIComponent(c[1]); continue; } catch (e) { } } }
-      const r = await fetch(u, { redirect: "manual", headers: H }); const loc = r.headers.get("location");
-      if (loc && r.status >= 300 && r.status < 400) { u = new URL(loc, u).href; continue; }
-      const t = (await r.text()).slice(0, 600000); out.status = r.status;
-      const m = /center=(-?\d+\.\d+)(?:%2C|,)(-?\d+\.\d+)/.exec(t) || /\[null,null,(-?\d+\.\d+),(-?\d+\.\d+)\]/.exec(t) || /@(-?\d+\.\d+),(-?\d+\.\d+),\d/.exec(t);
-      if (m) { const la = +m[1], ln = +m[2]; if (la > 15 && la < 33 && ln > 34 && ln < 56) { out.ll = [la, ln]; return out; } }
-      out.ll = posLocParse(t); break;
-    }
-  } catch (e) { out.err = String(e).slice(0, 200); }
-  return out;
-}
-/* temporary (14 Dec): try the owner's shared Google Maps links from the server and record what came back in meta.locdiag_res */
-async function locDiag(env) { try { const f = await env.DB.prepare("SELECT v FROM meta WHERE k='locdiag'").first(); if (!f) return; await env.DB.prepare("DELETE FROM meta WHERE k='locdiag'").run(); const out = []; for (const u of JSON.parse(f.v)) out.push(await posLocUrl(u)); await env.DB.prepare("INSERT OR REPLACE INTO meta (k,v) VALUES ('locdiag_res',?)").bind(JSON.stringify({ at: Date.now(), out })).run(); } catch (e) { try { await env.DB.prepare("INSERT OR REPLACE INTO meta (k,v) VALUES ('locdiag_res',?)").bind(JSON.stringify({ fatal: String(e) })).run(); } catch (_) { } } }
 function posLocCalc(la, ln) {
   const R = 6371, r = x => x * Math.PI / 180, dl = r(la - POS_SHOP[0]), dn = r(ln - POS_SHOP[1]), a = Math.sin(dl / 2) ** 2 + Math.cos(r(POS_SHOP[0])) * Math.cos(r(la)) * Math.sin(dn / 2) ** 2, d = 2 * R * Math.asin(Math.sqrt(a));
   const T = [[0.75, 2, 0], [1.5, 3, 1], [2.25, 4, 2]]; let f0 = Math.min(15, Math.round(d * 4) / 2), f1 = f0; for (const t of T) if (d <= t[0]) { f0 = t[1]; f1 = t[2]; break; }
@@ -2574,7 +2554,7 @@ async function zRelayWatch(env) {
   } catch (e) { }
 }
 export default {
-  async scheduled(ev, env, ctx) { await init(env); ctx.waitUntil(zRelayWatch(env)); /* owner 1 Dec: Smart Life auto-pull stopped (the ledger/POS is used now) */ ctx.waitUntil(ppTick(env)); ctx.waitUntil(gemSelf(env)); ctx.waitUntil(gwTick(env)); ctx.waitUntil(oldCopy(env)); ctx.waitUntil(locDiag(env)); },
+  async scheduled(ev, env, ctx) { await init(env); ctx.waitUntil(zRelayWatch(env)); /* owner 1 Dec: Smart Life auto-pull stopped (the ledger/POS is used now) */ ctx.waitUntil(ppTick(env)); ctx.waitUntil(gemSelf(env)); ctx.waitUntil(gwTick(env)); ctx.waitUntil(oldCopy(env)); },
   async fetch(req, env, ctx) {
     if (req.method === "OPTIONS") return new Response(null, { headers: cors });
     const u = new URL(req.url), p = u.pathname, q = u.searchParams;
@@ -2739,7 +2719,7 @@ export default {
               return pg(true, "تم حفظ العميل", en(sv.name) + " · " + en(sv.phone) + (vl ? "<br>مع موقعه (" + ["", "قريب", "متوسط", "بعيد"][vl.lv] + " · " + vl.d + " كم)" : "<br>ينتظر موقعه: شارك موقعه خلال 30 دقيقة"));
             }
             let ll = posLocParse(tx);
-            if (!ll) { const um = /https?:\/\/[^\s]+/.exec(tx); if (um) { const lr = await posLocUrl(um[0]); ll = lr.ll; } }
+            if (!ll) { const um = /https?:\/\/[^\s]+/.exec(tx); if (um) { try { const rr = await fetch(um[0], { redirect: "follow" }); ll = posLocParse(rr.url) || posLocParse((await rr.text()).slice(0, 300000)); } catch (e) { } } }
             if (!ll) { try { const fx = (f && typeof f !== "string") ? f : null; await writeDoc(env, "diag", "sh" + Date.now().toString(36), { at: Date.now(), stage: "shareNoMatch", path: p, who: (me && me.email) || "", keys: [...fd.keys()].join(","), title: String(fd.get("title") || "").slice(0, 150), text: String(fd.get("text") || "").slice(0, 400), fname: fx ? fx.name : "", ftype: fx ? fx.type : "", fsize: fx ? fx.size : -1, imgLen: typeof f === "string" ? f.length : -1, rawN, cl: String(req.headers.get("content-length") || ""), ua: String(req.headers.get("user-agent") || "").slice(0, 120) }); } catch (e) { } } if (!ll) return pg(false, "ما وصلني شيء مفهوم", "شارك موقع العميل من الواتساب، أو صورة إيصال التحويل.");
             const lc = posLocCalc(ll[0], ll[1]); if (lc.d > 40) return pg(false, "الموقع بعيد جداً", "المسافة " + lc.d + " كم عن المحل — تأكد من الموقع.");
             const now = Date.now(); let lid = "l" + hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ll[0].toFixed(5) + "," + ll[1].toFixed(5)))).slice(0, 20);
