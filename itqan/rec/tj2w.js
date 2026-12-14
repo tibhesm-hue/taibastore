@@ -24,7 +24,7 @@ async function hear(x,say){var C=cuts(x),o=[],p=[],st=[];for(var i=0;i<C.length;
 function align(E,H){var n=E.length,m=H.length,W=m+1,D=new Uint16Array((n+1)*W),i,j;for(j=0;j<=m;j++)D[j]=j;for(i=1;i<=n;i++){D[i*W]=i;var e=E[i-1];for(j=1;j<=m;j++){var c=D[(i-1)*W+j-1]+(e===H[j-1]?0:1),u=D[(i-1)*W+j]+1,l=D[i*W+j-1]+1;D[i*W+j]=c<u?(c<l?c:l):(u<l?u:l)}}
  var map=new Int32Array(n).fill(-1);i=n;j=m;while(i>0&&j>0){var v=D[i*W+j];if(v===D[(i-1)*W+j-1]+(E[i-1]===H[j-1]?0:1)){map[i-1]=j-1;i--;j--}else if(v===D[(i-1)*W+j]+1)i--;else j--}return map}
 function judge(R,h){/* R: {E:[], w:[كلمة لكل رمز], ae:{آخر رمز في الآية}} */var E=R.E,H=h.o,P=h.p,map=align(E,H),nw=R.words.length,tot=new Int32Array(nw),ok=new Int32Array(nw),notes=[],onset={};h.st.forEach(function(s){for(var k=0;k<ONSET;k++)onset[s+k]=1});
- for(var i=0;i<E.length;i++){tot[R.w[i]]++;if(map[i]>=0&&H[map[i]]===E[i])ok[R.w[i]]++}
+ /* 14 Dec owner («ولا الضالون… ما خطأها»؛ «المد لا تفعل»): طول المدّ لا يُحسب في «هل سُمعت الكلمة» — كان «الضالّين» بمدّه الطويل يُعدّ غير مسموع فلا يُفحص */for(var i=0;i<E.length;i++){if(i>0&&LNG.indexOf(E[i])>=0&&E[i-1]===E[i])continue;tot[R.w[i]]++;if(map[i]>=0&&H[map[i]]===E[i])ok[R.w[i]]++}
  var heardW=[];for(var w=0;w<nw;w++)heardW[w]=tot[w]>0&&ok[w]>=0.5*tot[w];
  function sure(j){for(var k=j-1;k<=j+1;k++)if(k>=0&&k<P.length&&P[k]<THR)return false;return true}
  for(i=0;i<E.length;i++){var j=map[i];if(j<0||H[j]===E[i])continue;var w=R.w[i];if(!heardW[w])continue;var e=E[i],g=H[j];if(!sure(j))continue;
