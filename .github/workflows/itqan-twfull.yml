@@ -1,0 +1,18 @@
+name: itqan-twfull
+# 14 Dec: Tilawa الكامل على مسار محرّك الأندرويد (محاكاة Ort.kt بلا تجميع) مع وضع النطق — هل يتابع بلا توقف؟
+on: workflow_dispatch
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: "tools/twfull\nitqan/rec/tww.js\nitqan/rec/lib/tilawa-embedded-2.3.0-p5.js\nitqan/audio/036-001-008.mp3\nitqan/audio/036-009-012.mp3\nitqan/audio/036-013-018.mp3", sparse-checkout-cone-mode: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: |
+          cd tools/twfull && npm i --no-audit --no-fund -q
+          for f in 036-001-008 036-009-012 036-013-018; do ffmpeg -v error -i ../../itqan/audio/$f.mp3 -ac 1 -ar 16000 -f f32le $f.raw; done
+          cat 036-001-008.raw 036-009-012.raw 036-013-018.raw > L.raw
+          ffmpeg -v error -f f32le -ar 16000 -ac 1 -i L.raw -filter:a atempo=1.6 -f f32le -ar 16000 -ac 1 F.raw
+          for T in full lite; do for P in 1 0; do echo "=== TIER=$T PRON=$P"; TIER=$T PRON=$P RNG=36:1:18 LIB=tilawa-embedded-2.3.0-p5.js node h.mjs F.raw 2>&1 | grep -E "^model|^LIB|^positions|^FE|^pushErrs|^checker" | cut -c1-300; done; done
