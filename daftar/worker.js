@@ -1445,7 +1445,7 @@ async function posLocUrl(u0) {
   const out = { ll: null, steps: [] }; let u = String(u0 || "");
   try {
     for (let i = 0; i < 6 && u; i++) {
-      out.steps.push(u.slice(0, 220)); const fromU = posLocParse(u); if (fromU) { out.ll = fromU; return out; }
+      out.steps.push(u.slice(0, 1500)); const fromU = posLocParse(u); if (fromU) { out.ll = fromU; return out; }
       if (/consent\.google\./.test(u)) { const c = /[?&]continue=([^&]+)/.exec(u); if (c) { try { u = decodeURIComponent(c[1]); continue; } catch (e) { } } }
       const r = await fetch(u, { redirect: "manual", headers: H }); const loc = r.headers.get("location");
       if (loc && r.status >= 300 && r.status < 400) { u = new URL(loc, u).href; continue; }
