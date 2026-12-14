@@ -2,7 +2,7 @@ package com.istithkar.app
 
 object Events {
     const val DAY = 86400000L
-    val NM = mapOf("f" to "الفجر", "s" to "الشروق", "d" to "الظهر", "a" to "العصر", "m" to "المغرب", "i" to "العشاء")
+    val NM = mapOf("f" to "الفجر", "s" to "الشروق", "d" to "الظهر", "a" to "العصر", "m" to "المغرب", "i" to "العشاء", "h" to "منتصف الليل", "t" to "الثلث الأخير من الليل")
 
     /** type: a أذان، q إقامة، p قبل الأذان، n ليل، r تحديث الودجت فقط */
     class Ev(val t: Long, val type: String, val title: String, val body: String)
@@ -63,6 +63,8 @@ object Events {
             }
             val T2 = PrayerCalc.dayTimes(now + (d + 1) * DAY, p.tz, p.lat, p.lng)
             val nl = T2["f"]!! - T["m"]!!
+            /* 15 Dec owner: عدّاد الودجت يتبدّل عند منتصف الليل وعند الثلث الأخير (بلا تنبيه) */
+            out.add(Ev(T["m"]!! + nl / 2, "r", "", "")); out.add(Ev(T2["f"]!! - nl / 3, "r", "", ""))
             if (p.isOn("h")) out.add(Ev(T["m"]!! + nl / 2 + p.offMin("h") * 60000L, "h", "منتصف الليل الآن", "انتصف الليل؛ وقت للذكر والقيام"))
             if (p.isOn("t")) out.add(Ev(T2["f"]!! - nl / 3 + p.offMin("t") * 60000L, "t", "دخل الثلث الأخير من الليل", "وقت النزول الإلهي والدعاء"))
             /* 12 Dec owner («تنبيه الورد اليومي والأذكار… ما يصير مزعج… إذا ضغطه يروح للتنبيه نفسه»): تنبيهات هادئة للأوراد وأذكار الصباح والمساء والنوم */
