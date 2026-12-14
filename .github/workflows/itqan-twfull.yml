@@ -4,6 +4,7 @@ on: workflow_dispatch
 jobs:
   t:
     runs-on: ubuntu-latest
+    env: { ONNXRUNTIME_NODE_INSTALL_CUDA: skip, ONNXRUNTIME_NODE_INSTALL: skip }
     steps:
       - uses: actions/checkout@v4
         with: { sparse-checkout: "tools/twfull\nitqan/rec/tww.js\nitqan/rec/lib/tilawa-embedded-2.3.0-p5.js\nitqan/audio/036-001-008.mp3\nitqan/audio/036-009-012.mp3\nitqan/audio/036-013-018.mp3", sparse-checkout-cone-mode: false }
