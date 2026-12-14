@@ -10,13 +10,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
+      TJ2ONLY: "1"
       CF_TOKEN: ${{ secrets.CF_TOKEN }}
     steps:
       - uses: actions/checkout@v4
-        with: {sparse-checkout: itqan/modal/tw2}
+        with: {sparse-checkout: "itqan/modal/tw2/\nitqan/rec/tj2w.js\nitqan/rec/m/tj2/", sparse-checkout-cone-mode: false}
       - uses: actions/setup-python@v5
         with: {python-version: "3.11"}
       - uses: actions/setup-node@v4
         with: {node-version: "22"}
       - run: pip install -q imageio-ffmpeg && mkdir -p ~/bin && ln -sf $(python3 -c "import imageio_ffmpeg;print(imageio_ffmpeg.get_ffmpeg_exe())") ~/bin/ffmpeg && echo ~/bin >> $GITHUB_PATH
-      - run: cd itqan/modal/tw2 && python3 own.py && npm init -y >/dev/null && npm i -s @tilawa/core@2.4.0 onnxruntime-node && node own.mjs
+      - run: cd itqan/modal/tw2 && python3 own.py && npm init -y >/dev/null && npm i -s @tilawa/core@2.4.0 onnxruntime-node && (test -n "$TJ2ONLY" || node own.mjs) && N=1 node tj2own.mjs
