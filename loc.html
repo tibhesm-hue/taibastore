@@ -28,7 +28,7 @@ button,a.btn{display:block;width:100%;max-width:420px;box-sizing:border-box;bord
 body.mapping #logo,body.mapping h1{display:none}
 </style></head><body>
 <img id="logo" src="logo.png" alt="">
-<h1>📍 نحدد موقعك ونرسل طلبك</h1>
+<h1>📍 حدد موقعك للتوصيل</h1>
 <p id="msg">وافق على إذن الموقع، وبعدها نعرض لك موقعك على الخريطة.</p>
 <div id="mapbox" hidden>
 <div id="tabs"><button id="tMap" type="button" class="on">🗺️ خريطة</button><button id="tSat" type="button">🛰️ صور الأرض</button></div>
@@ -66,18 +66,18 @@ function show(la,ln){
   let body=base;
   if(isNaN(sub)){
     const f20=calc2(la,ln,25),fl=calc2(la,ln,0);
-    {const F=x=>x?x+' ريال':'مجاني';body+=f20!==fl?'\n\n🛵 *رسوم التوصيل (للمجهز):*\nالفاتورة أقل من 20 ← *'+F(fl)+'*\nالفاتورة 20 فأكثر ← *'+F(f20)+'*':'\n\n🛵 *رسوم التوصيل:* '+F(fl);}
+    /* owner 14 Dec: the customer never sees the delivery fee — the shop's system works it out from the location */
   }else{
-    const br='🧾 قيمة الطلب: '+money(sub)+' ريال\n🛵 التوصيل (تقديري): '+(fee?fee+' ريال':'مجاني')+'\n💰 الإجمالي التقريبي: '+money(sub+fee)+' ريال\n_والمحل يؤكد السعر النهائي_';
+    const br='🧾 قيمة الطلب: '+money(sub)+' ريال (بدون رسوم التوصيل)\n_والمحل يحدد رسوم التوصيل من موقعك_';
     const re=/^.*المجموع التقريبي.*$/m;
     body=re.test(base)?base.replace(re,()=>br):base+'\n\n'+br;
   }
   body+='\n🏍️ مستوى المندوب: '+['','١','٢','٣'][c.lv];
   if(c.near)body+='\n⚠️ راجع الدبوس';
-  const t=body+'\n\n📍 موقعي (اضغطه للرسوم والخريطة): https://tibhesm-hue.github.io/taibastore/m.html?v=2&q='+la.toFixed(6)+','+ln.toFixed(6);
+  const t=body+'\n\n📍 موقعي: https://tibhesm-hue.github.io/taibastore/m.html?v=2&q='+la.toFixed(6)+','+ln.toFixed(6);
   $('wa').href=wl(t+(pkLine?'\n\n'+pkLine+'~f.'+(isNaN(sub)?calc2(la,ln,0):fee):''));$('wa').hidden=false;$('nol').hidden=true;
   $('msg').className='';
-  $('msg').innerHTML=(gpsFailed?'⚠️ ما تحدد موقعك تلقائيًا، حرّك الخريطة إلى بيتك.':acc>10?'⚠️ دقة القراءة ±'+acc+' متر (أقل من المطلوب 10 متر) — تأكد أن الدبوس على بيتك، أو اضغط «ارجع لموقعي الحالي» عند الشباك أو برا البيت.':'✅ تم تحديد موقعك'+(acc?' (دقة القراءة ±'+acc+' متر)':'')+'.')+'<br>🛵 رسوم التوصيل: <b>'+(isNaN(sub)?(x=>(x?x+' ريال':'مجاني')+'</b>')(calc2(la,ln,0)):(fee?fee+' ريال':'مجاني')+'</b>')+'<br><span style="font-size:13px;font-weight:400">إذا الدبوس مو على بيتك: حرّك الخريطة أو المس المكان، ثم اضغط «موافق».</span>';
+  $('msg').innerHTML=(gpsFailed?'⚠️ ما تحدد موقعك تلقائيًا، حرّك الخريطة إلى بيتك.':acc>10?'⚠️ دقة القراءة ±'+acc+' متر (أقل من المطلوب 10 متر) — تأكد أن الدبوس على بيتك، أو اضغط «ارجع لموقعي الحالي» عند الشباك أو برا البيت.':'✅ تم تحديد موقعك'+(acc?' (دقة القراءة ±'+acc+' متر)':'')+'.')+'<br><span style="font-size:13px;font-weight:400">إذا الدبوس مو على بيتك: حرّك الخريطة أو المس المكان، ثم اضغط «موافق».</span>';
 }
 let LP=null;
 function loadLeaflet(){
@@ -112,10 +112,10 @@ async function openMap(c){
 function fail(code){
   gpsFailed=true;
   $('retry').hidden=false;$('retry').disabled=false;
-  $('nol').href=wl(base+'\n\n📍 الموقع: ما تحدد، بأرسله من الواتساب'+(pkLine?'\n\n'+pkLine:''));$('nol').hidden=false;
+  /* owner 14 Dec: no delivery order without a location — the «send without location» button is gone */
   $('msg').className='err';
   $('msg').textContent=code===1?'ما انسمح بالموقع. اسمح للصفحة بالموقع من إعدادات المتصفح ثم حاول مرة ثانية، أو اختر موقعك من الخريطة أدناه.':'ما قدرنا نحدد موقعك. تأكد أن GPS شغال وحاول مرة ثانية، أو اختر موقعك من الخريطة أدناه.';
-  openMap(cur||[SHOP_LAT,SHOP_LNG]).then(()=>{$('nol').hidden=false});
+  openMap(cur||[SHOP_LAT,SHOP_LNG]);
 }
 function locate(){
   $('retry').hidden=true;$('nol').hidden=true;$('msg').className='';$('msg').textContent='جاري تحديد موقعك…';
