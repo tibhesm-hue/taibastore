@@ -16,4 +16,7 @@ jobs:
           chk models/tilawa-v3-lite-c16-l256-int8/1/model.onnx 532f6195f75e4801ce4f99797de891debc5dc6bde27d9cfc4d9a8ab87409533a
           chk models/tilawa-v3-full-c16-l256-int8/1/model.onnx ""
           chk reference/ref-v3.json ""
+          B=https://itqan.w-f-almateq.workers.dev/tj
+          chk "ort/ort.wasm.min.js?v=1" ""; chk "ort/ort-wasm-simd-threaded.mjs" ""; chk "ort/ort-wasm-simd-threaded.wasm" ""; chk "mel.json?v=1" ""; chk "model-web.onnx?v=1" ""; chk "ph/067.json?v=2" ""; chk "ph/001.json?v=2" ""
+          B=https://itqan.w-f-almateq.workers.dev/tw/v3
           for f in ort-wasm-simd-threaded.jsep.mjs ort-wasm-simd-threaded.jsep.wasm ort-wasm-simd-threaded.mjs ort-wasm-simd-threaded.wasm ort-wasm-simd-threaded.asyncify.mjs ort-wasm-simd-threaded.asyncify.wasm ort-wasm-simd-threaded.jspi.mjs ort-wasm-simd-threaded.jspi.wasm; do chk runtime/ort/1.30.0/$f ""; done
