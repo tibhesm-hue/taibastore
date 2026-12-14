@@ -1,0 +1,17 @@
+name: itqan-offline
+# 14 Dec: فحص العمل بلا نت على الموقع الحي — قراءة فقط. يُشغَّل بتعديل itqan/modal/off/off.run
+on:
+  push:
+    branches: [main]
+    paths: ["itqan/modal/off/off.run"]
+  workflow_dispatch:
+jobs:
+  o:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with: {sparse-checkout: itqan/modal/off}
+      - uses: actions/setup-node@v4
+        with: {node-version: "22"}
+      - run: cd itqan/modal/off && npm init -y >/dev/null && npm i -s playwright@1.49.1 && npx playwright install --with-deps chromium >/dev/null 2>&1 && node off.mjs
