@@ -1492,10 +1492,10 @@ async function posNaGeo(env, sa, fresh) {
   sa = String(sa || "").toUpperCase(); if (!/^[A-Z]{4}\d{4}$/.test(sa)) return { err: "bad" };
   if (!fresh) { try { const c = await env.DB.prepare("SELECT v FROM meta WHERE k=?").bind("nac_" + sa).first(); if (c && c.v) { const o = JSON.parse(c.v); if (posInKsa(+o.la, +o.ln)) return { ll: [+o.la, +o.ln], cached: 1 }; } } catch (e) { } }
   const kr = await env.DB.prepare("SELECT v FROM meta WHERE k='na_key'").first(), key = kr && String(kr.v || "").trim(); if (!key) return { err: "nokey" };
-  const tr = []; let inQ = false;
-  const call = async (path, qs) => { const u = "https://apina.address.gov.sa/NationalAddress" + path + "?format=json&language=A&encode=utf8&" + qs; let st = -1, body = "";
-    try { let r = inQ ? null : await fetch(u, { headers: { api_key: key, Accept: "application/json" } }); if (r) { st = r.status; body = (await r.text()).slice(0, 6000); }
-      if (inQ || st === 401) { r = await fetch(u + "&api_key=" + encodeURIComponent(key), { headers: { Accept: "application/json" } }); st = r.status; body = (await r.text()).slice(0, 6000); if (st !== 401) inQ = true; } } catch (e) { st = -1; }
+  /* the key goes both ways in one request — in the address (as the service's own pages show for the short-address questions) and in the header (as they show for the others). Checked 14 Dec from this server without a key: the two short-address questions answer 500, the national-address one answers 401 «missing subscription key» */
+  const tr = [];
+  const call = async (path, qs) => { const u = "https://apina.address.gov.sa/NationalAddress" + path + "?format=json&language=A&encode=utf8&" + qs + "&api_key=" + encodeURIComponent(key); let st = -1, body = "";
+    try { const r = await fetch(u, { headers: { api_key: key, Accept: "application/json" } }); st = r.status; body = (await r.text()).slice(0, 6000); } catch (e) { st = -1; }
     tr.push(path.split("/").pop().slice(0, 12) + ":" + st); return { st, body, ok: st >= 200 && st < 300 }; };
   const stop = x => x.st === 401 ? { err: "badkey", tr } : (x.st === 403 || x.st === 429) ? { err: "limit", tr } : null;
   let last = await call("/GeoCodeByShortAddress/GeoCodeByShortlAddress", "shortaddress=" + sa); if (stop(last)) return stop(last);
@@ -1507,8 +1507,6 @@ async function posNaGeo(env, sa, fresh) {
   try { await env.DB.prepare("INSERT OR REPLACE INTO meta (k,v) VALUES (?,?)").bind("nac_" + sa, JSON.stringify({ la: ll[0], ln: ll[1], at: Date.now() })).run(); } catch (e) { }
   return { ll, tr };
 }
-/* TEMP (14 Dec): tries the link reader on the shop's own received links named in meta.locdiag and writes the outcome to meta.locdiag_res — removed after the check */
-async function locDiag(env) { try { const r = await env.DB.prepare("SELECT v FROM meta WHERE k='locdiag'").first(); if (!r || !r.v) return; await env.DB.prepare("DELETE FROM meta WHERE k='locdiag'").run(); const L = String(r.v).split("\n").filter(x => /^https:\/\/maps\.app\.goo\.gl\/[A-Za-z0-9]+$/.test(x)).slice(0, 4), out = []; for (const u of L) { const t0 = Date.now(), x = await posLocResolve(env, u); out.push({ u, ms: Date.now() - t0, how: x.how, ll: x.ll, hop: String(x.hop || "").slice(0, 900), plus: x.plus, sa: x.sa, na: x.na }); } /* how does the National Address service answer this server without a key, on each of the three questions? */ if (/(^|\n)na-probe(\n|$)/.test(String(r.v))) { for (const pq of ["/GeoCodeByShortAddress/GeoCodeByShortlAddress?format=json&language=A&encode=utf8&shortaddress=LZSD7962", "/NationalAddressByShortAddress/NationalAddressByShortAddress?format=json&language=A&encode=utf8&page=1&shortaddress=LZSD7962", "/GeoCodeByNationalAddress/GeoCodeByNationalAddress?format=json&buildingnumber=8228&additionalnumber=2121&zipcode=12643&cityname=&districtname=&streetname=&language=A"]) { try { const pr = await fetch("https://apina.address.gov.sa/NationalAddress" + pq, { headers: { Accept: "application/json" } }); out.push({ probe: pq.split("?")[0].split("/").pop(), st: pr.status, body: (await pr.text()).slice(0, 220) }); } catch (e) { out.push({ probe: pq.split("?")[0].split("/").pop(), st: "throw", body: String(e && e.message || e).slice(0, 160) }); } } } await env.DB.prepare("INSERT OR REPLACE INTO meta (k,v) VALUES ('locdiag_res',?)").bind(JSON.stringify({ at: Date.now(), out })).run(); } catch (e) { try { await env.DB.prepare("INSERT OR REPLACE INTO meta (k,v) VALUES ('locdiag_res',?)").bind(JSON.stringify({ at: Date.now(), err: String(e && e.message || e).slice(0, 300) })).run(); } catch (e2) { } } }
 /* everything a shared text can give, in order: coordinates written in it → the link's redirects → a plus code → the short national address */
 async function posLocResolve(env, tx) {
   const R = { ll: null, how: "", hop: "", plus: "", sa: "", na: "" }; tx = String(tx || "");
@@ -2642,7 +2640,7 @@ async function zRelayWatch(env) {
   } catch (e) { }
 }
 export default {
-  async scheduled(ev, env, ctx) { await init(env); ctx.waitUntil(locDiag(env)); ctx.waitUntil(zRelayWatch(env)); /* owner 1 Dec: Smart Life auto-pull stopped (the ledger/POS is used now) */ ctx.waitUntil(ppTick(env)); ctx.waitUntil(gemSelf(env)); ctx.waitUntil(gwTick(env)); ctx.waitUntil(oldCopy(env)); },
+  async scheduled(ev, env, ctx) { await init(env); ctx.waitUntil(zRelayWatch(env)); /* owner 1 Dec: Smart Life auto-pull stopped (the ledger/POS is used now) */ ctx.waitUntil(ppTick(env)); ctx.waitUntil(gemSelf(env)); ctx.waitUntil(gwTick(env)); ctx.waitUntil(oldCopy(env)); },
   async fetch(req, env, ctx) {
     if (req.method === "OPTIONS") return new Response(null, { headers: cors });
     const u = new URL(req.url), p = u.pathname, q = u.searchParams;
