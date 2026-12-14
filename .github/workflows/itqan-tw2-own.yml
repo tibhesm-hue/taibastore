@@ -1,0 +1,22 @@
+name: itqan-tw2-own
+# 14 Dec: Tilawa 2.4 على تسجيلات تجربة المالك (own/lj/) — قراءة فقط. يُشغَّل بتعديل itqan/modal/tw2/own.run
+on:
+  push:
+    branches: [main]
+    paths: ["itqan/modal/tw2/own.run"]
+  workflow_dispatch:
+jobs:
+  d:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      CF_TOKEN: ${{ secrets.CF_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {sparse-checkout: itqan/modal/tw2}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11"}
+      - uses: actions/setup-node@v4
+        with: {node-version: "22"}
+      - run: pip install -q imageio-ffmpeg && mkdir -p ~/bin && ln -sf $(python3 -c "import imageio_ffmpeg;print(imageio_ffmpeg.get_ffmpeg_exe())") ~/bin/ffmpeg && echo ~/bin >> $GITHUB_PATH
+      - run: cd itqan/modal/tw2 && python3 own.py && npm init -y >/dev/null && npm i -s @tilawa/core@2.4.0 onnxruntime-node && node own.mjs
