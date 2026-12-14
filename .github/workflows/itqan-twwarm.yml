@@ -1,0 +1,19 @@
+name: itqan-twwarm
+# 14 Dec: يملأ مخزن استذكار بنماذج Tilawa وملفات تشغيلها عن طريق خادم استذكار (/tw/v3/) ويتحقق من بصمتها. يُشغَّل بتعديل itqan/modal/tw2/warm.run
+on:
+  push:
+    branches: [main]
+    paths: ["itqan/modal/tw2/warm.run"]
+  workflow_dispatch:
+jobs:
+  w:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - run: |
+          B=https://itqan.w-f-almateq.workers.dev/tw/v3
+          chk(){ p=$1; s=$2; for i in 1 2; do curl -s -D h.txt -o f.bin "$B/$p"; done; code=$(head -1 h.txt|awk '{print $2}'); hit=$(grep -i '^x-itq' h.txt|tr -d '\r'); sz=$(stat -c%s f.bin); sh=$(sha256sum f.bin|cut -c1-64); ok=""; [ -n "$s" ] && { [ "$sh" = "$s" ] && ok=SHA_OK || ok=SHA_BAD; }; echo "WARM $code $sz $hit $ok $p"; }
+          chk models/tilawa-v3-lite-c16-l256-int8/1/model.onnx 532f6195f75e4801ce4f99797de891debc5dc6bde27d9cfc4d9a8ab87409533a
+          chk models/tilawa-v3-full-c16-l256-int8/1/model.onnx $(echo 411d8e8b2767)
+          chk reference/ref-v3.json ""
+          for f in ort-wasm-simd-threaded.jsep.mjs ort-wasm-simd-threaded.jsep.wasm ort-wasm-simd-threaded.mjs ort-wasm-simd-threaded.wasm ort-wasm-simd-threaded.asyncify.mjs ort-wasm-simd-threaded.asyncify.wasm ort-wasm-simd-threaded.jspi.mjs ort-wasm-simd-threaded.jspi.wasm; do chk runtime/ort/1.30.0/$f ""; done
