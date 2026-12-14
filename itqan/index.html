@@ -19,7 +19,7 @@ h1{font-size:19px;font-weight:600;margin:4px 0 12px;text-align:center}
 .wk{display:flex;align-items:center;background:#fff;border:1px solid #e2dfd6;border-radius:10px;padding:10px 12px;margin-bottom:8px;cursor:pointer}
 .wk .nm{flex:1;font-weight:600;font-size:16px}
 .dt{width:18px;height:18px;border-radius:50%;margin:0 3px;display:inline-block;box-sizing:border-box}
-.d-ok{background:#C9A227}.d-late{background:#BA7517}.d-redo{background:#B5D4F4;border:2px solid #378ADD}.d-rdn{background:#378ADD}.d-mk{background:#7F77DD}.d-no{background:#D3D1C7}.d-fut{border:1.5px solid #B4B2A9}
+.d-ok{background:#1D9E75}.d-late{background:#BA7517}.d-redo{background:#B5D4F4;border:2px solid #378ADD}.d-rdn{background:#378ADD}.d-mk{background:#7F77DD}.d-no{background:#D3D1C7}.d-fut{border:1.5px solid #B4B2A9}
 .pts{width:62px;text-align:left;font-weight:600;color:#3C3489}
 .lgd{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;font-size:12px;color:#666;margin-top:6px}
 .lgd i{width:10px;height:10px;border-radius:50%;display:inline-block;margin-left:4px;vertical-align:-1px}
@@ -67,7 +67,7 @@ select,input[type=text],input[type=number]{width:100%;padding:9px;border:1px sol
 </style>
 <style>a.lb{display:block;text-align:center;background:#F1EFE8;color:#2C2C2A!important;border-radius:12px;padding:12px 10px;text-decoration:none!important;font-weight:600;font-size:16px!important}a.lbs{display:inline-block;background:#F1EFE8;color:#2C2C2A!important;border-radius:10px;padding:5px 12px;text-decoration:none!important;font-weight:600;line-height:1.5}a.rd{background:#FCEBEB!important;color:#A32D2D!important;border:1.5px solid #F09595}a.gw{background:rgba(255,255,255,.2)!important;color:#fff!important}</style><style id="nolinks">/* owner 22 Nov: no underlined text links; every link looks like a small button */a:not(.btn):not(.lb):not(.lbs):not([style*="text-decoration:none"]):not([style*="text-decoration: none"]):not([data-tjslot]){display:inline-block;text-decoration:none!important;background:#F1EFE8;border:1px solid #DDD9CE;border-radius:10px;padding:6px 12px;margin:3px 2px;font-size:14px;line-height:1.5}</style><style>/* 6 Dec owner: مربعات الطالب داخل الحلقة فرعية: أصغر وبيضاء بإطار */.stp>.btn{background:#fff!important;border:1.5px solid #D3D1C7!important;font-size:13px!important;padding:7px 3px!important;border-radius:10px!important}.stp>.btn:not(.sec){background:#FFF4D6!important;border:2px solid #8A6414!important;color:#4A3508!important;font-weight:700}.stp>.btn>span:first-child{font-size:15px!important}</style></head>
 <body>
-<div id="itqver" style="text-align:center;color:#8A8778;font-size:12px;margin:4px 0 0">النسخة ن242</div><!-- 14 Dec owner («ابي رقم النسخة بكل صفحة»): رقم واحد للبرنامج كله، يُرفع مع صفحة القراءة (VER) --><div class="wrap" data-own="1">
+<div id="itqver" style="text-align:center;color:#8A8778;font-size:12px;margin:4px 0 0">النسخة ن243</div><!-- 14 Dec owner («ابي رقم النسخة بكل صفحة»): رقم واحد للبرنامج كله، يُرفع مع صفحة القراءة (VER) --><div class="wrap" data-own="1">
 <h1>استذكار</h1>
 <div class="nav" id="nav"></div>
 <div id="cd"></div>
@@ -2179,7 +2179,7 @@ function reportText(sec,d,word){
 function rrect(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
 function redoDone(sid,d){var l=logs.filter(function(y){return y.sid===sid&&y.date===d})[0];if(!l)return false;var z=grZ(l),a=!l.rep||!!z.p,b=(l.rrep===false||!!z.r)&&!l.rno;return (a||b)&&!(a&&!l.rd)&&!(b&&!l.rrd)}
 function dayState(sid,d){var l=logs.filter(function(y){return y.sid===sid&&y.date===d})[0];return (!l||lapsed(l))?"no":(grZero(l)?(!lT(l)?"late":"redo"):(lPts(l)===4?"ok":(!lT(l)?"late":"redo")))}
-var RC={ok:["#FFF4D6","#6E4E0C","#C9A227"],late:["#FAEEDA","#633806","#BA7517"],redo:["#E6F1FB","#0C447C","#378ADD"],no:["#FCEBEB","#791F1F","#E24B4A"]};
+var RC={ok:["#E1F5EE","#085041","#1D9E75"],late:["#FAEEDA","#633806","#BA7517"],redo:["#E6F1FB","#0C447C","#378ADD"],no:["#FCEBEB","#791F1F","#E24B4A"]};
 function drawReport(sec,d){
   var F=sec==="f",cyc=cycOf(d),cs=cycStart(cyc),wk=Math.max(0,Math.min(cfg.weeks-1,weekOf(cs,d))),ws=addDays(cs,wk*7);
   var L=students.filter(function(x){return secOf(x)===sec&&activeOn(x,d)}).map(function(x){var st=stat(x,cyc),k=dayState(x.id,d),l=logs.filter(function(y){return y.sid===x.id&&y.date===d})[0];return{x:x,st:st,k:k,e:l?R2((l.rep?repOf(x):0)+(l.time?timeOf(x):0)):0}});
@@ -2263,7 +2263,7 @@ function drawWeekly(sec,ws,upto){
     c.save();c.direction="ltr";c.font="600 32px "+FN;c.fillStyle="#8A6414";c.textAlign="center";c.fillText(String(o.e),P+60,yy+56);c.restore();
   });
   y+=L.length*rowH+10;
-  var LG=[["#C9A227","سليمة"],["#BA7517","متأخر"],["#378ADD","إعادة"],["#B5D4F4","أعاد"],["#7F77DD","عُوِّض"],["#DDDDDD","لم يُرسل"]],lx=W-P;
+  var LG=[["#1D9E75","سليمة"],["#BA7517","متأخر"],["#378ADD","إعادة"],["#B5D4F4","أعاد"],["#7F77DD","عُوِّض"],["#DDDDDD","لم يُرسل"]],lx=W-P;
   LG.forEach(function(g){c.beginPath();c.arc(lx-12,y+18,11,0,Math.PI*2);c.fillStyle=g[0];c.fill();T(g[1],lx-32,y+28,26,"#555","400");c.font="400 26px "+FN;lx-=c.measureText(g[1]).width+70});
   y+=60;
   if(full.length){c.fillStyle="#FFF4D6";rrect(c,P,y,W-2*P,110,22);c.fill();T((F?"أكملن الأسبوع كاملاً: ":"أكملوا الأسبوع كاملاً: ")+full.map(function(o){return o.x.name}).join("، "),W-P-28,y+68,32,"#6E4E0C","700");y+=140}
