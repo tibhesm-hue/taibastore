@@ -1,0 +1,17 @@
+name: twpack-full
+on: workflow_dispatch
+permissions: { contents: write }
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: "tools/twpack\nitqan/rec/m/tw", sparse-checkout-cone-mode: false }
+      - run: pip install -q onnx onnxruntime numpy
+      - run: |
+          curl -sSfL -o /tmp/m.onnx https://itqan.w-f-almateq.workers.dev/tw/v3/models/tilawa-v3-full-c16-l256-int8/1/model.onnx
+          sha256sum /tmp/m.onnx
+          python tools/twpack/pack.py /tmp/m.onnx itqan/rec/m/tw/full-packed.onnx
+          python -c "import hashlib,json,os;p='itqan/rec/m/tw/full-packed.onnx';print(json.dumps({'sha256':hashlib.sha256(open(p,'rb').read()).hexdigest(),'bytes':os.path.getsize(p)}))" | tee itqan/rec/m/tw/full-packed.json
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git add itqan/rec/m/tw && git commit -qm "نموذج المتابعة الكامل المجموع لأندرويد 7" && git pull -q --rebase origin main && git push -q origin HEAD:main
