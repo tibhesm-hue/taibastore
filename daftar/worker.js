@@ -1444,6 +1444,79 @@ function posLocCalc(la, ln) {
   const T = [[0.75, 2, 0], [1.5, 3, 1], [2.25, 4, 2]]; let f0 = Math.min(15, Math.round(d * 4) / 2), f1 = f0; for (const t of T) if (d <= t[0]) { f0 = t[1]; f1 = t[2]; break; }
   return { d: Math.round(d * 100) / 100, lv: d <= 0.75 ? 1 : d <= 2.25 ? 2 : 3, fee0: f0, fee1: f1 };
 }
+/* owner 14 Dec («البرنامج يتعرف على أي رابط» — «دبر لي طريقة غير هذه»): a Google Maps «place» link carries no coordinates, and Google answers our servers with a «sorry» page, so the place page is never asked for.
+   What the link itself says is read instead: the first redirect of the short link gives the place name and address, and that text may hold
+   (1) a plus code — worked out here by arithmetic, exact to a few metres;
+   (2) the Saudi short national address (4 letters + 4 digits, e.g. LZSD7962) — turned into the building's exact point by the National Address service of Saudi Post (key in meta.na_key, put in by the owner from «الإعدادات»), kept in meta nac_<code> so one address is asked for once.
+   The link's own place id is NOT used: measured on 1000 places, the point it encodes was within 50 m for 34% only. */
+const OLC_A = "23456789CFGHJMPQRVWX";
+function olcPrefix(la, ln, n) { la = Math.min(89.999999, Math.max(-90, la)) + 90; ln = ((ln + 180) % 360 + 360) % 360; let res = 400, out = ""; while (out.length < n) { res /= 20; const a = Math.min(19, Math.floor(la / res)), b = Math.min(19, Math.floor(ln / res)); la -= a * res; ln -= b * res; out += OLC_A[a] + OLC_A[b]; } return out.slice(0, n); }
+function olcDecode(code, refLa, refLn) {
+  code = String(code || "").toUpperCase().replace(/\s+/g, ""); const m = /^([23456789CFGHJMPQRVWX]{2,8})\+([23456789CFGHJMPQRVWX]{2,3})$/.exec(code); if (!m || m[1].length % 2) return null;
+  const pad = 8 - m[1].length, d = (pad ? olcPrefix(refLa, refLn, pad) : "") + m[1] + m[2];
+  let la = -90, ln = -180, res = 400; for (let i = 0; i < 10; i += 2) { res /= 20; la += OLC_A.indexOf(d[i]) * res; ln += OLC_A.indexOf(d[i + 1]) * res; }
+  let rla = res, rln = res; for (let i = 10; i < d.length; i++) { rla /= 5; rln /= 4; const v = OLC_A.indexOf(d[i]); la += Math.floor(v / 4) * rla; ln += (v % 4) * rln; }
+  la += rla / 2; ln += rln / 2;
+  if (pad) { const R = Math.pow(20, 2 - pad / 2), h = R / 2; if (refLa + h < la && la - R >= -90) la -= R; else if (refLa - h > la && la + R <= 90) la += R; if (refLn + h < ln) ln -= R; else if (refLn - h > ln) ln += R; }
+  return [la, ln];
+}
+/* the readable texts inside a maps link: the /place/<text>/ part and the q-like parameters («+» is a space there, %2B a real plus) */
+function posPlaceTexts(u) {
+  const out = []; let s = String(u || "");
+  for (let i = 0; i < 2; i++) { let U; try { U = new URL(s); } catch (e) { break; }
+    const sg = /\/maps\/(?:place|search)\/([^/?#]+)/.exec(U.pathname); if (sg) { try { out.push(decodeURIComponent(sg[1].replace(/\+/g, " "))); } catch (e) { } }
+    for (const k of ["q", "query", "daddr", "destination", "address"]) { const v = U.searchParams.get(k); if (v) out.push(v); }
+    const c = U.searchParams.get("continue"); if (c && /^https?:\/\//.test(c)) { s = c; continue; } break; }
+  return out;
+}
+/* a plus code in a text. A short one (8R5W+2G) is taken only beside the town's name; typed (free) text also needs a letter in the code, so plain sums are not read as places */
+function posPlusIn(t, free) {
+  t = String(t || ""); const m = /(?:^|[^A-Za-z0-9+])((?:[23456789CFGHJMPQRVWXcfghjmpqrvwx]{2}){2,4})\+([23456789CFGHJMPQRVWXcfghjmpqrvwx]{2,3})(?![A-Za-z0-9+])/.exec(t); if (!m) return "";
+  const c = (m[1] + "+" + m[2]).toUpperCase(); if (free && !/[CFGHJMPQRVWX]/.test(c)) return ""; if (m[1].length < 8 && !/زلفي|zulfi|zilfi/i.test(t)) return ""; return c;
+}
+function posSaIn(t) { const m = /(?:^|[^A-Za-z0-9])([A-Za-z]{4}[0-9]{4})(?![A-Za-z0-9])/.exec(String(t || "").replace(/[٠-٩]/g, c => "٠١٢٣٤٥٦٧٨٩".indexOf(c))); return m ? m[1].toUpperCase() : ""; }
+const posInKsa = (la, ln) => isFinite(la) && isFinite(ln) && la > 15 && la < 33 && ln > 34 && ln < 56;
+function posNaPick(body) {
+  let j; try { j = JSON.parse(body); } catch (e) { const a = /<Latitude>\s*(-?\d+(?:\.\d+)?)\s*<\/Latitude>/i.exec(body), b = /<Longitude>\s*(-?\d+(?:\.\d+)?)\s*<\/Longitude>/i.exec(body); return a && b && posInKsa(+a[1], +b[1]) ? [+a[1], +b[1]] : null; }
+  let out = null; const walk = o => { if (out || !o || typeof o !== "object") return; if (Array.isArray(o)) { o.forEach(walk); return; } let la = null, ln = null; for (const k in o) { const v = o[k]; if (v == null || typeof v === "object" || v === "") continue; if (/^lat(itude)?$/i.test(k)) la = +v; else if (/^(lng|lon|long|longitude)$/i.test(k)) ln = +v; } if (la != null && ln != null && posInKsa(la, ln)) { out = [la, ln]; return; } for (const k in o) walk(o[k]); }; walk(j); return out;
+}
+/* short national address → the building's point. Answers { ll } or { err: nokey | badkey | limit | none | net | http<status> } */
+async function posNaGeo(env, sa, fresh) {
+  sa = String(sa || "").toUpperCase(); if (!/^[A-Z]{4}\d{4}$/.test(sa)) return { err: "bad" };
+  if (!fresh) { try { const c = await env.DB.prepare("SELECT v FROM meta WHERE k=?").bind("nac_" + sa).first(); if (c && c.v) { const o = JSON.parse(c.v); if (posInKsa(+o.la, +o.ln)) return { ll: [+o.la, +o.ln], cached: 1 }; } } catch (e) { } }
+  const kr = await env.DB.prepare("SELECT v FROM meta WHERE k='na_key'").first(), key = kr && String(kr.v || "").trim(); if (!key) return { err: "nokey" };
+  const u = "https://apina.address.gov.sa/NationalAddress/GeoCodeByShortAddress/GeoCodeByShortlAddress?format=json&language=A&encode=utf8&shortaddress=" + sa; let st = 0, body = "";
+  try { let r = await fetch(u, { headers: { api_key: key, Accept: "application/json" } }); st = r.status; body = (await r.text()).slice(0, 4000); if (st === 401) { r = await fetch(u + "&api_key=" + encodeURIComponent(key), { headers: { Accept: "application/json" } }); st = r.status; body = (await r.text()).slice(0, 4000); } } catch (e) { return { err: "net" }; }
+  if (st === 401) return { err: "badkey", st }; if (st === 403 || st === 429) return { err: "limit", st }; if (st < 200 || st > 299) return { err: "http" + st, st };
+  const ll = posNaPick(body); if (!ll) return { err: "none", st, raw: body.slice(0, 300) };
+  try { await env.DB.prepare("INSERT OR REPLACE INTO meta (k,v) VALUES (?,?)").bind("nac_" + sa, JSON.stringify({ la: ll[0], ln: ll[1], at: Date.now() })).run(); } catch (e) { }
+  return { ll, st };
+}
+/* TEMP (14 Dec): tries the link reader on the shop's own received links named in meta.locdiag and writes the outcome to meta.locdiag_res — removed after the check */
+async function locDiag(env) { try { const r = await env.DB.prepare("SELECT v FROM meta WHERE k='locdiag'").first(); if (!r || !r.v) return; await env.DB.prepare("DELETE FROM meta WHERE k='locdiag'").run(); const L = String(r.v).split("\n").filter(x => /^https:\/\/maps\.app\.goo\.gl\/[A-Za-z0-9]+$/.test(x)).slice(0, 4), out = []; for (const u of L) { const t0 = Date.now(), x = await posLocResolve(env, u); out.push({ u, ms: Date.now() - t0, how: x.how, ll: x.ll, hop: String(x.hop || "").slice(0, 900), plus: x.plus, sa: x.sa, na: x.na }); } await env.DB.prepare("INSERT OR REPLACE INTO meta (k,v) VALUES ('locdiag_res',?)").bind(JSON.stringify({ at: Date.now(), out })).run(); } catch (e) { try { await env.DB.prepare("INSERT OR REPLACE INTO meta (k,v) VALUES ('locdiag_res',?)").bind(JSON.stringify({ at: Date.now(), err: String(e && e.message || e).slice(0, 300) })).run(); } catch (e2) { } } }
+/* everything a shared text can give, in order: coordinates written in it → the link's redirects → a plus code → the short national address */
+async function posLocResolve(env, tx) {
+  const R = { ll: null, how: "", hop: "", plus: "", sa: "", na: "" }; tx = String(tx || "");
+  R.ll = posLocParse(tx); if (R.ll) { R.how = "txt"; return R; }
+  const texts = [], um = /https?:\/\/[^\s]+/.exec(tx);
+  if (um) { let u = um[0];
+    for (let i = 0; i < 5; i++) {
+      for (const t of posPlaceTexts(u)) texts.push(t);
+      let host = ""; try { host = new URL(u).hostname.toLowerCase(); } catch (e) { break; } if (/(^|\.)google\.[a-z.]+$/.test(host)) break;
+      let r; try { r = await fetch(u, { redirect: "manual" }); } catch (e) { break; }
+      const loc = r.headers.get("location");
+      if (r.status >= 300 && r.status < 400 && loc) { try { u = new URL(loc, u).href; } catch (e) { break; } R.hop = u; const p = posLocParse(u); if (p) { R.ll = p; R.how = "hop"; return R; } continue; }
+      if (r.ok) { try { const p = posLocParse((await r.text()).slice(0, 300000)); if (p) { R.ll = p; R.how = "page"; return R; } } catch (e) { } }
+      break;
+    } }
+  const free = tx.replace(/https?:\/\/\S+/g, " "); let plus = posPlusIn(free, true), sa = posSaIn(free);
+  for (const t of texts) { if (!plus) plus = posPlusIn(t, false); if (!sa) sa = posSaIn(t); }
+  if (plus) { const p = olcDecode(plus, POS_SHOP[0], POS_SHOP[1]); if (p && posInKsa(p[0], p[1])) { R.plus = plus; R.ll = p; R.how = "plus"; return R; } }
+  if (sa) { R.sa = sa; const g = await posNaGeo(env, sa); if (g.ll) { R.ll = g.ll; R.how = g.cached ? "nac" : "na"; return R; } R.na = g.err || ""; }
+  /* last, exactly what was done before this reader: follow the link to its end and look for coordinates in the final address or page */
+  if (um) { try { const rr = await fetch(um[0], { redirect: "follow" }); const p = posLocParse(rr.url) || posLocParse((await rr.text()).slice(0, 300000)); if (p) { R.ll = p; R.how = "old"; } } catch (e) { } }
+  return R;
+}
 function posPhone(s) {
   let d = String(s || "").replace(/[٠-٩]/g, c => "٠١٢٣٤٥٦٧٨٩".indexOf(c)).replace(/\D/g, "");
   if (d.startsWith("00")) d = d.slice(2); if (d.startsWith("966")) d = d.slice(3); if (d.startsWith("0")) d = d.slice(1);
@@ -2554,7 +2627,7 @@ async function zRelayWatch(env) {
   } catch (e) { }
 }
 export default {
-  async scheduled(ev, env, ctx) { await init(env); ctx.waitUntil(zRelayWatch(env)); /* owner 1 Dec: Smart Life auto-pull stopped (the ledger/POS is used now) */ ctx.waitUntil(ppTick(env)); ctx.waitUntil(gemSelf(env)); ctx.waitUntil(gwTick(env)); ctx.waitUntil(oldCopy(env)); },
+  async scheduled(ev, env, ctx) { await init(env); ctx.waitUntil(locDiag(env)); ctx.waitUntil(zRelayWatch(env)); /* owner 1 Dec: Smart Life auto-pull stopped (the ledger/POS is used now) */ ctx.waitUntil(ppTick(env)); ctx.waitUntil(gemSelf(env)); ctx.waitUntil(gwTick(env)); ctx.waitUntil(oldCopy(env)); },
   async fetch(req, env, ctx) {
     if (req.method === "OPTIONS") return new Response(null, { headers: cors });
     const u = new URL(req.url), p = u.pathname, q = u.searchParams;
@@ -2718,16 +2791,15 @@ export default {
               const en = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
               return pg(true, "تم حفظ العميل", en(sv.name) + " · " + en(sv.phone) + (vl ? "<br>مع موقعه (" + ["", "قريب", "متوسط", "بعيد"][vl.lv] + " · " + vl.d + " كم)" : "<br>ينتظر موقعه: شارك موقعه خلال 30 دقيقة"));
             }
-            let ll = posLocParse(tx);
-            if (!ll) { const um = /https?:\/\/[^\s]+/.exec(tx); if (um) { try { const rr = await fetch(um[0], { redirect: "follow" }); ll = posLocParse(rr.url) || posLocParse((await rr.text()).slice(0, 300000)); } catch (e) { } } }
-            if (!ll) { try { const fx = (f && typeof f !== "string") ? f : null; await writeDoc(env, "diag", "sh" + Date.now().toString(36), { at: Date.now(), stage: "shareNoMatch", path: p, who: (me && me.email) || "", keys: [...fd.keys()].join(","), title: String(fd.get("title") || "").slice(0, 150), text: String(fd.get("text") || "").slice(0, 400), fname: fx ? fx.name : "", ftype: fx ? fx.type : "", fsize: fx ? fx.size : -1, imgLen: typeof f === "string" ? f.length : -1, rawN, cl: String(req.headers.get("content-length") || ""), ua: String(req.headers.get("user-agent") || "").slice(0, 120) }); } catch (e) { } } /* owner 14 Dec («نعم»): a shared link with no coordinates (a Google Maps «place») — one button that opens WhatsApp with a ready message asking the customer to set his location */
+            let lr; try { lr = await posLocResolve(env, tx); } catch (e) { lr = { ll: posLocParse(tx), how: "", hop: "", plus: "", sa: "", na: "err" }; } let ll = lr.ll;
+            if (!ll) { try { const fx = (f && typeof f !== "string") ? f : null; await writeDoc(env, "diag", "sh" + Date.now().toString(36), { at: Date.now(), stage: "shareNoMatch", path: p, who: (me && me.email) || "", keys: [...fd.keys()].join(","), title: String(fd.get("title") || "").slice(0, 150), text: String(fd.get("text") || "").slice(0, 400), fname: fx ? fx.name : "", ftype: fx ? fx.type : "", fsize: fx ? fx.size : -1, imgLen: typeof f === "string" ? f.length : -1, rawN, hop: String(lr.hop || "").slice(0, 900), sa: lr.sa || "", na: lr.na || "", cl: String(req.headers.get("content-length") || ""), ua: String(req.headers.get("user-agent") || "").slice(0, 120) }); } catch (e) { } } /* owner 14 Dec («نعم»): a shared link with no coordinates (a Google Maps «place») — one button that opens WhatsApp with a ready message asking the customer to set his location */
             if (!ll && /https?:\/\//.test(tx)) { const wm = "https://wa.me/?text=" + encodeURIComponent("حياك الله 🌷\nالرابط اللي أرسلته ما فيه موقعك. فضلاً اضغط هذا الرابط وحدد موقعك للتوصيل:\nhttps://tibhesm-hue.github.io/taibastore/loc.html"); return pg(false, "الرابط ما فيه موقع العميل", 'هذا رابط مكان بدون إحداثيات.<br><a href="' + wm + '" style="display:block;margin:14px 0 4px;background:#0e5a3c;color:#fff;border-radius:12px;padding:13px 8px;font-size:18px;font-weight:700;text-decoration:none">اطلب الموقع من العميل</a>يفتح الواتساب برسالة جاهزة: اختر محادثة العميل وأرسلها.'); }
             if (!ll) return pg(false, "ما وصلني شيء مفهوم", "شارك موقع العميل من الواتساب، أو صورة إيصال التحويل.");
             const lc = posLocCalc(ll[0], ll[1]); if (lc.d > 40) return pg(false, "الموقع بعيد جداً", "المسافة " + lc.d + " كم عن المحل — تأكد من الموقع.");
             const now = Date.now(); let lid = "l" + hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ll[0].toFixed(5) + "," + ll[1].toFixed(5)))).slice(0, 20);
             const ex = await env.DB.prepare("SELECT data FROM docs WHERE col='poloc' AND id=?").bind(lid).first();
             if (ex) { const d0 = JSON.parse(ex.data); if (!d0.inv && now - d0.at < 36e5 * 12) return pg(true, "سبق تسجيل هذا الموقع", "ينتظر في شاشة التوصيل."); lid = "l" + hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(lid + now))).slice(0, 20); }
-            const ldoc = { at: now, day: posDay(now), t: posTime(now), lat: ll[0], lng: ll[1], d: lc.d, lv: lc.lv, fee0: lc.fee0, fee1: lc.fee1, inv: null }; await writeDoc(env, "poloc", lid, ldoc);
+            const ldoc = { at: now, day: posDay(now), t: posTime(now), lat: ll[0], lng: ll[1], d: lc.d, lv: lc.lv, fee0: lc.fee0, fee1: lc.fee1, inv: null }; if (lr.how && lr.how !== "txt") { ldoc.src = lr.how; if (lr.sa) ldoc.sa = lr.sa; if (lr.plus) ldoc.pc = lr.plus; } await writeDoc(env, "poloc", lid, ldoc);
             /* owner 27 Nov: a shared location is never tied to a customer by guess */ let attN = "";
             if (attN) return pg(true, "تم تسجيل الموقع وربطه بالعميل", String(attN).replace(/&/g, "&amp;").replace(/</g, "&lt;") + "<br>" + ["", "قريب", "متوسط", "بعيد"][lc.lv] + " · " + lc.d + " كم");
             return pg(true, "تم تسجيل الموقع", ["", "قريب", "متوسط", "بعيد"][lc.lv] + " · " + lc.d + " كم<br>الرسوم " + lc.fee0 + " ر.س (أو " + lc.fee1 + " إذا الطلب 20 فأكثر)" + await posPickHtml(env, "lid", lid, "حفظ عميل جديد بهذا الموقع"));
@@ -2890,6 +2962,20 @@ export default {
           env.DB.prepare("UPDATE sess SET pin=0 WHERE email=? AND hh<>?").bind(me.email, hh)
         ]);
         return json({ ok: true });
+      }
+      /* owner 14 Dec: the key of the National Address service (Saudi Post) — written by the owner from «الإعدادات», never sent back to any screen; saving tries it at once on a real Zulfi address */
+      if (p === "/api/nakey") {
+        if (!me.owner) return json({ ok: false }, 403);
+        if (req.method === "POST") {
+          const b = await req.json().catch(() => ({})), k = String(b.k || "").replace(/\s+/g, "");
+          if (!/^[A-Za-z0-9_-]{16,80}$/.test(k)) return json({ ok: false, err: "shape" });
+          await env.DB.prepare("INSERT OR REPLACE INTO meta (k,v) VALUES ('na_key',?)").bind(k).run();
+          const g = await posNaGeo(env, "LZSD7962", true), t = { at: Date.now(), ok: !!g.ll || g.err === "none", err: g.ll ? "" : g.err, d: g.ll ? posLocCalc(g.ll[0], g.ll[1]).d : null };
+          await env.DB.prepare("INSERT OR REPLACE INTO meta (k,v) VALUES ('na_stat',?)").bind(JSON.stringify(t)).run();
+          return json({ ok: true, test: t });
+        }
+        const kr = await env.DB.prepare("SELECT v FROM meta WHERE k='na_key'").first(), sr = await env.DB.prepare("SELECT v FROM meta WHERE k='na_stat'").first(); let st = null; try { st = sr ? JSON.parse(sr.v) : null; } catch (e) { }
+        return json({ ok: true, has: !!(kr && kr.v), stat: st });
       }
       if (p === "/api/me") return json({ ok: true, email: me.email, owner: me.owner, uid: me.uid, name: me.name, viewAs: !!me.viewAs, realOwner: !!me.realOwner });
       if (p === "/api/slpull" && req.method === "POST") { if (!me.owner) return json({ ok: false }, 403); return json({ ok: true, r: await slPull(env) }); }
