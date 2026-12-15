@@ -560,9 +560,13 @@ async function antRead(env, prompt, images, wantJson, deep) {
   const content = [];
   for (const im of (images || []).slice(0, 12)) if (im && im.b64) content.push({ type: "image", source: { type: "base64", media_type: im.mime || "image/jpeg", data: im.b64 } });
   content.push({ type: "text", text: String(prompt || "") + (wantJson ? "\nReturn ONLY a valid JSON object, no other text." : "") });
-  const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" }, body: JSON.stringify({ model, max_tokens: 8000, messages: [{ role: "user", content }] }), signal: AbortSignal.timeout(50000) });
-  const t = await r.text(); if (!r.ok) throw new Error(r.status + " " + t.slice(0, 120));
-  const pj = JSON.parse(t), sr = String(pj.stop_reason || ""); const txt = ((pj.content || []).map(x => x.text || "")).join(""); if (!txt) throw new Error("empty " + sr);
+  /* 15 Dec (measured in samp_log): Sonnet took 47-50 s on an invoice and either timed out or stopped at max_tokens with only 3795 characters of answer — it thinks before replying by default (effort high) and the thinking counts toward max_tokens. An invoice read is a transcription: reply without thinking first (docs: thinking {type:"between_tools"}). If the API rejects the field the same call is repeated without it. */
+  const bodyA = { model, max_tokens: 8000, messages: [{ role: "user", content }] }; if (/^claude-sonnet-5/.test(model)) bodyA.thinking = { type: "between_tools" };
+  const hdA = { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" }; const tA = Date.now();
+  let r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: hdA, body: JSON.stringify(bodyA), signal: AbortSignal.timeout(50000) });
+  let t = await r.text();
+  if (r.status === 400 && bodyA.thinking) { try { await env.DB.prepare("INSERT OR REPLACE INTO meta (k,v) VALUES ('ant_think_rej',?)").bind(JSON.stringify({ at: Date.now(), e: t.slice(0, 300) })).run(); } catch (e) { } delete bodyA.thinking; r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: hdA, body: JSON.stringify(bodyA), signal: AbortSignal.timeout(Math.max(5000, 50000 - (Date.now() - tA))) }); t = await r.text(); } if (!r.ok) throw new Error(r.status + " " + t.slice(0, 120));
+  const pj = JSON.parse(t), sr = String(pj.stop_reason || "") + " out " + ((pj.usage || {}).output_tokens || 0) + " blk " + (pj.content || []).map(x => x.type).join(","); const txt = ((pj.content || []).map(x => x.text || "")).join(""); if (!txt) throw new Error("empty " + sr);
   if (!wantJson) return { text: txt, model };
   const c = txt.replace(/^\s*```(?:json)?/i, "").replace(/```\s*$/, "").trim(); let o;
   try { o = JSON.parse(c); } catch (e) { const x = c.indexOf("{"), y = c.lastIndexOf("}"); if (x >= 0 && y > x) { try { o = JSON.parse(c.slice(x, y + 1)); } catch (e2) { } } }
