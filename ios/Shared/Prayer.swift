@@ -77,6 +77,8 @@ struct Prefs {
     let lat: Double, lng: Double
     let on: [String: Any], qn: [String: Any], iq: [String: Any], pre: [String: Any], off: [String: Any], fr: [String: Any]
     let wd: [[String: Any]]
+    var place = "", ws = ""
+    var wg: [String: Any] = [:], th: [String: Any] = [:]
 
     static func oi(_ d: [String: Any], _ k: String, _ def: Int = 0) -> Int {
         if let v = d[k] as? NSNumber { return v.intValue }
@@ -90,6 +92,8 @@ struct Prefs {
     func iqMin(_ k: String) -> Int { Prefs.oi(iq, k) }
     func preMin(_ k: String) -> Int { Prefs.oi(pre, k) }
     func offMin(_ k: String) -> Int { Prefs.oi(off, k) }
+    func iqAt(_ k: String, _ at: Int64) -> Int { (k == "d" && isFri(at)) ? 0 : iqMin(k) }
+    func wgOn(_ k: String) -> Bool { Prefs.oi(wg, k, 1) == 1 }
     func isFri(_ ms: Int64) -> Bool { Calendar.current.component(.weekday, from: Date(timeIntervalSince1970: Double(ms) / 1000)) == 6 }
     func frAdhan() -> Bool { Prefs.has(fr, "a") ? Prefs.oi(fr, "a") == 1 : isOn("d") }
     func frPre() -> Int { Prefs.has(fr, "r") ? (Prefs.oi(fr, "r") == 1 ? Prefs.oi(fr, "rm", 15) : 0) : preMin("d") }
@@ -99,10 +103,21 @@ struct Prefs {
         guard let d = s.data(using: .utf8), let j = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any] else { return nil }
         guard let lat = (j["lat"] as? NSNumber)?.doubleValue, let lng = (j["lng"] as? NSNumber)?.doubleValue else { return nil }
         func o(_ k: String) -> [String: Any] { (j[k] as? [String: Any]) ?? [:] }
-        return Prefs(lat: lat, lng: lng, on: o("on"), qn: o("qn"), iq: o("iq"), pre: o("pre"), off: o("of"), fr: o("fr"), wd: (j["wd"] as? [[String: Any]]) ?? [])
+        var p = Prefs(lat: lat, lng: lng, on: o("on"), qn: o("qn"), iq: o("iq"), pre: o("pre"), off: o("of"), fr: o("fr"), wd: (j["wd"] as? [[String: Any]]) ?? [])
+        p.place = (j["pl"] as? String) ?? ""; p.ws = (j["ws"] as? String) ?? ""
+        p.wg = o("wg"); p.th = o("th")
+        return p
     }
-    static func save(_ json: String) { UserDefaults.standard.set(json, forKey: "prayer") }
-    static func load() -> Prefs? { UserDefaults.standard.string(forKey: "prayer").flatMap { parse($0) } }
+    /// مجموعة التطبيق المشتركة بين التطبيق والأداة
+    static let group = "group.com.istithkar.app"
+    static func save(_ json: String) {
+        UserDefaults.standard.set(json, forKey: "prayer")
+        UserDefaults(suiteName: group)?.set(json, forKey: "prayer")
+    }
+    static func load() -> Prefs? {
+        let s = UserDefaults(suiteName: group)?.string(forKey: "prayer") ?? UserDefaults.standard.string(forKey: "prayer")
+        return s.flatMap { parse($0) }
+    }
 }
 
 /// قائمة التنبيهات: نقل من Events.kt (بدون تحديث الأداة والصمت التلقائي اللذين لا يدعمهما iOS)

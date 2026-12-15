@@ -7,6 +7,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationC
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         if CommandLine.arguments.contains("-itqSelfTest") { Notifier.selfTest() }
+        if CommandLine.arguments.contains("-itqRender") { Notifier.renderTest() }
         let uc = UNUserNotificationCenter.current()
         uc.delegate = self
         uc.requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in Notifier.schedule() }

@@ -1,5 +1,6 @@
 import UIKit
 import WebKit
+import WidgetKit
 import AVFoundation
 
 /// يفتح استذكار نفسه (الصفحة الحية) داخل إطار التطبيق؛ كل تحديث للصفحة يصل التطبيق دون إعادة نشر.
@@ -54,7 +55,7 @@ final class WebViewController: UIViewController, WKUIDelegate, WKNavigationDeleg
     func userContentController(_ ucc: WKUserContentController, didReceive message: WKScriptMessage) {
         guard let b = message.body as? [String: Any], let m = b["m"] as? String else { return }
         switch m {
-        case "sync": if let j = b["a"] as? String { Prefs.save(j); Notifier.schedule() }
+        case "sync": if let j = b["a"] as? String { Prefs.save(j); Notifier.schedule(); WidgetCenter.shared.reloadAllTimelines() }
         case "keepOn": UIApplication.shared.isIdleTimerDisabled = (b["a"] as? Bool) ?? false
         case "test": Notifier.test()
         case "shareText": if let t = b["a"] as? String { share([t]) }

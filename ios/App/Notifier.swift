@@ -1,5 +1,6 @@
 import Foundation
 import UserNotifications
+import SwiftUI
 
 /// التنبيهات المحلية للصلاة: تُجدول القادمة منها (حدّ iOS ٦٤ تنبيهاً) عند كل فتح للتطبيق وعند كل تحديث للإعدادات من الصفحة.
 enum Notifier {
@@ -53,5 +54,14 @@ enum Notifier {
         for k in ["f", "s", "d", "a", "m", "i"] { print("SELFTEST time \(k) \(f.string(from: Date(timeIntervalSince1970: Double(T[k]!) / 1000)))") }
         for e in Events.list(p, base).filter({ $0.t > base }).prefix(14) { print("SELFTEST ev \(f.string(from: Date(timeIntervalSince1970: Double(e.t) / 1000))) \(e.type) \(e.title)") }
         fflush(stdout)
+    }
+
+    static let testJSON = "{\"lat\":26.2995,\"lng\":44.795,\"pl\":\"الزلفي\",\"on\":{\"f\":1,\"d\":1,\"a\":1,\"m\":1,\"i\":1},\"iq\":{\"f\":25,\"d\":20,\"a\":20,\"m\":5,\"i\":20},\"ws\":\"بقي عليك ورد واحد اليوم\",\"wg\":{\"w\":1}}"
+
+    /// يرسم الأداة صوراً في مجلد المستندات للتحقق من شكلها (سطر الأوامر فقط)
+    static func renderTest() {
+        guard let p = Prefs.parse(testJSON) else { print("RENDER parse-failed"); return }
+        let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        Task { @MainActor in renderWidgetPreviews(p, to: dir); print("RENDER done \(dir.path)"); fflush(stdout) }
     }
 }

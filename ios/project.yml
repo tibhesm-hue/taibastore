@@ -2,7 +2,7 @@ name: Istithkar
 options:
   bundleIdPrefix: com.istithkar
   deploymentTarget:
-    iOS: "15.0"
+    iOS: "16.0"
 settings:
   base:
     SWIFT_VERSION: "5.0"
@@ -12,7 +12,9 @@ targets:
   Istithkar:
     type: application
     platform: iOS
-    sources: [App]
+    sources: [App, Shared]
+    dependencies:
+      - target: IstithkarWidget
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.istithkar.app
@@ -20,4 +22,18 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: NO
         INFOPLIST_FILE: App/Info.plist
+        CODE_SIGN_ENTITLEMENTS: App/App.entitlements
+        TARGETED_DEVICE_FAMILY: "1,2"
+  IstithkarWidget:
+    type: app-extension
+    platform: iOS
+    sources: [Widget, Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.istithkar.app.widget
+        PRODUCT_NAME: IstithkarWidget
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: Widget/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Widget/Widget.entitlements
+        SKIP_INSTALL: YES
         TARGETED_DEVICE_FAMILY: "1,2"
