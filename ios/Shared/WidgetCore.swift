@@ -196,6 +196,7 @@ struct PrayerWidgetView: View {
                     }.font(.system(size: family == 2 ? 14 : 12, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6).frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
+            if family == 2 { Spacer(minLength: 0) }
             if st.showRow {
                 HStack(spacing: 2) {
                     ForEach(0..<st.cells.count, id: \.self) { i in
@@ -211,7 +212,9 @@ struct PrayerWidgetView: View {
                     }
                 }
             }
+            if family == 2 { Spacer(minLength: 0) }
             if st.showNt { Text(st.night).font(.system(size: family == 2 ? 14 : 12, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6) }
+            if family == 2 { Spacer(minLength: 0) }
             if family == 2 && !st.extra.isEmpty { Text(st.extra).font(.system(size: 14, weight: .bold)).lineLimit(2).minimumScaleFactor(0.7).multilineTextAlignment(.center) }
             if family == 2 { Spacer(minLength: 0) }
         }.foregroundColor(st.cd).padding(.horizontal, 12).padding(.vertical, 10)
