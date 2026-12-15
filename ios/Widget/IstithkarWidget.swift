@@ -19,7 +19,7 @@ struct WidgetRoot: View {
     @Environment(\.widgetFamily) var family
     let e: Entry
     var body: some View {
-        PrayerWidgetView(st: e.st, date: e.date, family: family == .systemSmall ? 0 : (family == .systemMedium ? 1 : 2))
+        PrayerWidgetView(st: e.st, date: e.date, family: family == .systemSmall ? 0 : (family == .systemMedium ? 1 : 2), inWidget: true)
             .modifier(Bg())
     }
 }

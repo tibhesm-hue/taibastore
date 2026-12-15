@@ -15,7 +15,6 @@ final class WebViewController: UIViewController, WKUIDelegate, WKNavigationDeleg
         super.viewDidLoad()
         view.backgroundColor = UIColor(red: 0.96, green: 0.95, blue: 0.93, alpha: 1)
         try? AVAudioSession.sharedInstance().setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetooth])
-        try? AVAudioSession.sharedInstance().setActive(true)
 
         let c = WKWebViewConfiguration()
         c.allowsInlineMediaPlayback = true
@@ -98,6 +97,7 @@ final class WebViewController: UIViewController, WKUIDelegate, WKNavigationDeleg
 
     // أي رابط خارج استذكار (واتساب وغيره) يفتح في تطبيقه أو في المتصفح
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        if navigationAction.targetFrame?.isMainFrame == false { decisionHandler(.allow); return }
         if isOurs(navigationAction.request.url) { decisionHandler(.allow); return }
         if let u = navigationAction.request.url { UIApplication.shared.open(u) }
         decisionHandler(.cancel)
@@ -110,6 +110,15 @@ final class WebViewController: UIViewController, WKUIDelegate, WKNavigationDeleg
         return nil
     }
 
+    // لا اتصال عند الفتح: شاشة واضحة بزر إعادة المحاولة بدل صفحة بيضاء
+    private func showOffline() {
+        let h = "<meta name=viewport content='width=device-width,initial-scale=1'><body style='font-family:-apple-system;background:#f5f2ec;color:#3b2a08;text-align:center;padding-top:30vh;direction:rtl'><h2>لا يوجد اتصال بالإنترنت</h2><p>تأكد من الاتصال ثم أعد المحاولة</p><a href='https://tibhesm-hue.github.io/taibastore/itqan/' style='display:inline-block;margin-top:16px;padding:12px 28px;border-radius:12px;background:#f6e7b8;border:1.5px solid #a8802f;color:#3b2a08;font-weight:bold;text-decoration:none'>إعادة المحاولة</a></body>"
+        web.loadHTMLString(h, baseURL: WebViewController.home)
+    }
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        if (error as NSError).code == NSURLErrorCancelled { return }
+        showOffline()
+    }
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { webView.reload() }
 
     func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {

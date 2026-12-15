@@ -132,6 +132,7 @@ struct PrayerWidgetView: View {
     let st: WState
     let date: Date
     let family: Int   // 0 صغيرة، 1 متوسطة، 2 كبيرة
+    var inWidget = false
 
     var body: some View {
         ZStack {
@@ -145,7 +146,15 @@ struct PrayerWidgetView: View {
     }
 
     @ViewBuilder private var background: some View {
-        if st.gold {
+        if inWidget {
+            // داخل الأداة: الشكل يتبع زوايا النظام نفسها
+            if st.gold {
+                ContainerRelativeShape().fill(LinearGradient(colors: [Color(hex: "#FFF6DC"), Color(hex: "#EBD08A")], startPoint: .top, endPoint: .bottom))
+                    .overlay(ContainerRelativeShape().strokeBorder(Color(hex: "#C9A227"), lineWidth: 1.5))
+            } else {
+                ContainerRelativeShape().fill(st.cl).overlay(ContainerRelativeShape().strokeBorder(st.cm, lineWidth: 1.5))
+            }
+        } else if st.gold {
             RoundedRectangle(cornerRadius: 22).fill(LinearGradient(colors: [Color(hex: "#FFF6DC"), Color(hex: "#EBD08A")], startPoint: .top, endPoint: .bottom))
                 .overlay(RoundedRectangle(cornerRadius: 22).stroke(Color(hex: "#C9A227"), lineWidth: 1.5))
         } else {

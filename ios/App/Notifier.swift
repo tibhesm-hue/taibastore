@@ -24,7 +24,8 @@ enum Notifier {
     static func schedule() {
         guard let p = Prefs.load() else { return }
         let now = nowMs()
-        let evs = Events.list(p, now).filter { $0.t > now + 2000 }.prefix(60)
+        /// حدّ iOS ٦٤ تنبيهاً: بعد ٤٨ ساعة تُترك التنبيهات الهادئة ليمتدّ تنبيه الأذان والإقامة أياماً أكثر إن لم يُفتح التطبيق
+        let evs = Events.list(p, now).filter { $0.t > now + 2000 && (sound($0.type) != nil || $0.t < now + 48 * 3600000) }.prefix(62)
         let c = UNUserNotificationCenter.current()
         c.removeAllPendingNotificationRequests()
         for e in evs {
