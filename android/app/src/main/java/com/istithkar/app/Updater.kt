@@ -16,6 +16,7 @@ object Updater {
     private var last = 0L
     fun cur(a: Activity): Long = try { val pi = a.packageManager.getPackageInfo(a.packageName, 0); if (Build.VERSION.SDK_INT >= 28) pi.longVersionCode else @Suppress("DEPRECATION") pi.versionCode.toLong() } catch (e: Exception) { 0L }
     fun check(a: Activity) {
+        if (BuildConfig.STORE) return
         val now = System.currentTimeMillis(); if (now - last < 30 * 60000L) return; last = now
         Thread {
             try {
@@ -26,8 +27,9 @@ object Updater {
             } catch (e: Exception) {}
         }.start()
     }
-    fun has(a: Activity) = latest > 0 && latest > cur(a)
+    fun has(a: Activity) = !BuildConfig.STORE && latest > 0 && latest > cur(a)
     fun start(a: Activity) {
+        if (BuildConfig.STORE) return
         if (state == "dl") return
         if (Build.VERSION.SDK_INT >= 26 && !a.packageManager.canRequestPackageInstalls()) {
             state = "perm"; a.runOnUiThread { try { a.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + a.packageName))) } catch (e: Exception) {} }; return

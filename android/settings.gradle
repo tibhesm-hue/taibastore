@@ -1,4 +1,8 @@
-pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+pluginManagement {
+  repositories { google(); mavenCentral(); gradlePluginPortal() }
+  /* 16 Dec: بناء المتجر فقط (‎-Pstore) يستعمل أداة أحدث لتدعم أندرويد 16 (API 36)؛ بناء الطلاب كما هو */
+  resolutionStrategy { eachPlugin { if (requested.id.id == 'com.android.application' && settings.hasProperty('store')) useVersion('8.12.0') } }
+}
 dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }
 rootProject.name = "Istithkar"
 include ':app'
