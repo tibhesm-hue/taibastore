@@ -1,0 +1,28 @@
+name: ios-build
+on:
+  workflow_dispatch:
+  push:
+    paths: ['ios/**', '.github/workflows/ios-build.yml']
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - run: cd ios && xcodegen generate
+      - name: بناء للمحاكي
+        run: |
+          cd ios
+          xcodebuild -project Istithkar.xcodeproj -scheme Istithkar -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tail -30
+      - name: تشغيل على المحاكي ولقطة شاشة
+        run: |
+          UDID=$(xcrun simctl list devices available | grep -m1 "iPhone" | grep -oE '[0-9A-F]{8}-[0-9A-F-]{27}')
+          echo "device $UDID"
+          xcrun simctl boot "$UDID"
+          xcrun simctl install "$UDID" ios/build/Build/Products/Debug-iphonesimulator/Istithkar.app
+          xcrun simctl privacy "$UDID" grant microphone com.istithkar.app || true
+          xcrun simctl launch "$UDID" com.istithkar.app
+          sleep 40
+          xcrun simctl io "$UDID" screenshot shot1.png
+      - uses: actions/upload-artifact@v4
+        with: { name: ios-shot, path: shot1.png }
