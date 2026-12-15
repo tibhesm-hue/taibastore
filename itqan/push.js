@@ -36,7 +36,7 @@ export function events(row,lo,hi){const st=JSON.parse(row.st||"{}"),on=st.on||{}
   (st.wd||[]).forEach(w=>{for(let d=-1;d<=1;d++){const tz=+row.tz||0,L=hi+d*DAYMS+tz*3600e3,mid=Math.floor(L/DAYMS)*DAYMS-tz*3600e3,dw=new Date(mid+tz*3600e3).getUTCDay();if(w.d&&w.d.length&&w.d.indexOf(dw)<0)continue;let t;if(w.k){if(!row.lat&&!row.lng)continue;const T=dayTimes(mid+12*3600e3,row.tz,row.lat,row.lng);t=T[w.k]+w.m*60000}else t=mid+w.m*60000;if(t>lo&&t<=hi)out.push({t:"حان وقت وِردك",b:w.n||"وِردي",g:"itqwd"+w.i+t})}});
   const seen={};return out.filter(x=>seen[x.g]?false:(seen[x.g]=1))}
 export const PR={
-  async fetch(req,env){const u=new URL(req.url),a=u.searchParams.get("it");if(a!=="pkey"&&a!=="psub"&&a!=="punsub")return null;if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});const DB=lgDB(env);if(!DB)return J({ok:false},500);
+  async fetch(req,env){const u=new URL(req.url),a=u.searchParams.get("it");if(u.pathname.startsWith("/au/"))return auRoute(req,env,u);if(a!=="pkey"&&a!=="psub"&&a!=="punsub")return null;if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});const DB=lgDB(env);if(!DB)return J({ok:false},500);
     try{await init(DB);if(a==="pkey")return J({ok:true,pub:(await vap(DB)).pub});if(req.method!=="POST")return J({ok:false},405);const txt=await req.text();if(txt.length>6000)return J({ok:false},413);let o={};try{o=JSON.parse(txt)}catch(e){}
       const ep=o.sub&&o.sub.endpoint||o.endpoint||"";if(!OKEP.test(ep))return J({ok:false,m:"ep"},400);const h=b64u(await crypto.subtle.digest("SHA-256",te(ep)));
       if(a==="punsub"){await DB.prepare("DELETE FROM itpush WHERE h=?").bind(h).run();return J({ok:true})}
@@ -51,3 +51,22 @@ export const PR={
     if(dead.length)await DB.batch(dead.map(h=>DB.prepare("DELETE FROM itpush WHERE h=?").bind(h)));
     /* اشتراك لم يتجدد منذ 120 يوماً يُحذف */await DB.prepare("DELETE FROM itpush WHERE ts<?").bind(now-120*DAYMS).run()}
 };
+
+/* 15 Dec owner («حل المشكلة»: الاستماع بلا نت): صوت الآيات يمرّ عن طريق خادم استذكار ويُحفظ في مخزنه (au/القارئ/السورةوالآية.mp3)؛ أول طلب يُجلب من مصدر التلاوات ثم يبقى في المخزن */
+const AUH={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Methods":"GET, HEAD, OPTIONS","Access-Control-Allow-Headers":"Range, Content-Type","Access-Control-Expose-Headers":"Content-Length, Content-Range, Accept-Ranges, X-Itq","Accept-Ranges":"bytes","Cache-Control":"public, max-age=31536000, immutable","Content-Type":"audio/mpeg"};
+async function auRoute(req,env,u){
+  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:AUH});
+  if(req.method!=="GET"&&req.method!=="HEAD")return new Response("method",{status:405,headers:AUH});
+  const m=/^\/au\/([A-Za-z0-9_\-]{3,60}kbps)\/(\d{6})\.mp3$/.exec(u.pathname);
+  if(!m||!env.AU)return new Response("not found",{status:404,headers:{"Access-Control-Allow-Origin":"*"}});
+  const su=+m[2].slice(0,3),ay=+m[2].slice(3);if(su<1||su>114||ay>286)return new Response("not found",{status:404,headers:{"Access-Control-Allow-Origin":"*"}});
+  const key="au/"+m[1]+"/"+m[2]+".mp3";let buf=null,src="r2";
+  const o=await env.AU.get(key);
+  if(o)buf=await o.arrayBuffer();
+  else{src="up";for(const b of ["https://everyayah.com/data/","https://mirrors.quranicaudio.com/everyayah/"]){try{const r=await fetch(b+m[1]+"/"+m[2]+".mp3",{cf:{cacheTtl:86400}});if(!r.ok)continue;const x=await r.arrayBuffer();const h=new Uint8Array(x.slice(0,3));/* ملف mp3 فعلاً (ID3 أو إطار صوت) لا صفحة خطأ */if(x.byteLength<800||!((h[0]===0x49&&h[1]===0x44&&h[2]===0x33)||(h[0]===0xFF&&(h[1]&0xE0)===0xE0)))continue;buf=x;break}catch(e){}}
+    if(!buf)return new Response("upstream",{status:502,headers:{"Access-Control-Allow-Origin":"*"}});
+    try{await env.AU.put(key,buf,{httpMetadata:{contentType:"audio/mpeg"}})}catch(e){}}
+  const T=buf.byteLength,H=Object.assign({},AUH,{"X-Itq":src}),rg=/^bytes=(\d*)-(\d*)$/.exec(req.headers.get("range")||"");
+  if(rg&&(rg[1]!==""||rg[2]!=="")){let s=rg[1]===""?Math.max(0,T-(+rg[2])):+rg[1],e=(rg[1]===""||rg[2]==="")?T-1:Math.min(+rg[2],T-1);if(s>=T||s>e)return new Response(null,{status:416,headers:Object.assign(H,{"Content-Range":"bytes */"+T})});
+    H["Content-Range"]="bytes "+s+"-"+e+"/"+T;H["Content-Length"]=String(e-s+1);return new Response(req.method==="HEAD"?null:buf.slice(s,e+1),{status:206,headers:H})}
+  H["Content-Length"]=String(T);return new Response(req.method==="HEAD"?null:buf,{status:200,headers:H})}
