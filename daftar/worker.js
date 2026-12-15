@@ -503,7 +503,7 @@ async function gemRead(env, prompt, images, wantJson, fast, deep, tr) {
 async function gemRead0(env, prompt, images, wantJson, fast, deep, tr) {
   /* owner 15 Dec: each step of a read is timed (tr) so a slow read is explained from evidence */ const tp = (w, t, r) => { try { if (tr) tr.push([w, Date.now() - t, String(r || "ok").slice(0, 60)]); } catch (e) { } };
   /* 8 Dec: «خله أساسي» — Claude (meta.ant_key) reads first; if it fails the Gemini keys/models then OpenAI follow */
-  let antErr = "", ta = Date.now(); try { const o = await antRead(env, prompt, images, wantJson, deep); tp("ant", ta, o ? "ok" : "nokey"); if (o) return o; } catch (e) { antErr = " | ant " + String(e && e.message || e).slice(0, 120); tp("ant", ta, antErr); await provStat(env, "ant", false, antErr); } /* owner 15 Dec: when Claude timed out, the Opus retry timed out too (8 of 10 today, 50 s each), so a read waited 100 s before Gemini — after a timeout go straight to Gemini */ if (antErr && !/timeout|aborted/i.test(antErr) && (!deep || deep === "fast")) { const tb = Date.now(); try { const o2 = await antRead(env, prompt, images, wantJson, true); tp("opus", tb, "ok"); if (o2) return o2; } catch (e) { tp("opus", tb, e && e.message); await provStat(env, "opus", false, String(e && e.message || e)); } }
+  let antErr = "", ta = Date.now(); try { const o = await antRead(env, prompt, images, wantJson, deep); tp("ant", ta, o ? "ok" : "nokey"); if (o) return o; } catch (e) { antErr = " | ant " + String(e && e.message || e).slice(0, 120); tp("ant", ta, antErr); await provStat(env, "ant", false, antErr); } /* owner 15 Dec: when Claude timed out, the Opus retry timed out too (8 of 10 today, 50 s each), so a read waited 100 s before Gemini — after a timeout go straight to Gemini */ /* 15 Dec (measured in samp_log): Claude 47 s then bad_json, then Opus 50 s timeout, then Gemini 24 s ok = 121 s, longer than the page waits (100 s). Opus is tried only when Claude failed quickly (under 15 s); otherwise go straight to Gemini */ if (antErr && Date.now() - ta < 15000 && (!deep || deep === "fast")) { const tb = Date.now(); try { const o2 = await antRead(env, prompt, images, wantJson, true); tp("opus", tb, "ok"); if (o2) return o2; } catch (e) { tp("opus", tb, e && e.message); await provStat(env, "opus", false, String(e && e.message || e)); } }
   const kr = await env.DB.prepare("SELECT v FROM meta WHERE k='gem_keys'").first();
   const keys = kr ? JSON.parse(kr.v) : []; if (!keys.length) throw Object.assign(new Error("no_keys"), { code: "unavailable" });
   const mr = await env.DB.prepare("SELECT v FROM meta WHERE k='gem_model'").first();
@@ -562,11 +562,11 @@ async function antRead(env, prompt, images, wantJson, deep) {
   content.push({ type: "text", text: String(prompt || "") + (wantJson ? "\nReturn ONLY a valid JSON object, no other text." : "") });
   const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" }, body: JSON.stringify({ model, max_tokens: 8000, messages: [{ role: "user", content }] }), signal: AbortSignal.timeout(50000) });
   const t = await r.text(); if (!r.ok) throw new Error(r.status + " " + t.slice(0, 120));
-  const txt = ((JSON.parse(t).content || []).map(x => x.text || "")).join(""); if (!txt) throw new Error("empty");
+  const pj = JSON.parse(t), sr = String(pj.stop_reason || ""); const txt = ((pj.content || []).map(x => x.text || "")).join(""); if (!txt) throw new Error("empty " + sr);
   if (!wantJson) return { text: txt, model };
   const c = txt.replace(/^\s*```(?:json)?/i, "").replace(/```\s*$/, "").trim(); let o;
   try { o = JSON.parse(c); } catch (e) { const x = c.indexOf("{"), y = c.lastIndexOf("}"); if (x >= 0 && y > x) { try { o = JSON.parse(c.slice(x, y + 1)); } catch (e2) { } } }
-  if (o === undefined) throw new Error("bad_json");
+  if (o === undefined) throw new Error("bad_json " + sr + " len " + txt.length);
   return { json: o, model };
 }
 
