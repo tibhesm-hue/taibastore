@@ -1,6 +1,8 @@
 name: android-store
 on:
   workflow_dispatch:
+  push:
+    paths: ['.github/workflows/android-store.yml']
 permissions:
   contents: write
 jobs:
