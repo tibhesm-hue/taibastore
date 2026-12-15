@@ -5,12 +5,16 @@ on:
   workflow_dispatch:
 jobs:
   webkit:
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm i --no-save playwright && npx playwright install webkit
+      - run: npm i --no-save playwright && npx playwright install --with-deps webkit
       - run: node tools/iostest/t.mjs
