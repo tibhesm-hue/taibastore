@@ -1,0 +1,16 @@
+name: ios-listen-test
+on:
+  push:
+    branches: [ios-test]
+  workflow_dispatch:
+jobs:
+  webkit:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm i --no-save playwright && npx playwright install webkit
+      - run: node tools/iostest/t.mjs
