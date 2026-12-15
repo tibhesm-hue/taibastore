@@ -23,6 +23,8 @@ jobs:
           xcrun simctl boot "$UDID"
           xcrun simctl install "$UDID" ios/build/Build/Products/Debug-iphonesimulator/Istithkar.app
           xcrun simctl privacy "$UDID" grant microphone com.istithkar.app || true
+          (xcrun simctl launch --console "$UDID" com.istithkar.app -itqSelfTest > selftest.txt 2>&1 &) ; sleep 25
+          xcrun simctl terminate "$UDID" com.istithkar.app || true
           xcrun simctl launch "$UDID" com.istithkar.app
           sleep 40
           xcrun simctl io "$UDID" screenshot shot1.png
@@ -31,7 +33,7 @@ jobs:
           git config user.name ci; git config user.email ci@example.com
           git checkout --orphan ios-shots
           git rm -rf . -q
-          mkdir -p s && cp shot1.png s/shot1.png
-          git add s/shot1.png
+          mkdir -p s && cp shot1.png s/shot1.png && cp selftest.txt s/selftest.txt
+          git add s
           git commit -q -m "لقطة المحاكي"
           git push -f origin ios-shots

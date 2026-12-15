@@ -3,7 +3,9 @@ import WebKit
 import AVFoundation
 
 /// يفتح استذكار نفسه (الصفحة الحية) داخل إطار التطبيق؛ كل تحديث للصفحة يصل التطبيق دون إعادة نشر.
-final class WebViewController: UIViewController, WKUIDelegate, WKNavigationDelegate {
+final class WebViewController: UIViewController, WKUIDelegate, WKNavigationDelegate, WKScriptMessageHandler {
+    static weak var shared: WebViewController?
+    private var pendingGo: String?
     static let host = "tibhesm-hue.github.io"
     static let home = URL(string: "https://tibhesm-hue.github.io/taibastore/itqan/")!
     private var web: WKWebView!
@@ -19,6 +21,9 @@ final class WebViewController: UIViewController, WKUIDelegate, WKNavigationDeleg
         c.mediaTypesRequiringUserActionForPlayback = []
         c.applicationNameForUserAgent = "IstithkarIOS"
         c.limitsNavigationsToAppBoundDomains = true
+        c.userContentController.add(self, name: "ios")
+        c.userContentController.addUserScript(WKUserScript(source: WebViewController.shim, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        WebViewController.shared = self
         web = WKWebView(frame: .zero, configuration: c)
         web.translatesAutoresizingMaskIntoConstraints = false
         web.uiDelegate = self
@@ -37,6 +42,47 @@ final class WebViewController: UIViewController, WKUIDelegate, WKNavigationDeleg
         ])
         web.load(URLRequest(url: WebViewController.home))
     }
+
+    /// جسر بسيط بين الصفحة والتطبيق: يحمل أسماء دوال أندرويد نفسها فتعمل الصفحة بلا تعديل (ما لا يدعمه iOS لا يُعرَّف فتخفيه الصفحة)
+    static let shim = """
+    (function(){function P(m,a){try{webkit.messageHandlers.ios.postMessage({m:m,a:a})}catch(e){}}
+    window.AndroidPrayer={sync:function(j){P("sync",String(j))},keepOn:function(b){P("keepOn",!!b)},autoRotate:function(){},clearGo:function(){},
+    shareText:function(t){P("shareText",String(t));return true},shareImage:function(b,n){P("shareImage",String(b));return true},shareWa:function(b,n){P("shareImage",String(b));return true},
+    test:function(){P("test",1)}}})();
+    """
+
+    func userContentController(_ ucc: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard let b = message.body as? [String: Any], let m = b["m"] as? String else { return }
+        switch m {
+        case "sync": if let j = b["a"] as? String { Prefs.save(j); Notifier.schedule() }
+        case "keepOn": UIApplication.shared.isIdleTimerDisabled = (b["a"] as? Bool) ?? false
+        case "test": Notifier.test()
+        case "shareText": if let t = b["a"] as? String { share([t]) }
+        case "shareImage":
+            if let s = b["a"] as? String, let r = s.range(of: ","), let d = Data(base64Encoded: String(s[r.upperBound...])), let im = UIImage(data: d) { share([im]) }
+        default: break
+        }
+    }
+
+    private func share(_ items: [Any]) {
+        let v = UIActivityViewController(activityItems: items, applicationActivities: nil)
+        v.popoverPresentationController?.sourceView = view
+        v.popoverPresentationController?.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 1, height: 1)
+        present(v, animated: true)
+    }
+
+    /// فتح الورد أو الذكر عند الضغط على تنبيهه
+    func go(_ raw: String) {
+        let s = raw.filter { $0.isLetter && $0.isASCII || $0.isNumber || ":_-".contains($0) }
+        pendingGo = s
+        runGo()
+    }
+    private func runGo() {
+        guard let s = pendingGo, web != nil else { return }
+        web.evaluateJavaScript("(function f(n){if(window.itqGo){itqGo('\(s)');return 1}else if(n<60)setTimeout(function(){f(n+1)},250)})(0)") { _, _ in }
+        pendingGo = nil
+    }
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { runGo() }
 
     private func isOurs(_ u: URL?) -> Bool {
         guard let u = u else { return false }
