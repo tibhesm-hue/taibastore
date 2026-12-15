@@ -1,0 +1,25 @@
+name: twhost
+# 15 Dec: يضع ملفات المتابعة الحية (نموذج Tilawa الخفيف والكامل ومراجعه وتشغيله) داخل موقع استذكار نفسه، بعد التحقق من بصمة كل ملف، حتى لا تعتمد الصفحة على أي خادم
+on: workflow_dispatch
+permissions: { contents: write }
+jobs:
+  h:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: "itqan/rec/tw", sparse-checkout-cone-mode: false }
+      - run: |
+          set -e
+          U=https://tilawa.dev/v3
+          D=itqan/rec/tw/v3
+          get(){ p=$1; want=$2; mkdir -p "$D/$(dirname "$p")"; curl -sSfL --retry 3 -o "$D/$p" "$U/$p"; sz=$(stat -c%s "$D/$p"); sh=$(sha256sum "$D/$p"|cut -c1-64); echo "$p $sz $sh"; if [ -n "$want" ] && [ "$sh" != "$want" ]; then echo "BAD HASH $p"; exit 1; fi; }
+          get models/tilawa-v3-lite-c16-l256-int8/1/model.onnx 532f6195f75e4801ce4f99797de891debc5dc6bde27d9cfc4d9a8ab87409533a
+          get models/tilawa-v3-full-c16-l256-int8/1/model.onnx 411d8e8b2767953c456bb0fe1daa937b7de8631f8e88e8fbed647c3b09c4f6b0
+          get reference/ref-v3.json 9e9cdfa8e6cf394306b0980d9a0db33040aa187fbb1ad2c797271eaf555ed077
+          get runtime/ort/1.30.0/ort-wasm-simd-threaded.jsep.mjs ""
+          get runtime/ort/1.30.0/ort-wasm-simd-threaded.jsep.wasm ""
+          for f in ort-wasm-simd-threaded.mjs ort-wasm-simd-threaded.wasm; do get runtime/ort/1.30.0/$f "" || { echo "no $f upstream"; rm -f "$D/runtime/ort/1.30.0/$f"; }; done
+          du -sh $D
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git add itqan/rec/tw && git commit -qm "ملفات المتابعة الحية (Tilawa) داخل موقع استذكار نفسه بعد التحقق من بصمتها" && git pull -q --rebase origin main && git push -q origin HEAD:main
