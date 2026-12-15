@@ -4363,7 +4363,7 @@ function wdPP(){var c=CW;if(!c||!c.pages||!c.pages.length||c.w.__r)return;var w=
  if(c.hn[k]===1){c.rv[k]=1;c.hn[k]=2;el.removeAttribute("data-h");rdPaint();wst("✓ ظهرت الكلمة وحُسبت عليك");try{navigator.vibrate&&navigator.vibrate(15)}catch(z){}return}
  var t=String((el.firstChild&&el.firstChild.nodeType===3?el.firstChild.textContent:el.textContent)||"").replace(/[٠-٩0-9\s۝۞]/g,""),MK=/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/,b=t.replace(new RegExp(MK.source,"g"),"").length,n=b>=4?2:1,L=0,o="";
  for(var i=0;i<t.length;i++){var ch=t.charAt(i);if(MK.test(ch)){if(L>0&&L<=n)o+=ch;continue}if(L>=n)break;L++;o+=ch}
- if(!o)return;c.hn[k]=1;el.setAttribute("data-h",o+"…");rdPaint();wst("💡 تبدأ بـ «"+o.replace(new RegExp(MK.source,"g"),"")+"» · اضغط الكلمة ثانية لتظهر، وتُحسب عليك");try{navigator.vibrate&&navigator.vibrate(10)}catch(z){}}
+ if(!o)return;c.hn[k]=1;el.setAttribute("data-h",o+"…");rdPaint();wst("💡 تبدأ بـ «"+o.replace(new RegExp(MK.source,"g"),"")+"» · اضغط ثانية لتظهر وتُحسب");try{navigator.vibrate&&navigator.vibrate(10)}catch(z){}}
 document.addEventListener("click",function(e){var t=e.target;if(!t||!t.closest||t.closest("i.an"))return;var w=t.closest("#wdrp .mvw.wdh[data-k]");if(!w||!CW||CW.w.tr!=="h")return;if(window.__LPS){window.__LPS=0;return}e.stopPropagation();wdHint(w)},true);
 function wdPR(w,vp){var a=vp&&vp[w.s1]&&vp[w.s1][w.a1-1],b=vp&&vp[w.s2]&&vp[w.s2][w.a2-1];return a&&b?[a[0],b[1]]:null}
 function wdFirst(w,vp,n){for(var s=w.s1;s<=w.s2;s++){var A=vp[s]||[];for(var a=(s===w.s1?w.a1:1);a<=(s===w.s2?w.a2:A.length);a++){if(A[a-1]&&A[a-1][0]>=n)return QN[s-1]+" "+a}}return ""}
