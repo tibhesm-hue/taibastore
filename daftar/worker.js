@@ -496,13 +496,14 @@ async function provStat(env, who, ok, err) {
     await env.DB.prepare("INSERT OR REPLACE INTO meta (k,v) VALUES (?,?)").bind(k, JSON.stringify(o)).run();
   } catch (e) { }
 }
-async function gemRead(env, prompt, images, wantJson, fast, deep) {
-  try { const o = await gemRead0(env, prompt, images, wantJson, fast, deep); const m = String(o && o.model || ""); await provStat(env, m.indexOf("claude-haiku") === 0 ? "haiku" : m.indexOf("claude-opus") === 0 ? "opus" : m.indexOf("claude") === 0 ? "ant" : m.indexOf("gpt") === 0 ? "oai" : "gem", true); return o; }
+async function gemRead(env, prompt, images, wantJson, fast, deep, tr) {
+  try { const o = await gemRead0(env, prompt, images, wantJson, fast, deep, tr); const m = String(o && o.model || ""); await provStat(env, m.indexOf("claude-haiku") === 0 ? "haiku" : m.indexOf("claude-opus") === 0 ? "opus" : m.indexOf("claude") === 0 ? "ant" : m.indexOf("gpt") === 0 ? "oai" : "gem", true); return o; }
   catch (e) { await provStat(env, "all_failed", false, e && e.message); throw e; }
 }
-async function gemRead0(env, prompt, images, wantJson, fast, deep) {
+async function gemRead0(env, prompt, images, wantJson, fast, deep, tr) {
+  /* owner 15 Dec: each step of a read is timed (tr) so a slow read is explained from evidence */ const tp = (w, t, r) => { try { if (tr) tr.push([w, Date.now() - t, String(r || "ok").slice(0, 60)]); } catch (e) { } };
   /* 8 Dec: «خله أساسي» — Claude (meta.ant_key) reads first; if it fails the Gemini keys/models then OpenAI follow */
-  let antErr = ""; try { const o = await antRead(env, prompt, images, wantJson, deep); if (o) return o; } catch (e) { antErr = " | ant " + String(e && e.message || e).slice(0, 120); await provStat(env, "ant", false, antErr); } /* owner 15 Dec: when Claude timed out, the Opus retry timed out too (8 of 10 today, 50 s each), so a read waited 100 s before Gemini — after a timeout go straight to Gemini */ if (antErr && !/timeout|aborted/i.test(antErr) && (!deep || deep === "fast")) { try { const o2 = await antRead(env, prompt, images, wantJson, true); if (o2) return o2; } catch (e) { await provStat(env, "opus", false, String(e && e.message || e)); } }
+  let antErr = "", ta = Date.now(); try { const o = await antRead(env, prompt, images, wantJson, deep); tp("ant", ta, o ? "ok" : "nokey"); if (o) return o; } catch (e) { antErr = " | ant " + String(e && e.message || e).slice(0, 120); tp("ant", ta, antErr); await provStat(env, "ant", false, antErr); } /* owner 15 Dec: when Claude timed out, the Opus retry timed out too (8 of 10 today, 50 s each), so a read waited 100 s before Gemini — after a timeout go straight to Gemini */ if (antErr && !/timeout|aborted/i.test(antErr) && (!deep || deep === "fast")) { const tb = Date.now(); try { const o2 = await antRead(env, prompt, images, wantJson, true); tp("opus", tb, "ok"); if (o2) return o2; } catch (e) { tp("opus", tb, e && e.message); await provStat(env, "opus", false, String(e && e.message || e)); } }
   const kr = await env.DB.prepare("SELECT v FROM meta WHERE k='gem_keys'").first();
   const keys = kr ? JSON.parse(kr.v) : []; if (!keys.length) throw Object.assign(new Error("no_keys"), { code: "unavailable" });
   const mr = await env.DB.prepare("SELECT v FROM meta WHERE k='gem_model'").first();
@@ -516,7 +517,7 @@ async function gemRead0(env, prompt, images, wantJson, fast, deep) {
   let lastErr = "", rate = false, start = Math.floor(Math.random() * keys.length);
   for (let mi = 0; mi < models.length; mi++) {
     for (let ki = 0; ki < keys.length; ki++) {
-      const key = keys[(start + ki) % keys.length];
+      const key = keys[(start + ki) % keys.length]; const tg = Date.now();
       try {
         let r = await fetch(GEM_G + "/models/" + models[mi] + ":generateContent", { method: "POST", headers: { "x-goog-api-key": key, "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(25000) });
         let t = await r.text();
@@ -529,8 +530,8 @@ async function gemRead0(env, prompt, images, wantJson, fast, deep) {
         let o; const c = txt.replace(/^\s*```(?:json)?/i, "").replace(/```\s*$/, "").trim();
         try { o = JSON.parse(c); } catch (e) { const a = c.indexOf("{"), b = c.lastIndexOf("}"); if (a >= 0 && b > a) { try { o = JSON.parse(c.slice(a, b + 1)); } catch (e2) {} } }
         if (o === undefined) { lastErr = "bad_json"; continue; }
-        return { json: o, model: models[mi] };
-      } catch (e) { if (e && e.stop) throw e; lastErr = String(e && e.message || e).slice(0, 120); }
+        tp("gem", tg, "ok"); return { json: o, model: models[mi] };
+      } catch (e) { tp("gem", tg, e && e.message); if (e && e.stop) throw e; lastErr = String(e && e.message || e).slice(0, 120); }
     }
   }
   /* 8 Dec: احتياط OpenAI — إذا فشلت كل مفاتيح جمناي ونماذجها يقرأ بمفتاح OpenAI (meta.oai_key) */
@@ -3101,8 +3102,9 @@ export default {
       }
       if (p === "/api/sample" && req.method === "POST") {
         const o = await req.json().catch(() => null); if (!o || typeof o.prompt !== "string") return json({ ok: false, code: "invalid_argument", err: "prompt" }, 400);
-        try { const r = await gemRead(env, o.prompt, Array.isArray(o.images) ? o.images : [], !!o.json, true, (o.tier === "deep" || o.tier === "fast") ? o.tier : false); await gemStat(env, true); return json({ ok: true, ...r }); }
-        catch (e) { await gemStat(env, false, e && e.message); const c = e && e.code || "unavailable"; return json({ ok: false, code: c, err: String(e && e.message || e).slice(0, 200) }, c === "rate_limited" ? 429 : 502); }
+        const tr = [], t0 = Date.now(), slog = async (ok) => { try { const k = "samp_log", x = await env.DB.prepare("SELECT v FROM meta WHERE k=?").bind(k).first(); const a = x ? JSON.parse(x.v) : []; a.push({ at: t0, ms: Date.now() - t0, n: (o.images || []).length, kb: Math.round((o.images || []).reduce((s, i) => s + String(i && i.b64 || "").length, 0) * 0.75 / 1024), tier: o.tier || "", ok, tr }); await env.DB.prepare("INSERT OR REPLACE INTO meta (k,v) VALUES (?,?)").bind(k, JSON.stringify(a.slice(-40))).run(); } catch (e) { } };
+        try { const r = await gemRead(env, o.prompt, Array.isArray(o.images) ? o.images : [], !!o.json, true, (o.tier === "deep" || o.tier === "fast") ? o.tier : false, tr); await gemStat(env, true); await slog(true); return json({ ok: true, ...r }); }
+        catch (e) { await slog(false); await gemStat(env, false, e && e.message); const c = e && e.code || "unavailable"; return json({ ok: false, code: c, err: String(e && e.message || e).slice(0, 200) }, c === "rate_limited" ? 429 : 502); }
       }
       return json({ ok: false, err: "not_found" }, 404);
     } catch (e) {
