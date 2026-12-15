@@ -585,9 +585,17 @@ async function antRead(env, prompt, images, wantJson, deep) {
 
 
 async function gemSelf(env) {
-  const f = await env.DB.prepare("SELECT v FROM meta WHERE k='gem_selftest'").first(); if (!f || ["1", "oai", "ant"].indexOf(f.v) < 0) return; const mode = f.v;
+  const f = await env.DB.prepare("SELECT v FROM meta WHERE k='gem_selftest'").first(); if (!f || ["1", "oai", "ant", "full"].indexOf(f.v) < 0) return; const mode = f.v;
   await env.DB.prepare("DELETE FROM meta WHERE k='gem_selftest'").run();
   let out = {};
+  /* 15 Dec: «full» — the whole live chain (gemRead, as /api/sample uses it) on the newest invoice with several photos and a full line-by-line prompt, with each step timed */
+  if (mode === "full") { try {
+    const row = await env.DB.prepare("SELECT id, json_extract(data,'$.photo') ph, json_extract(data,'$.amount') amt FROM docs WHERE col='ledger' AND json_extract(data,'$.type')='invoice' AND json_array_length(json_extract(data,'$.photo'))>=2 ORDER BY at DESC LIMIT 1").first();
+    const ids = JSON.parse(row.ph).slice(0, 4), SI = []; for (const id of ids) { const res = await getAsset(env, id); const buf = new Uint8Array(await res.arrayBuffer()); let bin = ""; for (let i = 0; i < buf.length; i += 8192) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 8192)); SI.push({ mime: res.headers.get("Content-Type") || "image/jpeg", b64: btoa(bin) }); }
+    const tr = [], t0 = Date.now(); const r = await gemRead(env, 'These photos are one supplier invoice (Arabic/English). Read it completely. Return ONLY JSON {"supplier":string,"invoiceNo":string,"date":string,"subtotal":number,"vat":number,"amount":number,"items":[{"name":string,"qty":number,"price":number,"total":number}]} with EVERY line item, exactly as printed.', SI, true, true, false, tr);
+    out = { mode, id: row.id, stored: row.amt, n: SI.length, kb: Math.round(SI.reduce((a, x) => a + x.b64.length, 0) * 0.75 / 1024), ms: Date.now() - t0, model: r.model, amount: r.json && r.json.amount, items: r.json && Array.isArray(r.json.items) ? r.json.items.length : -1, tr };
+  } catch (e) { out = { mode, err: String(e && e.message || e).slice(0, 300) }; }
+  await env.DB.prepare("INSERT OR REPLACE INTO meta (k,v) VALUES ('gem_selftest_res',?)").bind(JSON.stringify(out).slice(0, 3000)).run(); return; }
   try {
     const row = await env.DB.prepare("SELECT id, json_extract(data,'$.photo[0]') ph, json_extract(data,'$.ai.amount') amt, json_extract(data,'$.ai.name') nm FROM docs WHERE col='ledger' AND json_extract(data,'$.ai.amount')>100 AND json_extract(data,'$.ai.sumMatch')=1 AND json_extract(data,'$.photo[0]') IS NOT NULL ORDER BY at DESC LIMIT 1").first();
     const res = await getAsset(env, row.ph); const buf = new Uint8Array(await res.arrayBuffer()); let bin = ""; for (let i = 0; i < buf.length; i += 8192) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 8192));
