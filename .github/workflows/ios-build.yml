@@ -3,6 +3,8 @@ on:
   workflow_dispatch:
   push:
     paths: ['ios/**', '.github/workflows/ios-build.yml']
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: macos-latest
@@ -24,5 +26,12 @@ jobs:
           xcrun simctl launch "$UDID" com.istithkar.app
           sleep 40
           xcrun simctl io "$UDID" screenshot shot1.png
-      - uses: actions/upload-artifact@v4
-        with: { name: ios-shot, path: shot1.png }
+      - name: رفع اللقطة لفرع ios-shots
+        run: |
+          git config user.name ci; git config user.email ci@example.com
+          git checkout --orphan ios-shots
+          git rm -rf . -q
+          mkdir -p s && cp shot1.png s/shot1.png
+          git add s/shot1.png
+          git commit -q -m "لقطة المحاكي"
+          git push -f origin ios-shots
