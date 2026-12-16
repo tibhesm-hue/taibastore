@@ -12,6 +12,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: syntax check (a broken server file is never deployed)
+        run: for f in worker b push; do cp itqan/$f.js /tmp/$f.mjs; node --check /tmp/$f.mjs; done
       - run: node tools/deploy_itqan.mjs
         env:
           CF_TOKEN: ${{ secrets.CF_TOKEN }}
