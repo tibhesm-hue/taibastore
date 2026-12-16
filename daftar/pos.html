@@ -637,8 +637,8 @@ async function printInv(){let L=LASTINV;if(!L){L=await lastFromServer();if(!L){t
  /* owner 16 Dec («تاخذ ورق كبير ابيك تختصرها»): short receipt — header in two lines, one line per item (qty×price only when qty>1, no trailing zeros), total in one line, small QR beside «شكراً لتسوقكم», no number under the QR, 48 mm wide in the middle of the paper so nothing is cut */
  const pays=[["نقدي",L.cash],["شبكة",L.card],["تحويل",L.tr]].filter(x=>x[1]>0);const payLbl=L.aj?"آجل":pays.length===1?pays[0][0]:pays.length?"مختلط":"";
  const qn=v=>String(+(+v).toFixed(2));
- $("rc").innerHTML=`<div class="c b" style="font-size:12px">${esc(name)}</div>`
-  +(ME.vat&&SH.name?`<div class="c">${esc(SH.name)}</div>`:"")+(SH.addr?`<div class="c">${esc(SH.addr)}</div>`:"")
+ $("rc").innerHTML=`<div class="c b" style="font-size:13px">${esc(SH.name||"أسواق طيبة المركزية")}</div>`
+  +(SH.addr?`<div class="c">${esc(SH.addr)}</div>`:"")
   +(ME.vat&&SH.vat?`<div class="c">الرقم الضريبي: ${esc(SH.vat)}</div>`:"")
   +(ME.vat||L.ret?`<div class="c b">${L.ret?"إشعار دائن (مرتجع)":"فاتورة ضريبية مبسطة"}</div>`:"")
   +`<div class="hd"><span>${L.ret?"مرتجع":"فاتورة"} <b>${(L.ret?"R":"")+fmtNo(L.no)}</b>${L.ret?" عن "+fmtNo(L.refNo):""}</span><span dir="ltr">${ds} ${tm}</span></div>`
