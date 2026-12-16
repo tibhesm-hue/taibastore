@@ -46,6 +46,7 @@ async function api(route) {
   if (!a) return route.fulfill({ status: 200, headers: H, body: JSON.stringify({ ok: true, itq: true, au: true, v: 15 }) });
   if (a === 'uperr') { S.uperr.push(String(body.msg || '').slice(0, 120)); return route.fulfill({ status: 200, headers: H, body: '{"ok":true}' }); }
   if (a === 'upi' || a === 'kuse') return route.fulfill({ status: 200, headers: H, body: '{"ok":true}' });
+  if (S.fn) { const r2 = S.fn(a, body); if (r2 !== undefined) return route.fulfill({ status: 200, headers: H, body: JSON.stringify(r2) }); }
   const r = S.mock[a];
   return route.fulfill({ status: 200, headers: H, body: JSON.stringify(r !== undefined ? r : { ok: false, err: 'mock' }) });
 }
@@ -55,7 +56,7 @@ async function make(b) {
   const dv = { ...devices['iPhone 14'] }; if (ENGINE === chromium) delete dv.defaultBrowserType;
   const ctx = await b.newContext({ ...dv, locale: 'ar-SA', serviceWorkers: 'block' });
   await ctx.route('**/*', r => r.abort()); await ctx.route('https://tibhesm-hue.github.io/**', site); await ctx.route('https://itqan.w-f-almateq.workers.dev/**', api);
-  await ctx.addInitScript("try{localStorage.setItem('itqAuth',JSON.stringify({e:'t@x.co',h:'abc'}))}catch(e){}");
+  await ctx.addInitScript("try{localStorage.setItem('itqAuth',JSON.stringify({e:'t@x.co',h:'abc'}));localStorage.setItem('itqchok|t@x.co','1')}catch(e){}");
   const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', e => errs.push(String(e).slice(0, 160)));
   open.add(ctx); await pg.goto(URL0, { waitUntil: 'domcontentloaded' }); await pg.waitForTimeout(5000);
   return { ctx, pg, errs };
@@ -72,7 +73,8 @@ const BTN = '#tbox audio[data-ilp] + div > button';
 const res = {};
 const ev = (pg, fn, arg) => pg.evaluate('(' + fn + ')(' + (arg === undefined ? '' : JSON.stringify(arg)) + ')');
 const open = new Set();
-async function T(name, fn) { const t0 = Date.now(); try { res[name] = await fn(); } catch (e) { res[name] = { FAILED: String(e && e.message || e).slice(0, 300) }; } for (const c of open) { try { await c.close(); } catch (e) { } } open.clear(); res[name] = { ...(res[name] || {}), sec: Math.round((Date.now() - t0) / 1000) }; console.log('DONE ' + name + ' ' + JSON.stringify(res[name])); }
+const ONLY = (process.argv.find(x => x.startsWith('--only=')) || '').slice(7);
+async function T(name, fn) { if (ONLY && !name.startsWith(ONLY)) return; const t0 = Date.now(); try { res[name] = await fn(); } catch (e) { res[name] = { FAILED: String(e && e.message || e).slice(0, 300) }; } for (const c of open) { try { await c.close(); } catch (e) { } } open.clear(); res[name] = { ...(res[name] || {}), sec: Math.round((Date.now() - t0) / 1000) }; console.log('DONE ' + name + ' ' + JSON.stringify(res[name])); }
 const b = await ENGINE.launch();
 async function listenPage(x) { S.mock = { tjgr: { ok: true }, tjals: { ok: true, rows: [] } }; S.reqs = []; const o = await make(b); o.box = await ev(o.pg, SETUP, x || 'long'); await o.pg.waitForTimeout(700); return o; }
 await T('info', async () => { const o = await make(b); const r = await o.pg.evaluate(() => ({ ua: navigator.userAgent.slice(0, 140), ver: (document.body.innerText.match(/ن\d{3}/) || [''])[0], vib: typeof navigator.vibrate, push: 'PushManager' in window, notif: 'Notification' in window, ach: !!window.ITQACH, ch: !!(window.ITQCH && ITQCH.sendSafe), cl: !!window.ITQCL })); r.errs = o.errs.slice(0, 5); await o.ctx.close(); return r; });
@@ -115,6 +117,46 @@ for (const touch of [false, true]) {
     const r = { before: pre, callScreen: shown, ringing1: s1, ringing2: s2, log: lg, afterReject: after, errs: o.errs.slice(0, 3) }; await o.ctx.close(); return r;
   });
 }
+
+// المحادثات بالتصميم الجديد: القائمة، داخل المحادثة، الكتابة والإرسال، ومقاسات الشاشة
+await T('chat_new_design', async () => {
+  const NOW = Date.now(), M = (i, nm, rl, gd, t, me, mins, im) => ({ id: i, nm, rl, gd, t, at: NOW - 60000 * mins, me: me ? 1 : 0, ...(im ? { img: im } : {}) });
+  const PX = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  const base = [M(31, 'مشرفة مجمع آمنة', 'c', 'f', 'السلام عليكم، موعد اختبار الأسبوع يوم الخميس بإذن الله', 0, 1560), M(32, 'وتين', '', '', 'وعليكم السلام، إن شاء الله', 0, 1500), M(33, 'محمد', '', 'm', 'متى يبدأ الاختبار؟', 1, 1440), M(42, 'سعد', '', 'm', 'ما شاء الله تبارك الله', 0, 30), M(43, 'معلمة حلقة إيمان', 't', 'f', 'بارك الله فيكم، لا تنسوا مراجعة اليوم', 0, 22), M(44, 'محمد', '', 'm', 'إن شاء الله يا أستاذة', 1, 20), M(45, 'عبدالرحمن', '', 'm', 'تم إرسال الإنجاز ✅', 0, 3)];
+  for (let i = 0; i < 30; i++) base.unshift(M(1 + i, 'طالب ' + (i % 5), '', 'm', 'رسالة قديمة رقم ' + i, i % 6 === 0, 3000 - i));
+  const extra = [], sent = [];
+  S.fn = (a, body) => {
+    if (a === 'chls') return { ok: true, now: NOW, L: [{ g: 'TJM', n: 'المتنافسين', uc: 3, mx: 45, k: 'c', lt: { nm: 'عبدالرحمن', t: 'تم إرسال الإنجاز ✅', at: NOW - 180000 } }, { g: 'SPGTC2', n: 'حلقة إيمان', uc: 0, mx: 20, k: 'h', lt: { nm: 'معلمة الحلقة', t: 'موعدنا بعد العصر', at: NOW - 3600000 * 3 } }, { g: 'DM0A48A6BD80', n: 'معلمة حلقة إيمان', uc: 1, mx: 12, k: 'd', rl: 't', sub: 'حلقة إيمان', lt: { nm: '', t: '📷 صورة', at: NOW - 3600000 * 5 } }] };
+    if (a === 'chget') { let Ms = base.concat(extra); const af = +body.af || 0; if (af) Ms = Ms.filter(m => m.id > af); return { ok: true, now: Date.now(), M: Ms, n: 'المتنافسين', tn: '', tg: '', mc: 12, mod: 0, lk: 0, mu: 0, rp: 0, my: { rl: '', nm: 'محمد', gd: 'm' }, cmp: 1, sub: '', rc: { 33: [11, 11], 44: [11, 6] }, tot: 11, on: 3, onok: 1, oat: NOW, ty: [] }; }
+    if (a === 'chsend') { sent.push(body.t); const id = 900 + sent.length; extra.push(M(id, 'محمد', '', 'm', body.t || '', 1, 0)); return { ok: true, id, at: Date.now() }; }
+    if (a === 'chty' || a === 'clpoll') return { ok: true };
+    return undefined;
+  };
+  const o = await make(b), pg = o.pg, out = {};
+  const GEO = `()=>{var f=document.querySelector('[data-chfr]'),v=document.getElementById('itqver').getBoundingClientRect(),n=document.getElementById('bnav').getBoundingClientRect(),r=f?f.getBoundingClientRect():null,c=document.getElementById('chin'),cr=c?c.getBoundingClientRect():null;return {verBottom:Math.round(v.bottom),frameTop:r?Math.round(r.top):null,frameBottom:r?Math.round(r.bottom):null,navTop:Math.round(n.top),boxBottom:cr?Math.round(cr.bottom):null,docW:document.documentElement.scrollWidth,vw:innerWidth,vh:innerHeight}}`;
+  const shot = async n => { try { const buf = await pg.screenshot({ type: 'jpeg', quality: 50, scale: 'css' }); console.log('SHOT ' + n + ' ' + buf.toString('base64')); } catch (e) { console.log('SHOTERR ' + n + ' ' + String(e.message).slice(0, 80)); } };
+  await ev(pg, `()=>ITQCH.open('*')`); await pg.waitForTimeout(2000);
+  out.list = await ev(pg, `()=>[].map.call(document.querySelectorAll('[data-chfr] [data-chg]'),function(b){return b.innerText.replace(/\\s+/g,' ').slice(0,40)})`); out.listGeo = await ev(pg, GEO); await shot('list');
+  await pg.locator('[data-chfr] [data-chg="TJM"]').click(); await pg.waitForTimeout(2500);
+  out.chatGeo = await ev(pg, GEO);
+  out.sides = await ev(pg, `()=>[].map.call(document.querySelectorAll('#chm [data-chm]'),function(d){var r=d.getBoundingClientRect();return d.getAttribute('data-chm')+(r.left<innerWidth-r.right?'L':'R')}).slice(-7).join(' ')`);
+  out.atEnd = await ev(pg, `()=>{var m=document.getElementById('chm');return Math.round(m.scrollHeight-m.scrollTop-m.clientHeight)}`); await shot('chat');
+  await pg.locator('#chta').click(); await pg.keyboard.type('محمد'); await pg.waitForTimeout(9000);
+  out.afterPolls = await ev(pg, `()=>[document.getElementById('chta').value,document.activeElement&&document.activeElement.id]`);
+  await pg.locator('[data-chs]').click(); await pg.waitForTimeout(1500); await pg.keyboard.type('سلام'); await pg.waitForTimeout(600); await pg.locator('[data-chs]').click(); await pg.waitForTimeout(3000);
+  out.sent = sent.slice(); out.boxAfter = await ev(pg, `()=>[document.getElementById('chta').value,document.activeElement&&document.activeElement.id]`);
+  out.lastBubble = await ev(pg, `()=>{var L=document.querySelectorAll('#chm [data-chm]');var l=L[L.length-1],c=document.getElementById('chin').getBoundingClientRect(),r=l.getBoundingClientRect();return {t:l.innerText.replace(/\\s+/g,' ').slice(0,30),visible:r.bottom<=c.top+1&&r.top>=0}}`);
+  // قراءة القديم ثم وصول رسالة: لا يُسحب لآخر المحادثة
+  // محاكاة سحب القارئ للأعلى بإصبعه (محرّك سفاري للجوال لا يدعم عجلة الفأرة في الفحص)
+  await ev(pg, `()=>{var m=document.getElementById('chm');m.dispatchEvent(new Event('touchstart'));m.dispatchEvent(new Event('touchmove'));m.scrollTop=Math.max(0,m.scrollTop-900)}`); await pg.waitForTimeout(800);
+  const s0 = await ev(pg, `()=>Math.round(document.getElementById('chm').scrollTop)`);
+  extra.push(M(990, 'سعد', '', 'm', 'رسالة جديدة وأنا أقرأ القديم', 0, 0)); await pg.waitForTimeout(6500);
+  out.readingOld = { before: s0, after: await ev(pg, `()=>Math.round(document.getElementById('chm').scrollTop)`), arrived: await ev(pg, `()=>!!document.querySelector('[data-chm="990"]')`) };
+  // السهم يرجع للقائمة
+  await pg.locator('#chbody [data-chbk]').click(); await pg.waitForTimeout(900);
+  out.arrow = await ev(pg, `()=>[ITQCH.cur(),!!document.querySelector('[data-chnew]')]`);
+  out.errs = o.errs.slice(0, 4); S.fn = null; await o.ctx.close(); return out;
+});
 await b.close();
 console.log('RESULT ' + JSON.stringify(res, null, 1));
 process.exit(0);
