@@ -16,6 +16,7 @@ import androidx.core.app.ActivityCompat
 class MainActivity : Activity() {
     companion object {
         @Volatile private var cur: MainActivity? = null
+        fun hangJs() { val a = cur ?: return; a.runOnUiThread { try { a.web.evaluateJavascript("window.ITQCL&&ITQCL.hang&&ITQCL.hang()", null) } catch (e: Throwable) {} } }
         fun onTok(t: String) { val a = cur ?: return; a.runOnUiThread { try { a.web.evaluateJavascript("window.__fcmTok&&__fcmTok(" + org.json.JSONObject.quote(t) + ")", null) } catch (e: Throwable) {} } }
     }
     private lateinit var web: WebView
@@ -26,6 +27,9 @@ class MainActivity : Activity() {
         /* 13 Dec owner («انقله»): نموذج المتابعة الحية بمحرّك الأندرويد (Ort.kt)؛ النتيجة ترجع للصفحة بـ __ortCb */
         /* 17 Dec owner: رمز الجهاز من فايربيس، تسجّله الصفحة في الخادم ليصل رنين الاتصال والرسائل والتطبيق مقفل */
         @JavascriptInterface fun fcmTok(): String = Push.tok(this@MainActivity)
+        /* 17 Dec owner: المكالمة تبقى شغّالة خارج البرنامج، مع إشعار ثابت فيه «إنهاء المكالمة» */
+        @JavascriptInterface fun callOn(nm: String) { CallService.on(this@MainActivity, nm.take(40)) }
+        @JavascriptInterface fun callOff() { CallService.off(this@MainActivity) }
         @JavascriptInterface fun ortOk(): Boolean = true
         @JavascriptInterface fun ortMulti(): Boolean = true
         @JavascriptInterface fun appVer(): Long = Updater.cur(this@MainActivity)
@@ -181,7 +185,7 @@ class MainActivity : Activity() {
     }
 
     override fun onPause() { super.onPause(); Push.visible = false }
-    override fun onDestroy() { if (cur === this) cur = null; super.onDestroy() }
+    override fun onDestroy() { if (cur === this) cur = null; CallService.off(this); super.onDestroy() }
     override fun onResume() { super.onResume(); Push.visible = true; Push.cancelCall(this); Scheduler.schedule(this); PrayerWidget.refresh(this); Updater.check(this) }
     @Deprecated("back") override fun onBackPressed() { if (web.canGoBack()) web.goBack() else super.onBackPressed() }
 
