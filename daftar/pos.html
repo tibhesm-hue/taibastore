@@ -651,6 +651,10 @@ async function printInv(){let L=LASTINV;if(!L){L=await lastFromServer();if(!L){t
  try{const R=$("rc"),o=R.getAttribute("style")||"";R.setAttribute("style","display:block;position:absolute;visibility:hidden;left:0;top:0");const hmm=Math.ceil(R.getBoundingClientRect().height/3.7795)+4;R.setAttribute("style",o);let st=$("pgsz");if(!st){st=document.createElement("style");st.id="pgsz";document.head.appendChild(st)}st.textContent="@page{size:58mm "+Math.max(40,hmm)+"mm;margin:0}"}catch(e){}
  setTimeout(()=>window.print(),80)}
 $("prnBtn").onclick=printInv;
+/* owner 16 Dec («خلها يتحمل تلقائيا»): every minute the page asks whether a newer version is published; it reloads itself only when the cashier is idle — empty cart, no payment window, no return or camera open, not saving, and no touch or typing for a minute — so no sale in progress is lost */
+(function(){let la=Date.now();["pointerdown","keydown","input"].forEach(e=>addEventListener(e,()=>{la=Date.now()},true));
+ setInterval(async()=>{try{if(!window.POSV||!navigator.onLine)return;const r=await fetch("/api/pos/ver",{cache:"no-store",credentials:"same-origin"});const j=await r.json();if(!j.ok||!j.v||j.v===window.POSV)return;
+  if(cart.length||PAYOPEN||camOn||RINV||saving||Date.now()-la<60000)return;if($("retBox")&&$("retBox").style.display==="block")return;location.reload()}catch(e){}},60000)})();
 
 // camera: live reading (BarcodeDetector where the browser has it, otherwise ZXing)
 let stream=null,camOn=false,lastScan={c:"",t:0},zx=null;

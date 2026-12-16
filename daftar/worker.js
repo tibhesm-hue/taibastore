@@ -1617,7 +1617,9 @@ async function shRecHeal(env, c, cid, u) {
 async function posCurGet(env) { const r = await env.DB.prepare("SELECT v FROM meta WHERE k='pos_curcust'").first(); if (!r) return null; try { const d = JSON.parse(r.v); return Date.now() - d.at < 18e5 ? d : null; } catch (e) { return null; } }
 async function posCurSet(env, id, name) { if (!id) { await env.DB.prepare("DELETE FROM meta WHERE k='pos_curcust'").run(); return; } await env.DB.prepare("INSERT OR REPLACE INTO meta (k,v) VALUES ('pos_curcust',?)").bind(JSON.stringify({ id, name, at: Date.now() })).run(); }
 async function posStrict(env) { const r = await env.DB.prepare("SELECT v FROM meta WHERE k='pos_strict'").first(); return !!(r && r.v === "1"); }
+let POSVER = null;
 async function posApi(env, req, me, p, q) {
+  if (p === "/api/pos/ver") { if (!POSVER || Date.now() - POSVER.t > 60000) { const r = await pub("/pos.html"); if (r) POSVER = { t: Date.now(), v: (await sha(await r.text())).slice(0, 16) }; } return json({ ok: !!POSVER, v: POSVER ? POSVER.v : "" }); }
   let br = await posBrOf(env, me);
   /* owner 30 Nov: the branch follows the shift the cashier opened (he picks sales or delivery when he opens), not the account */
   const sc0 = await posShiftCur(env, me.email); if (sc0 && POS_BR[sc0.br]) br = sc0.br;
@@ -2788,7 +2790,10 @@ export default {
       if (p === "/pos/") {
         const pm = (me && me.owner && me.pinOk) ? me : await posWho(req, env);
         if (!pm) return new Response(POS_LOGIN_HTML, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
-        const pr = await pub("/pos.html"); if (pr) pr.headers.set("Cache-Control", "no-store"); return pr || new Response("not found", { status: 404 });
+        const pr = await pub("/pos.html"); if (!pr) return new Response("not found", { status: 404 });
+        /* owner 16 Dec («خلها يتحمل تلقائيا»): the page carries its own version so it can reload itself when a newer one is published */
+        const pt = await pr.text(), pv = (await sha(pt)).slice(0, 16);
+        return new Response(pt.replace("</head>", "<script>window.POSV='" + pv + "'</script></head>"), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
       }
       if (p === "/" || p === "/app/") {
         if (!me) return Response.redirect(PUB + "/g.html", 302);
