@@ -14,12 +14,18 @@ import android.webkit.*
 import androidx.core.app.ActivityCompat
 
 class MainActivity : Activity() {
+    companion object {
+        @Volatile private var cur: MainActivity? = null
+        fun onTok(t: String) { val a = cur ?: return; a.runOnUiThread { try { a.web.evaluateJavascript("window.__fcmTok&&__fcmTok(" + org.json.JSONObject.quote(t) + ")", null) } catch (e: Throwable) {} } }
+    }
     private lateinit var web: WebView
     private fun ortCb(id: String, res: String) { runOnUiThread { try { web.evaluateJavascript("window.__ortCb&&__ortCb(" + org.json.JSONObject.quote(id) + "," + org.json.JSONObject.quote(res) + ")", null) } catch (e: Throwable) {} } }
     private val URL = "https://tibhesm-hue.github.io/taibastore/itqan/"
 
     inner class Bridge {
         /* 13 Dec owner («انقله»): نموذج المتابعة الحية بمحرّك الأندرويد (Ort.kt)؛ النتيجة ترجع للصفحة بـ __ortCb */
+        /* 17 Dec owner: رمز الجهاز من فايربيس، تسجّله الصفحة في الخادم ليصل رنين الاتصال والرسائل والتطبيق مقفل */
+        @JavascriptInterface fun fcmTok(): String = Push.tok(this@MainActivity)
         @JavascriptInterface fun ortOk(): Boolean = true
         @JavascriptInterface fun ortMulti(): Boolean = true
         @JavascriptInterface fun appVer(): Long = Updater.cur(this@MainActivity)
@@ -96,6 +102,9 @@ class MainActivity : Activity() {
         val prev = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { t, e -> try { getSharedPreferences("crash", 0).edit().putString("c", (t.name + " " + android.util.Log.getStackTraceString(e)).take(1500)).commit() } catch (x: Throwable) {}; prev?.uncaughtException(t, e) }
         Notifier.channels(this)
+        cur = this
+        App.init(this)
+        try { com.google.firebase.messaging.FirebaseMessaging.getInstance().token.addOnSuccessListener { t -> if (!t.isNullOrEmpty()) Push.saveTok(this, t) } } catch (e: Throwable) {}
         val need = ArrayList<String>()
         for (p in listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.RECORD_AUDIO)) if (checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) need.add(p)
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) need.add(Manifest.permission.POST_NOTIFICATIONS)
@@ -171,7 +180,9 @@ class MainActivity : Activity() {
         askExact()
     }
 
-    override fun onResume() { super.onResume(); Scheduler.schedule(this); PrayerWidget.refresh(this); Updater.check(this) }
+    override fun onPause() { super.onPause(); Push.visible = false }
+    override fun onDestroy() { if (cur === this) cur = null; super.onDestroy() }
+    override fun onResume() { super.onResume(); Push.visible = true; Push.cancelCall(this); Scheduler.schedule(this); PrayerWidget.refresh(this); Updater.check(this) }
     @Deprecated("back") override fun onBackPressed() { if (web.canGoBack()) web.goBack() else super.onBackPressed() }
 
     /* 11 Dec owner («الأزرار ما راحت»): داخل المصحف تختفي أزرار الجوال (الرجوع والرئيسية) وشريط الحالة، وتظهر مؤقتاً إذا سحب من الحافة */
