@@ -2,6 +2,7 @@ import UIKit
 import WebKit
 import WidgetKit
 import AVFoundation
+import AudioToolbox
 
 /// يفتح استذكار نفسه (الصفحة الحية) داخل إطار التطبيق؛ كل تحديث للصفحة يصل التطبيق دون إعادة نشر.
 final class WebViewController: UIViewController, WKUIDelegate, WKNavigationDelegate, WKScriptMessageHandler {
@@ -48,7 +49,9 @@ final class WebViewController: UIViewController, WKUIDelegate, WKNavigationDeleg
     (function(){function P(m,a){try{webkit.messageHandlers.ios.postMessage({m:m,a:a})}catch(e){}}
     window.AndroidPrayer={sync:function(j){P("sync",String(j))},keepOn:function(b){P("keepOn",!!b)},autoRotate:function(){},clearGo:function(){},
     shareText:function(t){P("shareText",String(t));return true},shareImage:function(b,n){P("shareImage",String(b));return true},shareWa:function(b,n){P("shareImage",String(b));return true},
-    test:function(){P("test",1)}}})();
+    test:function(){P("test",1)}};
+    /* الاهتزاز (رنين المكالمة وتنبيه الخطأ): صفحات الآيفون لا تملك دالة الاهتزاز، فيقوم بها التطبيق نفسه */
+    try{if(!navigator.vibrate)navigator.vibrate=function(p){var ms=Array.isArray(p)?(+p[0]||0):(+p||0);if(ms>0)P("vib",ms);return true}}catch(e){}})();
     """
 
     func userContentController(_ ucc: WKUserContentController, didReceive message: WKScriptMessage) {
@@ -57,6 +60,9 @@ final class WebViewController: UIViewController, WKUIDelegate, WKNavigationDeleg
         case "sync": if let j = b["a"] as? String { Prefs.save(j); Notifier.schedule(); WidgetCenter.shared.reloadAllTimelines() }
         case "keepOn": UIApplication.shared.isIdleTimerDisabled = (b["a"] as? Bool) ?? false
         case "test": Notifier.test()
+        case "vib":
+            let ms = (b["a"] as? Double) ?? Double((b["a"] as? Int) ?? 0)
+            if ms >= 300 { AudioServicesPlaySystemSound(kSystemSoundID_Vibrate) } else if ms > 0 { UIImpactFeedbackGenerator(style: .medium).impactOccurred() }
         case "shareText": if let t = b["a"] as? String { share([t]) }
         case "shareImage":
             if let s = b["a"] as? String, let r = s.range(of: ","), let d = Data(base64Encoded: String(s[r.upperBound...])), let im = UIImage(data: d) { share([im]) }

@@ -14,7 +14,8 @@
 <key>UILaunchScreen</key><dict/>
 <key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>
 <key>UISupportedInterfaceOrientations~ipad</key><array><string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationPortraitUpsideDown</string><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>
-<key>NSMicrophoneUsageDescription</key><string>يحتاج استذكار الميكروفون لتسجيل قراءتك وتصحيحها.</string>
+<key>NSMicrophoneUsageDescription</key><string>يحتاج استذكار الميكروفون لتسجيل قراءتك وتصحيحها، وللمكالمة الصوتية مع معلمك للتسميع.</string>
+<key>UIBackgroundModes</key><array><string>audio</string></array>
 <key>NSLocationWhenInUseUsageDescription</key><string>يحتاج استذكار موقعك لحساب أوقات الصلاة في مدينتك.</string>
 <key>NSPhotoLibraryAddUsageDescription</key><string>لحفظ صورة إنجازك في جوالك.</string>
 <key>LSApplicationQueriesSchemes</key><array><string>whatsapp</string></array>
