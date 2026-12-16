@@ -1,0 +1,2 @@
+IOSurfaceClientSetSurfaceNotify failed e00002c7
+RENDER done /Users/runner/Library/Developer/CoreSimulator/Devices/3A3833F0-9ECC-41F1-AACC-C86662581AFB/data/Containers/Data/Application/585CBAE3-3641-44E5-BA4E-B09F46AEBF72/Documents
