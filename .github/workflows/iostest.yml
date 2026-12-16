@@ -10,11 +10,19 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: npm i --no-save playwright && npx playwright install --with-deps webkit
-      - run: node tools/iostest/t.mjs
+      - name: مقطع بصيغة آيفون (m4a) للفحص على ماك
+        run: |
+          node tools/iostest/t2.mjs --gen
+          if command -v afconvert >/dev/null 2>&1; then afconvert -f m4af -d aac /tmp/t40.wav /tmp/t40.m4a && ls -l /tmp/t40.m4a; fi
+      - name: الاستماع للتسجيلات ونغمة الرنين على محرّك سفاري
+        run: node tools/iostest/t2.mjs
+      - name: الاستماع بلا نت
+        if: always()
+        run: node tools/iostest/t.mjs
