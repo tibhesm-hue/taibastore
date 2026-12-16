@@ -1619,7 +1619,7 @@ async function posCurSet(env, id, name) { if (!id) { await env.DB.prepare("DELET
 async function posStrict(env) { const r = await env.DB.prepare("SELECT v FROM meta WHERE k='pos_strict'").first(); return !!(r && r.v === "1"); }
 let POSVER = null;
 async function posApi(env, req, me, p, q) {
-  if (p === "/api/pos/ver") { if (!POSVER || Date.now() - POSVER.t > 60000) { const r = await pub("/pos.html"); if (r) POSVER = { t: Date.now(), v: (await sha(await r.text())).slice(0, 16) }; } return json({ ok: !!POSVER, v: POSVER ? POSVER.v : "" }); }
+  if (p === "/api/pos/ver") { if (!POSVER || Date.now() - POSVER.t > 60000) { const r = await pub("/pos.html"); if (r) POSVER = { t: Date.now(), v: (await sha(await r.text())).slice(0, 16) }; } /* 16 Dec: which version each POS device runs is recorded (meta.posver_log), so «did the cashier get the fix» is read from the record, not asked */ try { const cv = String(q.get("v") || "old").slice(0, 16), r0 = await env.DB.prepare("SELECT v FROM meta WHERE k='posver_log'").first(), L = r0 ? JSON.parse(r0.v) : {}, e = L[me.email]; if (!e || e.v !== cv || Date.now() - e.at > 180000) { L[me.email] = { v: cv, at: Date.now(), cur: POSVER ? POSVER.v : "" }; await env.DB.prepare("INSERT OR REPLACE INTO meta (k,v) VALUES ('posver_log',?)").bind(JSON.stringify(L)).run(); } } catch (e) { } return json({ ok: !!POSVER, v: POSVER ? POSVER.v : "" }); }
   let br = await posBrOf(env, me);
   /* owner 30 Nov: the branch follows the shift the cashier opened (he picks sales or delivery when he opens), not the account */
   const sc0 = await posShiftCur(env, me.email); if (sc0 && POS_BR[sc0.br]) br = sc0.br;
