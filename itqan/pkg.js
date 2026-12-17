@@ -67,13 +67,13 @@ function twNeed(o){var s0=st()||{},i=twInfo(o);if(!o||!o.tw)return Promise.resol
 function twMark(o){try{var s1=st()||{},i=twInfo(o);s1.tw=1;if(i)s1.twT=i.tier;sset(s1)}catch(e){}}
 /* يضمن وجود نموذج التصحيح. متصفح الجوال والآيفون من البرنامج الرئيسي (twDirect): ينزل ملف النموذج نفسه ويُحفظ كأي ملف، بلا تشغيل المحرّك في الصفحة (كان يُشغَّل النموذج كاملاً في ذاكرة الصفحة لمجرد حفظه). وفي صفحة التسجيل ينتظر محرّك الصفحة نفسه، ثم يتحقق أن النموذج صار محفوظاً فعلاً. وتطبيق الأندرويد: يحمّله محرّك التطبيق */
 function twFile(tier){var m=TWM[tier];return [B+"rec/tw/v3/models/"+m[0]+"/1/model.onnx",0,m[1]]}
-function twGet(o,pg){var i=twInfo(o);pg=pg||function(){};
+function twGet(o,pg){var i=twInfo(o);pg=pg||function(){};/* شبكة أمان: محرّك لا يرد أبداً لا يُبقي الحزمة «تنزّل» إلى الأبد (20 دقيقة) */var tw1=function(){return new Promise(function(res,rej){var t=setTimeout(function(){rej(new Error("tw timeout"))},1200000);o.tw(pg).then(function(h){clearTimeout(t);res(h)},function(e){clearTimeout(t);rej(e)})})};
  var direct=function(){return getOne(twFile(i.tier),false).then(function(r){if(r.bad)throw new Error(r.bad);pg(1);return "web"})};
  if(i&&!i.nat){if(o.twDirect)return twHas(i.tier).then(function(h){if(h){pg(1);return "kept"}return direct()});
   var sure=function(h){return twHas(i.tier).then(function(ok){return ok?h:direct().then(function(){return h})})};
   /* متصفح لا يقدر يشغّل المحرّك (قديم): ملف النموذج ينزل ويُحفظ والحزمة تكتمل، ولا يبقى مربع «توقف التنزيل» يعود في كل فتح */
-  return o.tw(pg).then(sure,function(){return sure("noeng")})}
- return o.tw(pg)}
+  return tw1().then(sure,function(){return sure("noeng")})}
+ return tw1()}
 /* ===== صفحة واحدة تنزّل والأخرى تنتظرها (قفل المتصفح إن وُجد)؛ وإن توقف تقدّم الأخرى 25 ثانية تكمل هذه بنفسها ===== */
 function shareP(){try{var n=Date.now();if(n-(S.spt||0)<1000)return;S.spt=n;localStorage.setItem(PK,JSON.stringify({t:n,p:S.p}))}catch(e){}}
 function withLock(fn){var L=null;try{L=navigator.locks&&navigator.locks.request?navigator.locks:null}catch(e){}if(!L)return fn();
