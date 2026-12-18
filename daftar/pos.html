@@ -127,7 +127,7 @@ tr.last td{background:#f0fdf4}
   <div id="scDone" style="display:none"><div style="font-size:20px;font-weight:600;color:#15803d;margin-bottom:8px">✓ سلّمت الوردية</div>
   <div style="font-size:17px;margin-bottom:12px">افتح <b>الدفتر من جوالك</b>: خذ فلوسك وعدّها، واكتب «النقد المتروك» في الموازنة.</div>
   <div style="background:#efede6;border-radius:12px;padding:12px;font-size:16px">الكاشير اللي بعدك: سجّل دخولك باسمك، وتنفتح ورديتك على طول.</div>
-  <a href="/poslogout" class="save" style="display:block;text-align:center;line-height:52px;text-decoration:none;color:#fff;margin-top:12px">دخول الكاشير التالي</a>
+  <a href="/poslogout" id="scNext" class="save" style="display:block;text-align:center;line-height:52px;text-decoration:none;color:#fff;margin-top:12px">دخول الكاشير التالي</a>
   <div style="color:#5c6b78;margin-top:10px" id="scSum"></div></div>
   <div class="err" id="scErr"></div>
  </div></div>
@@ -546,7 +546,7 @@ function pendShow(){const n=Q().length;$("pend").textContent=n?("فواتير ب
 async function flush(){if(flush.busy)return;const a=Q();if(!a.length)return;flush.busy=true;let k=0,closed=false;
  /* in order: a return never goes before its sale, the shift close goes last; the first network failure stops the round */
  try{for(;k<a.length;k++){const s=a[k];let j;if(!s.type&&Date.now()-(+s.at||0)<8000)break;
-  try{if(s.type==="close"&&s.em&&ME&&s.em!==ME.email)j={ok:false,err:"stale"};else if(s.type==="close")j=await api("/api/pos/shift/close",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.assign(s.left!=null?{left:s.left,all:!!s.all}:{v2:1},{sh:s.sh,dev:posDev()}))});
+  try{if(s.type==="close"&&s.em&&ME&&s.em!==ME.email){toast("فيه تسليم وردية معلّق لحساب ثاني على هذا الجهاز ما وصل الدفتر — بلّغ المالك",9000);try{api("/api/pos/void",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({cid:("clq"+s.at).slice(0,40),at:s.at,kind:"clr",lines:[["0","(تسليم وردية معلّق لم يصل الدفتر: "+s.em+")",0,1]]})}).catch(()=>{})}catch(e){}j={ok:false,err:"stale"}}else if(s.type==="close")j=await api("/api/pos/shift/close",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.assign(s.left!=null?{left:s.left,all:!!s.all}:{v2:1},{sh:s.sh,dev:posDev()}))});
    else if(s.type==="ret")j=await api("/api/pos/ret",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(s)});
    else j=await api("/api/pos/sale",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(s)})}catch(e){break}
   /* 29 Nov: a queued handover refused because the cashier before has not balanced yet must not hold the invoices behind it */
@@ -878,7 +878,10 @@ let SCM="";document.addEventListener("click",e=>{const b=e.target.closest&&e.tar
 function scLeftVal(){const v=String($("scLeft").value||"").replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[٫,]/g,".").trim();const n=parseFloat(v);return v!==""&&n>=0&&n<1e7?Math.round(n*100)/100:null}
 /* owner 27 Nov: handover is just «تسليم الدرج»; the cash he leaves is written later, in the phone balance */
 $("scGo").onclick=async()=>{if(!confirm("هل أنت متأكد من تسليم الدرج وإقفال الوردية؟"))return;const LB=JSON.stringify({v2:1,sh:SHIFT&&SHIFT.id||undefined,dev:posDev()});
- if(Q().length||!navigator.onLine){if(!Q().some(x=>x.type==="close"))setQ(Q().concat([{type:"close",at:Date.now(),v2:1,sh:SHIFT&&SHIFT.id||undefined,em:ME.email}]));$("scErr").textContent="";$("scAsk").style.display="none";$("scDone").style.display="";$("scSum").textContent="انحفظ التسليم في الجهاز — يُرسل أول ما يرجع النت، وبعدها يسجّل خروجك";flush();return}
+ /* owner 18 Dec («سكرت الحساب ما طلع لي موازنة»، فوزي 21:06): the handover was only kept in the device's queue (the last invoice was still in it), the next cashier pressed «دخول الكاشير التالي» 19 s later, and the queued handover was then dropped as another account's — فوزي's shift stayed open and أحمد was shown the float of the shift before. Now the handover first waits for the invoices to be sent and closes directly; and when it does have to wait in the queue (no internet) the next cashier cannot sign in until it has really been sent */
+ try{$("scNext").style.display=""}catch(e){}
+ if(navigator.onLine&&Q().length&&!Q().some(x=>x.type)){$("scGo").disabled=true;$("scErr").textContent="أرسل آخر الفواتير…";for(let w=0;w<12&&Q().length;w++){try{await flush()}catch(e){}if(Q().length)await new Promise(r=>setTimeout(r,1000))}$("scErr").textContent="";$("scGo").disabled=false}
+ if(Q().length||!navigator.onLine){if(!Q().some(x=>x.type==="close"))setQ(Q().concat([{type:"close",at:Date.now(),v2:1,sh:SHIFT&&SHIFT.id||undefined,em:ME.email}]));$("scErr").textContent="";$("scAsk").style.display="none";$("scDone").style.display="";try{$("scNext").style.display="none"}catch(e){}$("scSum").textContent="التسليم ما وصل الدفتر بعد (ما فيه نت). لا تسجّل دخول الكاشير التالي ولا تقفل الصفحة — أول ما يرجع النت يُرسل ويسجّل خروجك من نفسه.";flush();return}
  $("scGo").disabled=true;try{const j=await api("/api/pos/shift/close",{method:"POST",headers:{"Content-Type":"application/json"},body:LB});
  if(j.ok){const s=j.shift;$("scErr").textContent="";$("scAsk").style.display="none";$("scDone").style.display="";$("scSum").textContent=s.u+" · "+s.n+" فاتورة"+(s.rn?" · "+s.rn+" مرتجع":"")+" · يسجّل خروجك بعد لحظات";setTimeout(()=>location.href="/poslogout",20000)}
  else if(j.err==="noshift"){/* 29 Nov: the handover already reached the server (its answer was late) */$("scErr").textContent="";$("scAsk").style.display="none";$("scDone").style.display="";$("scSum").textContent="تم التسليم · يسجّل خروجك بعد لحظات";try{localStorage.setItem("posshift_"+ME.email,"null")}catch(e){}setTimeout(()=>location.href="/poslogout",3000)}
