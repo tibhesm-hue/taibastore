@@ -67,7 +67,7 @@ select,input[type=text],input[type=number]{width:100%;padding:9px;border:1px sol
 </style>
 <style>a.lb{display:block;text-align:center;background:#F1EFE8;color:#2C2C2A!important;border-radius:12px;padding:12px 10px;text-decoration:none!important;font-weight:600;font-size:16px!important}a.lbs{display:inline-block;background:#F1EFE8;color:#2C2C2A!important;border-radius:10px;padding:5px 12px;text-decoration:none!important;font-weight:600;line-height:1.5}a.rd{background:#FCEBEB!important;color:#A32D2D!important;border:1.5px solid #F09595}a.gw{background:rgba(255,255,255,.2)!important;color:#fff!important}</style><style id="nolinks">/* owner 22 Nov: no underlined text links; every link looks like a small button */a:not(.btn):not(.lb):not(.lbs):not([style*="text-decoration:none"]):not([style*="text-decoration: none"]):not([data-tjslot]){display:inline-block;text-decoration:none!important;background:#F1EFE8;border:1px solid #DDD9CE;border-radius:10px;padding:6px 12px;margin:3px 2px;font-size:14px;line-height:1.5}</style><style>/* 6 Dec owner: مربعات الطالب داخل الحلقة فرعية: أصغر وبيضاء بإطار */.stp>.btn{background:#fff!important;border:1.5px solid #D3D1C7!important;font-size:13px!important;padding:7px 3px!important;border-radius:10px!important}.stp>.btn:not(.sec){background:#FFF4D6!important;border:2px solid #8A6414!important;color:#4A3508!important;font-weight:700}.stp>.btn>span:first-child{font-size:15px!important}</style></head>
 <body>
-<div id="itqver" style="text-align:center;color:#8A8778;font-size:12px;margin:4px 0 0">النسخة ن342</div><script>try{localStorage.setItem("itqv",(document.getElementById("itqver").textContent.match(/ن\d+/)||["ن272"])[0])}catch(e){}</script><!-- 14 Dec owner («ابي رقم النسخة بكل صفحة»): رقم واحد للبرنامج كله، يُرفع مع صفحة القراءة (VER) --><div class="wrap" data-own="1">
+<div id="itqver" style="text-align:center;color:#8A8778;font-size:12px;margin:4px 0 0">النسخة ن343</div><script>try{localStorage.setItem("itqv",(document.getElementById("itqver").textContent.match(/ن\d+/)||["ن272"])[0])}catch(e){}</script><!-- 14 Dec owner («ابي رقم النسخة بكل صفحة»): رقم واحد للبرنامج كله، يُرفع مع صفحة القراءة (VER) --><div class="wrap" data-own="1">
 <h1>استذكار</h1>
 <div class="nav" id="nav"></div>
 <div id="cd"></div>
@@ -1328,7 +1328,10 @@ var OACT={
 };
 
 function accLink(){return (window.ITQ&&itAuth())?'<a href="#" data-pt="acc" class="lbs muted" style="margin-left:12px">🔁 حساباتي</a>':''}
-function myP(){var A=itAuth();return A?ptAll().filter(function(x){return x.em===A.e&&!x.hid})[0]:null}
+/* 18 Dec owner («داخل بحساب إيمان ويطلع لي حساب عبدالعزيز»): منهج طالب من حلقة تدرّسها صاحبة الحساب نفسها، ولم تعد هي عضواً فيها (فُصل الطالب بحساب مستقل)، لا يُعدّ منهجها: يُخفى ولا يُحذف */
+function pHid(x,A){try{if(!x||!A)return false;if(x.hid)return true;if(x.grp)return false;var T=JSON.parse(localStorage.getItem("itqT")||"null");if(!T||T.e!==A.e)return false;var G=T.gn||[];return (x.courses||[]).some(function(c){return c&&c.gg&&G.indexOf(c.cn)>=0})}catch(e){return false}}
+function hidFix(){try{var A=itAuth();if(!A||PTS.v!=="day"||!PTS.id)return;var q=ptGet(PTS.id);if(q&&q.em===A.e&&pHid(q,A)){PTS.id=null;try{sessionStorage.removeItem("ptOK")}catch(e){}accGo("t")}}catch(e){}}
+function myP(){var A=itAuth();return A?ptAll().filter(function(x){return x.em===A.e&&!pHid(x,A)})[0]:null}
 function accN(){return (myP()?1:0)+(itT()?1:0)+((itO()||{orgs:[]}).orgs.length)}
 function accGo(k){try{localStorage.setItem("itqLast",k)}catch(e){}PTS.err="";if(PTS.v==="acc")ITS.note="";if(k==="p"){var q=myP();if(!q){PTS.v="acc";return}PTS.id=q.id;try{sessionStorage.setItem("ptOK",q.id)}catch(e){}PTS.v="day"}else if(k==="t"){TD=null;PTS.oc=null;PTS.v="tdash"}else if(k.indexOf("o:")===0){PTS.oc=k.slice(2);OD=null;PTS.v="odash"}else PTS.v="acc"}
 /* 14 Dec owner («أبي يصير تسجيل الدخول وكل شيء بدون نت»): كل حساب دخل على هذا الجوال والنت شغّال يُحفظ دخوله (البصمة المشفّرة نفسها المحفوظة أصلاً، مع صفاته)، فيقدر يدخل بعدها بلا نت بنفس الاسم وكلمة المرور؛ وتُرفع بياناته إذا رجع النت كما هي العادة */
@@ -3006,6 +3009,7 @@ function effTab(){if(PUBLIC)return tab;if(tab==="mn")return "pls";if(tab==="admi
 function render(){
   /* 13 Dec owner (صورة معلمة «حلقة إيمان»: صفحة المسابقة القديمة «المتنافسون/المتنافسات» بدل الحلقة): في استذكار تبقى الصفحة الرئيسية على شاشات استذكار دائماً؛ وإن تغيّرت يُسجَّل سببها في الخادم */
   try{if(window.ITQ&&!EDITOR&&typeof tab!=="undefined"&&tab!=="family"&&window.__tabOK){var tb0=tab;tab="family";if(!window.__tabLog){window.__tabLog=1;fetch("https://itqan.w-f-almateq.workers.dev/?it=uperr&k=taj-48132d5dec65",{method:"POST",headers:{"content-type":"text/plain"},body:JSON.stringify({e:"a"+"@b.co",sid:"",d:todayStr(),step:"tabfix",msg:("was="+tb0+" v="+(PTS.v||"")+" auth="+(itAuth()?1:0)+" "+String(new Error().stack||"").replace(/https?:\/\/[^\s)]+/g,"").slice(0,300))})}).catch(function(){})}}}catch(e){}
+  try{hidFix()}catch(e){}
   if(!PTS.v)window.__ptS=null;if(window.ITQ){clearTimeout(window.__its);window.__its=setTimeout(itSync,8000)}diag.renders++;dpush("render",tab+" dirty="+dirty);
   renderNav();
   var v=document.getElementById("view");
