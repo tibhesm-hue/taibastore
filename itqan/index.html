@@ -67,7 +67,7 @@ select,input[type=text],input[type=number]{width:100%;padding:9px;border:1px sol
 </style>
 <style>a.lb{display:block;text-align:center;background:#F1EFE8;color:#2C2C2A!important;border-radius:12px;padding:12px 10px;text-decoration:none!important;font-weight:600;font-size:16px!important}a.lbs{display:inline-block;background:#F1EFE8;color:#2C2C2A!important;border-radius:10px;padding:5px 12px;text-decoration:none!important;font-weight:600;line-height:1.5}a.rd{background:#FCEBEB!important;color:#A32D2D!important;border:1.5px solid #F09595}a.gw{background:rgba(255,255,255,.2)!important;color:#fff!important}</style><style id="nolinks">/* owner 22 Nov: no underlined text links; every link looks like a small button */a:not(.btn):not(.lb):not(.lbs):not([style*="text-decoration:none"]):not([style*="text-decoration: none"]):not([data-tjslot]){display:inline-block;text-decoration:none!important;background:#F1EFE8;border:1px solid #DDD9CE;border-radius:10px;padding:6px 12px;margin:3px 2px;font-size:14px;line-height:1.5}</style><style>/* 6 Dec owner: مربعات الطالب داخل الحلقة فرعية: أصغر وبيضاء بإطار */.stp>.btn{background:#fff!important;border:1.5px solid #D3D1C7!important;font-size:13px!important;padding:7px 3px!important;border-radius:10px!important}.stp>.btn:not(.sec){background:#FFF4D6!important;border:2px solid #8A6414!important;color:#4A3508!important;font-weight:700}.stp>.btn>span:first-child{font-size:15px!important}</style></head>
 <body>
-<div id="itqver" style="text-align:center;color:#8A8778;font-size:12px;margin:4px 0 0">النسخة ن347</div><script>try{localStorage.setItem("itqv",(document.getElementById("itqver").textContent.match(/ن\d+/)||["ن272"])[0])}catch(e){}</script><!-- 14 Dec owner («ابي رقم النسخة بكل صفحة»): رقم واحد للبرنامج كله، يُرفع مع صفحة القراءة (VER) --><div class="wrap" data-own="1">
+<div id="itqver" style="text-align:center;color:#8A8778;font-size:12px;margin:4px 0 0">النسخة ن348</div><script>try{localStorage.setItem("itqv",(document.getElementById("itqver").textContent.match(/ن\d+/)||["ن272"])[0])}catch(e){}</script><!-- 14 Dec owner («ابي رقم النسخة بكل صفحة»): رقم واحد للبرنامج كله، يُرفع مع صفحة القراءة (VER) --><div class="wrap" data-own="1">
 <h1>استذكار</h1>
 <div class="nav" id="nav"></div>
 <div id="cd"></div>
@@ -3171,13 +3171,13 @@ function jTopGrid(G,K,TB){var M=[],n=0,N=["١","٢","٣","٤","٥"];
   if(K.ls===false)M.push(jLockSq("الاستماع والتقييم",N[n++],"🎧","مقاطع الطالبات: استمعي وحدّدي الأخطاء وضعي الدرجة"));else M.push(jMainSq("ttb|inp",N[n++],"🎧","الاستماع والتقييم","مقاطع الطالبات: استمعي وحدّدي الأخطاء وضعي الدرجة",TB==="inp"));
   M.push(jMainSq("ttb|res",N[n++],"🏆","الدرجات والمكافآت","نتائج الطالبات ونقاطهن ومكافآتهن",TB==="res"||TB==="pts"||TB==="rw"));
   var rq=window.rqN?rqN(G):0,S=[jSupSq("ttb|s","👥","الطلاب","القائمة، وإضافة طالب، وتحديث بياناته",TB==="s")];
-  if(window.rqN||K.inv!==false)S.push(jSupSq("ttb|reg","📥","التسجيل","رابط الدعوة وطلبات الانضمام",TB==="reg",rq||0));
+  if(window.rqN)S.push(jSupSq("ttb|reg","📥","التسجيل","طلبات الانضمام التي تنتظر موافقتك",TB==="reg",rq||0));
   S.push(jSupSq("ttb|set","⚙️","الإعدادات","إعدادات الحلقة وصلاحياتها",TB==="set"));
   if(!PTS.oc)S.push(jSupSq("acc","👤","حساباتي","بريدك وكلمة المرور والخروج",0));
   return '<div style="font-weight:800;font-size:15px;color:#6E4E0C;margin:4px 4px 12px">مسار الحلقة</div><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 10px;margin:0 4px 16px">'+M.join('')+'</div>'+(PTS.nopm?jNoPerm(PTS.nopm):'')+'<div class="jsup">'+'<div style="font-weight:800;font-size:15px;color:#6E4E0C;margin:0 4px 8px">أدوات مساندة</div><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 4px 14px">'+S.join('')+'</div>'+'</div>'}
 function jResTab(G){var sb=PTS.rsub==="rw"?"rw":"pts";return '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 10px"><button class="btn'+(sb==="pts"?'':' sec')+'" data-pt="rsub|pts" style="margin:0;padding:10px 2px;font-size:15px'+(sb==="pts"?';background:#8A6414;color:#fff':'')+'">🏆 الدرجات</button><button class="btn'+(sb==="rw"?'':' sec')+'" data-pt="rsub|rw" style="margin:0;padding:10px 2px;font-size:15px'+(sb==="rw"?';background:#8A6414;color:#fff':'')+'">🎁 النقاط والمكافآت</button></div>'+tCmpTab(sb,G)}
 function jRegTab(G,K){var rq=window.rqN?rqN(G):0,S=[];
-  if(K.inv!==false)S.push(jSupSq("sjo|"+G.g,"🔗","رابط دعوة الطلاب","ترسلينه للطالبات ليدخلن حلقتك",0));
+  
   if(window.rqN)S.push(jSupSq("rqo|"+G.g,"📥","طلبات الانضمام","طالبات طلبن الدخول وتنتظر موافقتك",PTS.rqo===G.g,rq||0));
   
   return '<div style="font-weight:800;font-size:15px;color:#6E4E0C;margin:0 4px 8px">التسجيل</div><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 12px">'+S.join('')+'</div>'}
@@ -3409,7 +3409,7 @@ function gLv(G){var P={};try{P=JSON.parse(G.p||"{}")}catch(e){}try{if(typeof tjI
 var IN='width:100%;box-sizing:border-box;padding:11px;border:1.5px solid #D3D1C7;border-radius:10px;font-size:16px;font-family:inherit;margin-bottom:10px',LB='font-size:14px;color:#5F5E5A;margin:0 2px 4px';
 window.gaBox=function(G){var D=PTS.gad,h="";
  if(D&&D.g===G.g&&PTS.gao!==G.g)h+='<div style="background:#FFF4D6;border:1.5px solid #D9B85C;border-radius:14px;padding:12px 14px;margin:0 0 14px;text-align:center"><div style="font-weight:800;font-size:17px;color:#3B2A08">✓ أُضيف «'+esc(D.n)+'» إلى الحلقة</div><div style="font-size:14px;color:#5F5E5A;margin:4px 0 8px">'+(D.ln?esc(D.ln)+' · ':'')+'أعطه هذي البيانات يدخل بها</div><div style="background:#fff;border-radius:10px;padding:10px;font-size:17px;line-height:1.9">اسم المستخدم: <b dir="ltr">'+esc(D.u)+'</b><br>كلمة المرور: <b dir="ltr">'+esc(D.pw)+'</b></div><button class="btn sec" data-pt="gacp" style="margin:10px 0 0">'+(PTS.gacpd?'✓ نُسخت':'📋 نسخ البيانات')+'</button></div>';
- if(PTS.gao!==G.g)return h;var F=PTS.gaf||{},L=gLv(G),P0={};try{P0=JSON.parse(G.p||"{}")}catch(e){}var pm=P0.pm||"",K=gCan(G),taj=false;try{taj=tjIs(G)}catch(e){}var cu=!!(K.own||K.plan),md=cu&&PTS.gamd==="c"?"c":"l",NT='background:#FFF4D6;border-radius:10px;padding:9px 11px;color:#6E4E0C;font-size:14px;line-height:1.7;margin-bottom:12px';
+ if(PTS.gao!==G.g||PTS.gaw!=="d")return h;var F=PTS.gaf||{},L=gLv(G),P0={};try{P0=JSON.parse(G.p||"{}")}catch(e){}var pm=P0.pm||"",K=gCan(G),taj=false;try{taj=tjIs(G)}catch(e){}var cu=!!(K.own||K.plan),md=cu&&PTS.gamd==="c"?"c":"l",NT='background:#FFF4D6;border-radius:10px;padding:9px 11px;color:#6E4E0C;font-size:14px;line-height:1.7;margin-bottom:12px';
  h+='<div style="background:#fff;border:1.5px solid #D9B85C;border-radius:14px;padding:12px 14px;margin:0 0 14px"><div style="font-weight:800;font-size:17px;color:#3B2A08;margin-bottom:10px">➕ إضافة طالب</div>'
   +'<div style="'+LB+'">اسم الطالب</div><input id="ga_n" value="'+esc(F.n||"")+'" style="'+IN+'">'
   +'<div style="'+LB+'">اسم المستخدم (يدخل به)</div><input id="ga_u" dir="ltr" autocapitalize="off" autocomplete="off" value="'+esc(F.u||"")+'" style="'+IN+'">'
@@ -3428,11 +3428,24 @@ window.gaBox=function(G){var D=PTS.gad,h="";
  return h+'<button class="btn" data-pt="gasv|'+G.g+'" style="margin:0">أضف الطالب</button></div>'};
 document.addEventListener("input",function(ev){var t=ev.target;if(!t)return;if(/^se_[nhp]$/.test(t.id||"")){PTS.sedf=PTS.sedf||{};PTS.sedf[t.id.slice(3)]=t.value;return}if(!/^ga_[nuph]$/.test(t.id||""))return;PTS.gaf=PTS.gaf||{};PTS.gaf[t.id.slice(3)]=t.value},true);
 document.addEventListener("change",function(ev){var t=ev.target;if(!t||!/^ga_(ss|sa|rs)$/.test(t.id||""))return;PTS.gaf=PTS.gaf||{};PTS.gaf[t.id.slice(3)]=+t.value;if(t.id==="ga_ss")PTS.gaf.sa=1;render()},true);
-OACT.gadd=function(p){PTS.ttb="s";PTS.gao=PTS.gao===p[1]?"":p[1];PTS.gaf={};PTS.galv="";PTS.gamd="l";PTS.sedo="";PTS.seds=null;PTS.sedf=null;PTS.gad=null;PTS.gacpd=0;PTS.err="";render()};
+OACT.gadd=function(p){PTS.ttb="s";PTS.gao=PTS.gao===p[1]?"":p[1];PTS.gaw="";PTS.gaf={};PTS.galv="";PTS.gamd="l";PTS.sedo="";PTS.seds=null;PTS.sedf=null;PTS.gad=null;PTS.gacpd=0;PTS.err="";render()};
 OACT.gamd=function(p){PTS.gamd=p[1]==="c"?"c":"l";PTS.err="";render()};
 OACT.galv=function(p){PTS.galv=p[1];render()};
 /* 18 Dec owner («أدوات مساندة: الطلاب المفروض يضغط ويطلع زرين إضافة طالب وتحديث بيانات طالب») */
-window.jStuTools=function(G,K){if(!K||K.addS===false)return "";var h='<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 12px">'+jSupSq("gadd|"+G.g,"➕","إضافة طالب","باسم مستخدم ورقم سري ومنهجيته",PTS.gao===G.g)+jSupSq("sedo|"+G.g,"✏️","تحديث بيانات طالب","الاسم والجوال والرقم السري والمنهجية",PTS.sedo===G.g)+'</div>';if(PTS.sedo===G.g)h+=sedBox(G,K);return h};
+window.jStuTools=function(G,K){if(!K||K.addS===false)return "";var h='<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 12px">'+jSupSq("gadd|"+G.g,"➕","إضافة طالب","عبر رابط الدعوة أو إضافة مباشرة",PTS.gao===G.g)+jSupSq("sedo|"+G.g,"✏️","تحديث بيانات طالب","الاسم والجوال والرقم السري والمنهجية",PTS.sedo===G.g)+'</div>';if(PTS.gao===G.g)h+=gaWay(G,K);if(PTS.sedo===G.g)h+=sedBox(G,K);return h};
+/* 18 Dec owner («إضافة الطلاب: عبر الرابط أو إضافة مباشرة… وإذا يختار معلم الحلقة يعدّها أول شيء قبل لا يرسل الرابط… خله بتسلسل») */
+function gaWay(G,K){var P={};try{P=JSON.parse(G.p||"{}")}catch(e){}var pm=P.pm||"",w=PTS.gaw||"",B='background:#fff;border:1.5px solid #D9B85C;border-radius:14px;padding:12px 14px;margin:0 0 14px',NT='background:#FFF4D6;border-radius:10px;padding:9px 11px;color:#6E4E0C;font-size:14px;line-height:1.7;margin-bottom:10px',bt=function(k,t){var on=w===k;return '<button class="btn'+(on?'':' sec')+'" data-pt="gaw|'+k+'" style="margin:0;font-size:15px;line-height:1.5'+(on?';background:#8A6414;color:#fff':'')+'">'+t+'</button>'};
+ var h='<div style="'+B+'"><div style="font-weight:800;font-size:17px;color:#3B2A08;margin-bottom:10px">كيف تضيف الطالب؟</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px'+(w==="l"?';margin-bottom:12px':'')+'">'+bt("l","🔗 عبر رابط الدعوة")+bt("d","✍️ إضافة مباشرة")+'</div>';
+ if(w==="l"){if(K.inv===false)h+='<div style="'+NT+';margin-bottom:0">رابط الدعوة ليس من صلاحيتك في هذه الحلقة. أضف الطالب «إضافة مباشرة»، أو اطلب الرابط ممن فوقك</div>';
+  else{var ready=pm==="s"||(pm==="m"?(P.pls||[]).length>=2:!!(P.parts||P.pl)),who=pm==="s"?"الطالب يضعها بنفسه، ويُلزمه البرنامج بها أول ما يدخل":pm==="m"?"الطالب يختار واحدة من مناهج الحلقة أول ما يدخل":"معلم الحلقة يعدّها قبل إرسال الرابط";
+   h+='<div style="font-size:14px;color:#5F5E5A;margin:0 2px 4px">من يختار المنهجية؟</div><div style="'+NT+'"><b>'+who+'</b>'+(pm==="s"?'':'<br>'+(ready?'<span style="color:#8A6414">✓ منهجية الحلقة معدّة</span>':'<span style="color:#A32D2D">✗ منهجية الحلقة لم تُعدّ بعد</span>'))+'</div>';
+   if(ready)h+='<button class="btn" data-pt="sjo|'+esc(G.g)+'" style="margin:0 0 8px">🔗 رابط الدعوة</button>';
+   else h+='<div style="'+NT+';background:#FCEBEB;color:#791F1F">أعدّ منهجية الحلقة أولاً، وبعدها يظهر لك رابط الدعوة</div>';
+   if(K.plan)h+='<button class="btn'+(ready?' sec':'')+'" data-pt="gatp|'+esc(G.g)+'" style="margin:0">⚙️ '+(ready?'عدّل منهجية الحلقة أو من يختارها':'أعدّ منهجية الحلقة الآن')+'</button>';
+   else if(!ready)h+='<div class="muted" style="font-size:13px">منهجية هذه الحلقة يحددها من فوقك (المجمع أو الجمعية)، فاطلبها منه</div>'}}
+ return h+'</div>'}
+OACT.gaw=function(p){PTS.gaw=p[1]==="d"?"d":"l";PTS.err="";render()};
+OACT.gatp=function(p){try{if(!TD&&typeof OD!=="undefined"&&OD)TD={groups:OD.groups,members:OD.members||[],files:OD.files||[]};PTS.g=p[1];TACT.tplan()}catch(e){}};
 function sedBox(G,K){var NL=tNL(G),B='background:#fff;border:1.5px solid #D9B85C;border-radius:14px;padding:12px 14px;margin:0 0 14px',HD='font-weight:800;font-size:17px;color:#3B2A08;margin-bottom:10px';
  if(!NL.length)return '<div class="muted" style="'+B+';text-align:center">لا طلاب في الحلقة بعد</div>';
  var x=NL.filter(function(k){return k.i===PTS.seds})[0];
