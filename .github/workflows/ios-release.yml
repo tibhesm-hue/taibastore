@@ -1,0 +1,53 @@
+name: ios-release
+# يُشغَّل يدوياً فقط (Run workflow) بعد أن يضيف المالك أسرار آبل في إعدادات المستودع
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: macos-latest
+    env:
+      TEAM: ${{ secrets.APPLE_TEAM_ID }}
+      KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: فحص الأسرار
+        run: |
+          for v in TEAM KEY_ID ISSUER; do [ -n "${!v}" ] || { echo "ينقص السر: $v"; exit 1; }; done
+          [ -n "${{ secrets.ASC_KEY_P8_B64 }}" ] || { echo "ينقص السر: ASC_KEY_P8_B64"; exit 1; }
+      - run: brew install xcodegen
+      - name: مفتاح App Store Connect
+        run: |
+          mkdir -p ~/private_keys
+          echo "${{ secrets.ASC_KEY_P8_B64 }}" | base64 --decode > ~/private_keys/AuthKey_${KEY_ID}.p8
+      - name: توليد المشروع
+        run: cd ios && xcodegen generate
+      - name: أرشفة وتوقيع تلقائي
+        run: |
+          cd ios
+          xcodebuild -project Istithkar.xcodeproj -scheme Istithkar -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath build/Istithkar.xcarchive \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath ~/private_keys/AuthKey_${KEY_ID}.p8 \
+            -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER" \
+            DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} archive | tail -40
+      - name: تصدير ورفع إلى App Store Connect
+        run: |
+          cd ios
+          cat > ExportOptions.plist <<PL
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+          <key>method</key><string>app-store-connect</string>
+          <key>destination</key><string>upload</string>
+          <key>teamID</key><string>$TEAM</string>
+          <key>signingStyle</key><string>automatic</string>
+          </dict></plist>
+          PL
+          xcodebuild -exportArchive -archivePath build/Istithkar.xcarchive -exportPath build/out \
+            -exportOptionsPlist ExportOptions.plist -allowProvisioningUpdates \
+            -authenticationKeyPath ~/private_keys/AuthKey_${KEY_ID}.p8 \
+            -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER" | tail -40
