@@ -130,6 +130,11 @@ class MainActivity : Activity() {
         web.webChromeClient = object : WebChromeClient() {
             override fun onPermissionRequest(r: PermissionRequest) { runOnUiThread { r.grant(r.resources) } }
             override fun onGeolocationPermissionsShowPrompt(o: String, cb: GeolocationPermissions.Callback) { cb.invoke(o, true, false) }
+            /* 19 Dec owner (المشبك في المحادثة): بدون هذا لا يفتح أي زر «اختيار ملف» داخل التطبيق */
+            override fun onShowFileChooser(w: WebView, cb: ValueCallback<Array<Uri>>, p: FileChooserParams): Boolean {
+                fileCb?.onReceiveValue(null); fileCb = cb
+                return try { startActivityForResult(p.createIntent(), 78); true } catch (e: Exception) { fileCb = null; cb.onReceiveValue(null); false }
+            }
         }
         pendingGo = intent?.getStringExtra("go")
         web.loadUrl(URL)
@@ -138,6 +143,7 @@ class MainActivity : Activity() {
     }
 
     /* 12 Dec owner («إذا ضغطه يروح للتطبيق على طول للتنبيه نفسه»): التنبيه الهادئ يفتح الورد أو الذكر نفسه */
+    private var fileCb: ValueCallback<Array<Uri>>? = null
     private var pendingGo: String? = null
     private fun goJs(go: String) {
         val s = go.replace(Regex("[^a-zA-Z0-9:_-]"), "")
@@ -161,6 +167,7 @@ class MainActivity : Activity() {
     }
     @Deprecated("result") override fun onActivityResult(req: Int, res: Int, data: Intent?) {
         super.onActivityResult(req, res, data)
+        if (req == 78) { val cb = fileCb; fileCb = null; cb?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(res, data)); return }
         val id = toneFor ?: return
         if (req != 77 || res != RESULT_OK || data == null) return
         @Suppress("DEPRECATION") val u: Uri? = data.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
