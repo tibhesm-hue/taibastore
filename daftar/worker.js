@@ -330,10 +330,45 @@ async function ppPage(env) {
   html = html.split(String.raw`const h=(location.hash||'').slice(1);if(!/^k~/.test(h))return;`).join(String.raw`let h=(location.hash||'').slice(1);if(/^k-/.test(h))h='k~'+h.slice(2).split('-').join('~');if(!/^k~/.test(h))return;`).split(String.raw`p.html#k~'+items.map(d=>pcode(d)+'.'+cart.get(d.k)).join('~')+(dist==='del'&&myLoc&&myLoc.tier?'~f.'+fee:dist==='pickup'?'~f.s':'')`).join(String.raw`p.html#k-'+items.map(d=>pcode(d)+'.'+cart.get(d.k)).join('-')+(dist==='del'&&myLoc&&myLoc.tier?'-f.'+fee:dist==='pickup'?'-f.s':'')`);
   /* owner 14 Dec («بعضهم يحرك سعر التوصيل»): the customer never sees the delivery fee on the price page — totals for delivery are the items only, the shop's system works the fee out from the location */
   for (const [a, b] of [["$('fee').textContent=!dist?'—':dist==='del'&&!(myLoc&&myLoc.tier)?'تتحدد من موقعك':", "$('fee').textContent=!dist?'—':dist==='del'?'يحدده المحل من موقعك':"], ["$('grand').textContent=fmt(sub+fee)+' ريال'+(dist==='del'&&!(myLoc&&myLoc.tier)?' + التوصيل':'');", "$('grand').textContent=fmt(dist==='del'?sub:sub+fee)+' ريال'+(dist==='del'?' + التوصيل':'');"], ["t='✅ تم تحديد موقعك. رسوم التوصيل: <b>'+(fee?fmt(fee)+' ريال':'مجاني')+'</b>.';", "t='✅ تم تحديد موقعك.';"], ["t='🛵 رسوم التوصيل تتحدد من موقعك. لما تضغط", "t='📍 حدد موقعك للتوصيل. لما تضغط"], ["lines.push('💰 *المجموع التقريبي: '+fmt(sub+fee)+' ريال'+(dist==='del'&&!(myLoc&&myLoc.tier)?' (بدون رسوم التوصيل)':'')+'*');", "lines.push('💰 *المجموع التقريبي: '+fmt(dist==='del'?sub:sub+fee)+' ريال'+(dist==='del'?' (بدون رسوم التوصيل)':'')+'*');"], ["dist==='del'?(myLoc&&myLoc.tier?'رسوم التوصيل':'رسوم التوصيل (مقدرة)')", "dist==='del'?'التوصيل'"], ["نحدد موقعك ونحسب الرسوم", "نحدد موقعك للتوصيل"]]) html = html.split(a).join(b);
-  const tag = '<meta name="robots" content="noindex"><script>window.claude={use:function(){return Promise.resolve(null)}};</script>' + PP_ORDER_HOOK + PP_LOC_HOOK + PP_PV_HOOK;
+  const tag = '<meta name="robots" content="noindex"><script>if(/^#k[-~]/.test(location.hash||"")&&!/[?&]full=1/.test(location.search))location.replace("/pk/"+location.hash);</script><script>window.claude={use:function(){return Promise.resolve(null)}};</script>' + PP_ORDER_HOOK + PP_LOC_HOOK + PP_PV_HOOK;
   html = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, m => m + tag) : tag + html;
   return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
 }
+
+// ---------- light picking page (owner 19 Dec «يبطي ما يفتح رابط التجهيز»): the link in the order message used to load the whole price page (1.8 MB, every item of the shop) only to show the few items of that order. /pk/ is a page of a few KB that asks for those items alone; names, photos and codes come from the same stored price page, so nothing differs in what the worker sees ----------
+let PPK = null;
+async function ppPickIndex(env) {
+  const a = await env.DB.prepare("SELECT at FROM assets WHERE id='pp:index.html'").first(); if (!a) return null;
+  if (PPK && PPK.at === a.at) return PPK;
+  const r = await getAsset(env, "pp:index.html"); if (!r) return null; const html = await r.text();
+  const B = n => { try { const b = ppBlock(html, n); return b ? b.obj : null; } catch (e) { return null; } };
+  const RAW = B("data"); if (!RAW || !RAW.items) return null;
+  const UPL = B("upl") || {}, IMG = B("imgs") || {}, DISP = B("disp") || {}, SPLIT = B("split") || {}, SHEETS = B("sheets") || {};
+  const code = t => { let h = 5381; for (let i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0; return "p" + h.toString(36); };
+  const sheet = (kind, n) => { const id = SHEETS[kind] && SHEETS[kind][n]; return id ? "/p/b/" + id : "/p/" + kind + "/" + n + ".jpg?v=" + SHEETS.v; };
+  const style = (key, i) => { const u = UPL[key]; if (u === "") return ""; if (u) return "background-image:url(/p/b/" + u + ");background-size:contain;background-position:center"; if (i == null || i < 0) return ""; const z = i % 25; return "background-image:url(" + sheet("z", Math.floor(i / 25)) + ");background-size:500% 500%;background-position:" + (z % 5 * 25) + "% " + (Math.floor(z / 5) * 25) + "%"; };
+  const M = new Map(), base = RAW.items.filter(([n]) => !/^ت+ا*ل+ف/.test(String(n).trim()));
+  for (const [name] of base) { const c = code(name); if (!M.has(c)) M.set(c, { name: DISP[name] || name, st: style(name, IMG[name]) }); }
+  for (const [name] of base) { const sp = SPLIT[name]; if (!sp || !sp.v) continue; for (const [nm, im] of sp.v) { const c = code(nm); if (!M.has(c)) M.set(c, { name: nm, st: style(nm, im) }); } }
+  PPK = { at: a.at, M }; return PPK;
+}
+async function ppPickApi(env, q) {
+  const X = await ppPickIndex(env); if (!X) return json({ ok: false, err: "nopage" }, 503);
+  const out = []; for (const c of String(q.get("c") || "").split(",").slice(0, 300)) { const d = X.M.get(c); out.push(d ? { c, name: d.name, st: d.st } : { c }); }
+  return json({ ok: true, items: out });
+}
+const PP_PICK_HTML = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>تجهيز الطلب — أسواق طيبة</title><style>body{margin:0;background:#f4f6f3;color:#17221d;font:16px Tahoma,system-ui,sans-serif}#pick{max-width:640px;margin:0 auto;padding:12px}.hd{background:#0f5c43;color:#fff;border-radius:12px;padding:12px 14px;font-weight:800;font-size:18px}.pi{background:#fff;border:2px solid #dde3de;border-radius:14px;padding:10px;margin-top:10px;cursor:pointer}.pi.ok{background:#e2f3e8;border-color:#1d7a46}.pi.ok .pn,.pi.ok .pq{color:#1d7a46}.ph{height:220px;border-radius:10px;background-color:#fff;background-repeat:no-repeat}.pn{font-size:18px;font-weight:700;margin-top:8px}.pr{display:flex;justify-content:space-between;align-items:center;margin-top:6px}.pq{font-size:26px;font-weight:800}.pb{border:1.5px solid #dde3de;border-radius:10px;padding:8px 16px;font-weight:700}.msg{text-align:center;padding:40px 12px;font-size:17px}</style></head><body><div id="pick"><div class="msg" id="msg">جاري فتح صور الطلب…</div></div><script>(function(){var box=document.getElementById("pick"),esc=function(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})};
+var h=(location.hash||"").slice(1);if(/^k-/.test(h))h="k~"+h.slice(2).split("-").join("~");
+if(!/^k~/.test(h)){location.replace("/p/"+(location.hash||""));return}
+var parts=h.slice(2).split("~"),ft=null,want=[];parts.forEach(function(x){if(/^f\\./.test(x)){if(ft==null)ft=x.slice(2);return}var a=x.split(".");if(a[0])want.push([a[0],parseInt(a[1],10)||1])});
+var feeTxt=ft==null?"":ft==="s"?"استلام من المحل":"رسوم التوصيل: "+(+ft?ft+" ريال":"مجاني"),reqs=[],SK="pkok:"+h;
+function save(){try{sessionStorage.setItem(SK,JSON.stringify(reqs.map(function(r){return r.ok?1:0})))}catch(e){}}
+function draw(){var tot=reqs.reduce(function(a,r){return a+r.n},0),done=reqs.filter(function(r){return r.ok}).length;
+box.innerHTML='<div class="hd">تجهيز الطلب · '+tot+' قطع'+(done?' · جاهز '+done+' من '+reqs.length:'')+(feeTxt?'<div style="font-size:16px;font-weight:700;margin-top:4px">🛵 '+feeTxt+'</div>':'')+'</div>'+reqs.map(function(r,i){return '<div class="pi'+(r.ok?' ok':'')+'" data-pk="'+i+'">'+(r.st?'<div class="ph" style="'+esc(r.st)+'"></div>':'')+'<div class="pn">'+esc(r.name)+'</div><div class="pr"><span class="pq">× '+r.n+'</span>'+(r.ok?'<span style="font-weight:800;color:#1d7a46">✓ تم</span>':'<span class="pb">جبته</span>')+'</div></div>'}).join("")}
+box.addEventListener("click",function(e){var p=e.target.closest&&e.target.closest("[data-pk]");if(!p)return;var r=reqs[+p.getAttribute("data-pk")];r.ok=!r.ok;save();draw()});
+var tries=0;function load(){fetch("/api/pk?c="+encodeURIComponent(want.map(function(w){return w[0]}).join(","))).then(function(r){return r.json()}).then(function(j){if(!j||!j.ok)throw 0;var by={};j.items.forEach(function(x){if(x.name)by[x.c]=x});reqs=want.map(function(w){var d=by[w[0]];return d?{name:d.name,st:d.st,n:w[1]}:null}).filter(Boolean);
+if(!reqs.length){location.replace("/p/"+(location.hash||""));return}try{var o=JSON.parse(sessionStorage.getItem(SK)||"[]");reqs.forEach(function(r,i){if(o[i])r.ok=true})}catch(e){}draw()}).catch(function(){tries++;var m=document.getElementById("msg");if(m)m.textContent="النت ضعيف، أحاول مرة ثانية…";setTimeout(load,tries<6?1500:5000)})}
+load()})();</script></body></html>`;
 
 // ---------- customer price page: owner photos copy + instant update from approved cashier requests (no Claude involved) ----------
 const PP_BASE_AT = 1795388767000;
@@ -2765,6 +2800,8 @@ export default {
       if (p === "/logout" || p === "/out") { const t = cookie(req, "dsid"); if (t) await env.DB.prepare("DELETE FROM sess WHERE hh=?").bind(await sha("s|" + t)).run(); return new Response(null, { status: 302, headers: { Location: PUB + "/g.html", "Set-Cookie": "dsid=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax", "Cache-Control": "no-store" } }); }
       if (p === "/api/logout") { const t = cookie(req, "dsid"); if (t) await env.DB.prepare("DELETE FROM sess WHERE hh=?").bind(await sha("s|" + t)).run(); return json({ ok: true }, 200, { "Set-Cookie": "dsid=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax" }); }
 
+      if (p === "/pk" || p === "/pk/") return new Response(PP_PICK_HTML, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300" } });
+      if (p === "/api/pk") return await ppPickApi(env, q);
       if (p === "/p") return Response.redirect(u.origin + "/p/", 302);
       if (p === "/p/") { const pg = await ppPage(env); return pg || new Response("الصفحة قيد التجهيز", { status: 503 }); }
       if (/^\/p\/b\/[\w-]+$/.test(p)) { const r = await getAsset(env, "pp:b:" + p.slice(5)); if (!r) return new Response("not found", { status: 404 }); r.headers.set("Cache-Control", "public, max-age=31536000, immutable"); return r; }
