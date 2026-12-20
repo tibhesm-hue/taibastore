@@ -77,7 +77,7 @@ class PrayerWidgetBig : AppWidgetProvider() {
             rv.setTextViewText(R.id.b_d3, hs2)
             rv.setTextViewText(R.id.b_d4, ar("${cal.get(Calendar.DAY_OF_MONTH)}\u2009/\u2009${cal.get(Calendar.MONTH) + 1}\u2009/\u2009${cal.get(Calendar.YEAR)} م"))
             val T = Theme.of(p)
-            Theme.apply(rv, T, R.id.w_bgi, R.id.w_bdi, intArrayOf(R.id.b_label, R.id.b_chr, R.id.b_d1, R.id.b_d2, R.id.b_d3, R.id.b_d4, R.id.b_extra), intArrayOf(R.id.b_night), R.id.b_pb, R.drawable.wbig_bg)
+            Theme.apply(rv, T, R.id.w_bgi, R.id.w_bdi, intArrayOf(R.id.b_label, R.id.b_chr, R.id.b_tmp, R.id.b_d1, R.id.b_d2, R.id.b_d3, R.id.b_d4, R.id.b_extra), intArrayOf(R.id.b_night), R.id.b_pb, R.drawable.wbig_bg)
             rv.setInt(R.id.b_div, "setColorFilter", T.m)
             val hl = if (k == "h" || k == "t") "" else if (mode != "to") k else nxt.first
             for (j in 0 until 6) {
@@ -95,6 +95,7 @@ class PrayerWidgetBig : AppWidgetProvider() {
             val wg = p.wg; fun on(k: String) = wg.optInt(k, 1) == 1
             val G = android.view.View.GONE; val Vv = android.view.View.VISIBLE
             rv.setViewVisibility(R.id.b_cd, if (on("c")) Vv else G)
+            rv.setViewVisibility(R.id.b_ws, if (on("d") && (place.isNotEmpty() || wt.isNotEmpty())) Vv else G) /* 20 Dec owner: عمود الطقس والمدينة في الوسط */
             rv.setViewVisibility(R.id.b_dt, if (on("d")) Vv else G) /* 12 Dec owner («ليش مهب موجود التاريخ والمدينة… وبقية الأشياء مع أنها محددين عليها»): كل ما يختاره المستخدم يظهر في كل المقاسات */
             rv.setViewVisibility(R.id.b_row, if (on("t") && !strip) Vv else G)
             rv.setViewVisibility(R.id.b_nt, if (on("n")) Vv else G)
