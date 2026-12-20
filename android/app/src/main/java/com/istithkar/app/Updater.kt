@@ -17,7 +17,7 @@ object Updater {
     fun cur(a: Activity): Long = try { val pi = a.packageManager.getPackageInfo(a.packageName, 0); if (Build.VERSION.SDK_INT >= 28) pi.longVersionCode else @Suppress("DEPRECATION") pi.versionCode.toLong() } catch (e: Exception) { 0L }
     fun check(a: Activity) {
         if (BuildConfig.STORE) return
-        val now = System.currentTimeMillis(); if (now - last < 30 * 60000L) return; last = now
+        val now = System.currentTimeMillis(); if (now - last < 2 * 60000L) return; last = now /* 20 Dec owner (نزلت نسخة جديدة وقال التطبيق «على آخر نسخة»): كان يفحص مرة كل نصف ساعة فقط؛ صار كل دقيقتين عند الفتح */
         Thread {
             try {
                 val c = URL(BASE + "ver.json").openConnection() as HttpURLConnection
