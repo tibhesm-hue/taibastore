@@ -130,7 +130,10 @@ class MainActivity : Activity() {
             }
         }
         web.webChromeClient = object : WebChromeClient() {
-            override fun onPermissionRequest(r: PermissionRequest) { runOnUiThread { r.grant(r.resources) } }
+            override fun onPermissionRequest(r: PermissionRequest) { runOnUiThread {
+                /* 20 Dec owner («تعذّر تشغيل الميكروفون» في التسميع المباشر): كان يعطي الصفحة الإذن ولو كان إذن الميكروفون في الجوال غير مفعّل؛ الآن يطلبه من الجوال أولاً */
+                if (r.resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE) && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { micReq = r; ActivityCompat.requestPermissions(this@MainActivity, arrayOf(Manifest.permission.RECORD_AUDIO), 7) }
+                else r.grant(r.resources) } }
             override fun onGeolocationPermissionsShowPrompt(o: String, cb: GeolocationPermissions.Callback) { cb.invoke(o, true, false) }
             /* 19 Dec owner (المشبك في المحادثة): بدون هذا لا يفتح أي زر «اختيار ملف» داخل التطبيق */
             override fun onShowFileChooser(w: WebView, cb: ValueCallback<Array<Uri>>, p: FileChooserParams): Boolean {
@@ -147,6 +150,7 @@ class MainActivity : Activity() {
     /* 12 Dec owner («إذا ضغطه يروح للتطبيق على طول للتنبيه نفسه»): التنبيه الهادئ يفتح الورد أو الذكر نفسه */
     private var fileCb: ValueCallback<Array<Uri>>? = null
     private var pendingGo: String? = null
+    private var micReq: PermissionRequest? = null
     private fun goJs(go: String) {
         val s = go.replace(Regex("[^a-zA-Z0-9:_-]"), "")
         try { web.evaluateJavascript("(function f(n){if(window.itqGo)itqGo('$s');else if(n<60)setTimeout(function(){f(n+1)},250)})(0)", null) } catch (e: Exception) {}
@@ -189,6 +193,12 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(code: Int, perms: Array<out String>, res: IntArray) {
         super.onRequestPermissionsResult(code, perms, res)
+        if (code == 7) { val r = micReq; micReq = null
+            val ok = res.isNotEmpty() && res[0] == PackageManager.PERMISSION_GRANTED
+            if (ok) r?.grant(r.resources) else { r?.deny()
+                /* رفضه سابقاً نهائياً: يفتح صفحة أذونات استذكار ليفعّل الميكروفون */
+                if (!shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)) try { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + packageName))) } catch (e: Exception) {} }
+            return }
         if (perms.indices.any { (perms[it] == Manifest.permission.ACCESS_FINE_LOCATION || perms[it] == Manifest.permission.ACCESS_COARSE_LOCATION) && res[it] == PackageManager.PERMISSION_GRANTED }) web.reload()
         askExact()
     }
