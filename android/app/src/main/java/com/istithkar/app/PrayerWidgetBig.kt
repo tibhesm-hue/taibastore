@@ -38,9 +38,9 @@ class PrayerWidgetBig : AppWidgetProvider() {
             if (p == null) { rv.setTextViewText(R.id.b_label, "افتح استذكار لتحديد موقعك"); m.updateAppWidget(ids, rv); return }
             val now = System.currentTimeMillis(); val tz = p.tz
             val cal = Calendar.getInstance(); val fri = cal.get(Calendar.DAY_OF_WEEK) == Calendar.FRIDAY
-            val d0 = PrayerCalc.dayTimes(now - Events.DAY, tz, p.lat, p.lng)
-            val d1 = PrayerCalc.dayTimes(now, tz, p.lat, p.lng)
-            val d2 = PrayerCalc.dayTimes(now + Events.DAY, tz, p.lat, p.lng)
+            val d0 = PrayerCalc.dayTimes(now - Events.DAY, tz, p.wlat, p.wlng)
+            val d1 = PrayerCalc.dayTimes(now, tz, p.wlat, p.wlng)
+            val d2 = PrayerCalc.dayTimes(now + Events.DAY, tz, p.wlat, p.wlng)
             val ev = listOf("i" to d0["i"]!!, "f" to d1["f"]!!, "d" to d1["d"]!!, "a" to d1["a"]!!, "m" to d1["m"]!!, "i" to d1["i"]!!, "f" to d2["f"]!!)
             var prev: Pair<String, Long>? = null; var nxt: Pair<String, Long>? = null
             for (e in ev) { if (e.second <= now) prev = e else { nxt = e; break } }
@@ -64,11 +64,15 @@ class PrayerWidgetBig : AppWidgetProvider() {
             rv.setChronometer(R.id.b_chr, if (mode == "since") SystemClock.elapsedRealtime() - (now - t) else SystemClock.elapsedRealtime() + (t - now), null, true)
             val h = try { Hj.today() } catch (e: Exception) { null }
             val hs = if (h != null) "${h[2]}\u2009/\u2009${h[1]}\u2009/\u2009${h[0]} هـ" else ""
-            val place = p.place.ifBlank { "" }
+            val place = p.wpl.ifBlank { "" }
             /* أرقام عربية موحّدة في الأداة كلها */
             val hs2 = if (h != null) ar("${h[2]}\u2009/\u2009${h[1]}\u2009/\u2009${h[0]} هـ") else ""
             rv.setTextViewText(R.id.b_d1, if (place.isNotEmpty()) "📍 $place" else "")
             rv.setViewVisibility(R.id.b_d1, if (place.isNotEmpty()) android.view.View.VISIBLE else android.view.View.GONE)
+            /* 20 Dec owner: لمسة المدينة تعيد الأداة لموقعه الحقيقي؛ والحرارة فوق المدينة */
+            rv.setOnClickPendingIntent(R.id.b_d1, PendingIntent.getBroadcast(c, 3, Intent(c, WCityTap::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+            val wt = try { Weather.text(c, p.wlat, p.wlng) } catch (e: Exception) { "" }
+            rv.setTextViewText(R.id.b_tmp, wt); rv.setViewVisibility(R.id.b_tmp, if (wt.isNotEmpty()) android.view.View.VISIBLE else android.view.View.GONE)
             rv.setTextViewText(R.id.b_d2, DAYS[cal.get(Calendar.DAY_OF_WEEK) - 1])
             rv.setTextViewText(R.id.b_d3, hs2)
             rv.setTextViewText(R.id.b_d4, ar("${cal.get(Calendar.DAY_OF_MONTH)}\u2009/\u2009${cal.get(Calendar.MONTH) + 1}\u2009/\u2009${cal.get(Calendar.YEAR)} م"))

@@ -26,9 +26,9 @@ class PrayerWidget : AppWidgetProvider() {
             if (p == null) { rv.setTextViewText(R.id.w_label, "افتح استذكار لتحديد موقعك"); rv.setTextViewText(R.id.w_sub, ""); rv.setTextViewText(R.id.w_date, ""); m.updateAppWidget(ids, rv); return }
             val now = System.currentTimeMillis()
             val tz = p.tz
-            val d0 = PrayerCalc.dayTimes(now - Events.DAY, tz, p.lat, p.lng)
-            val d1 = PrayerCalc.dayTimes(now, tz, p.lat, p.lng)
-            val d2 = PrayerCalc.dayTimes(now + Events.DAY, tz, p.lat, p.lng)
+            val d0 = PrayerCalc.dayTimes(now - Events.DAY, tz, p.wlat, p.wlng)
+            val d1 = PrayerCalc.dayTimes(now, tz, p.wlat, p.wlng)
+            val d2 = PrayerCalc.dayTimes(now + Events.DAY, tz, p.wlat, p.wlng)
             val ev = listOf("i" to d0["i"]!!, "f" to d1["f"]!!, "d" to d1["d"]!!, "a" to d1["a"]!!, "m" to d1["m"]!!, "i" to d1["i"]!!, "f" to d2["f"]!!)
             var prev: Pair<String, Long>? = null; var nxt: Pair<String, Long>? = null
             for (e in ev) { if (e.second <= now) prev = e else { nxt = e; break } }
