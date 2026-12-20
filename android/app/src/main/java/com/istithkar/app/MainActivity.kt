@@ -29,7 +29,9 @@ class MainActivity : Activity() {
         @JavascriptInterface fun fcmTok(): String = Push.tok(this@MainActivity)
         /* 17 Dec owner: المكالمة تبقى شغّالة خارج البرنامج، مع إشعار ثابت فيه «إنهاء المكالمة» */
         @JavascriptInterface fun callOn(nm: String) { CallService.on(this@MainActivity, nm.take(40)) }
-        @JavascriptInterface fun callOff() { CallService.off(this@MainActivity) }
+        @JavascriptInterface fun callOff() { CallService.off(this@MainActivity); runOnUiThread { Spk.set(this@MainActivity, false) } }
+        /* 20 Dec owner: زر «سماعة» في المكالمة يبدّل مخرج الصوت بين سماعة الأذن ومكبّر الصوت */
+        @JavascriptInterface fun spk(on: Boolean) { runOnUiThread { Spk.set(this@MainActivity, on) } }
         @JavascriptInterface fun ortOk(): Boolean = true
         @JavascriptInterface fun ortMulti(): Boolean = true
         @JavascriptInterface fun appVer(): Long = Updater.cur(this@MainActivity)
