@@ -2088,6 +2088,16 @@ async function posRetApi(env, req, me, p, q, br, B) {
     const back = {}; let feeBack = 0; for (const x of rr) { const dx = JSON.parse(x.data); feeBack += +dx.fee || 0; for (const l of dx.lines) back[l[0]] = Math.round(((back[l[0]] || 0) + Math.abs(l[3])) * 1000) / 1000; }
     return { inv, back, feeBack };
   };
+  /* 20 Dec (owner): a customer with no receipt — find the sale by date range, amount and/or item name (this branch only, newest first, never more than 40) */
+  if (p === "/api/pos/find") {
+    const re = /^\d{4}-\d{2}-\d{2}$/, t0 = re.test(q.get("t") || "") ? q.get("t") : posDay(), f0 = re.test(q.get("f") || "") ? q.get("f") : posDay(Date.now() - 30 * 864e5);
+    const amt = q.get("amt") ? posR2(+q.get("amt")) : 0, nm = String(q.get("q") || "").trim().slice(0, 40).toLowerCase();
+    if (!amt && !nm && !q.get("f") && !q.get("t")) return json({ ok: false, err: "empty" });
+    const rows = (await env.DB.prepare("SELECT data FROM docs WHERE col>=? AND col<=? AND json_extract(data,'$.br')=? AND json_extract(data,'$.kind') IS NULL ORDER BY at DESC LIMIT 400").bind("posinv/" + f0, "posinv/" + t0, br).all()).results || [];
+    const out = [];
+    for (const r of rows) { const d = JSON.parse(r.data); if (amt && Math.abs((+d.total || 0) - amt) > 0.011) continue; if (nm && !d.lines.some(l => String(l[1] || "").toLowerCase().includes(nm))) continue; out.push({ no: d.no, day: d.day, t: d.t, u: d.u, total: d.total, n: d.lines.length, nm: d.lines.slice(0, 2).map(l => l[1]) }); if (out.length >= 40) break; }
+    return json({ ok: true, list: out });
+  }
   if (p === "/api/pos/inv") {
     const no = Math.floor(+q.get("no") || 0); if (!no) return json({ ok: false, err: "no" });
     const s = await sold(no); if (!s) return json({ ok: false, err: "nf" });
