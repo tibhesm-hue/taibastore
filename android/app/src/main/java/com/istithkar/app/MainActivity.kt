@@ -34,6 +34,7 @@ class MainActivity : Activity() {
         @JavascriptInterface fun spk(on: Boolean) { runOnUiThread { Spk.set(this@MainActivity, on) } }
         @JavascriptInterface fun ortOk(): Boolean = true
         @JavascriptInterface fun ortMulti(): Boolean = true
+        @JavascriptInterface fun wx(lat: Double, lng: Double): String = try { Weather.text(this@MainActivity, lat, lng) } catch (e: Exception) { "" }
         @JavascriptInterface fun appVer(): Long = Updater.cur(this@MainActivity)
         @JavascriptInterface fun lastCrash(): String { val p = getSharedPreferences("crash", 0); val c = p.getString("c", "") ?: ""; if (c.isNotEmpty()) p.edit().remove("c").apply(); return c }
         @JavascriptInterface fun ortLoad(id: String, req: String) { Ort.load(this@MainActivity, req, { p -> runOnUiThread { try { web.evaluateJavascript("window.__ortProg&&__ortProg(" + org.json.JSONObject.quote(p) + ")", null) } catch (e: Throwable) {} } }) { ortCb(id, it) } }
