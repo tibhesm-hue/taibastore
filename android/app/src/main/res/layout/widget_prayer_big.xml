@@ -13,10 +13,10 @@
 
     <!-- 20 Dec owner («ليش كل البيانات زاحمها بمكان واحد وفيه فضاوة» ثم اختار «المدينة والطقس» في الوسط، و«كبر التاريخ»): ثلاثة أعمدة: العدّاد، ثم الطقس والمدينة في الوسط، ثم اليوم والتاريخان بخط أكبر -->
     <LinearLayout android:id="@+id/b_ws" android:layout_width="0dp" android:layout_weight="0.8" android:layout_height="match_parent" android:orientation="vertical" android:layout_marginStart="6dp">
-      <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.35"/>
+      <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.35"/>
       <TextView android:id="@+id/b_tmp" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1.3" android:textColor="#3B2A08" android:textStyle="bold" android:gravity="center" android:autoSizeMaxTextSize="30dp" android:textSize="30dp" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="7dp" android:autoSizeStepGranularity="0.5dp" android:maxLines="1" android:includeFontPadding="false" />
       <TextView android:id="@+id/b_d1" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:textColor="#5A4210" android:textStyle="bold" android:gravity="center" android:autoSizeMaxTextSize="20dp" android:textSize="20dp" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="7dp" android:autoSizeStepGranularity="0.5dp" android:maxLines="1" android:includeFontPadding="false" />
-      <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.35"/>
+      <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.35"/>
     </LinearLayout>
     <!-- 12 Dec owner («التاريخ خله واضح»): سطرا التاريخ أكبر، والمسافات حول / أضيق -->
     <LinearLayout android:id="@+id/b_dt" android:layout_width="0dp" android:layout_weight="1.15" android:layout_height="match_parent" android:orientation="vertical" android:layout_marginStart="6dp">
