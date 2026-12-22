@@ -701,7 +701,7 @@ const PML={cash:"نقدي",card:"شبكة",tr:"تحويل",mix:"نقدي + شب�
 let PE={no:null,sel:[],amt:{cash:"",card:"",tr:""},xs:[],busy:false,err:""};
 /* 8 Dec: up to three methods; the transfer comes from the receipts, the typed ones are the first methods picked and the last picked (cash/card) is the remainder */
 function peCalc(T,sel,amt,xsum){const r={a:{cash:0,card:0,tr:0},rest:"",err:""};if(!sel.length){r.err="اختر طريقة الدفع";return r}
- if(sel.length===1){r.a[sel[0]]=T;r.rest=sel[0];if(sel[0]==="tr"&&xsum>0&&Math.abs(xsum-T)>0.5)r.err="مبلغ الإيصال "+f2(xsum)+" ما يساوي إجمالي الفاتورة";return r}
+ if(sel.length===1){r.a[sel[0]]=T;r.rest=sel[0];if(sel[0]==="tr"&&xsum>0&&xsum<T-0.5)r.err="مبلغ الإيصال "+f2(xsum)+" ما يساوي إجمالي الفاتورة";return r}
  const hasTr=sel.includes("tr"),trA=hasTr?(xsum>0?xsum:r2(+amt.tr||0)):0,oth=sel.filter(m=>m!=="tr"),rest=oth[oth.length-1],typed=oth.slice(0,-1);let used=trA;r.a.tr=trA;
  typed.forEach(m=>{const v=r2(+amt[m]||0);r.a[m]=v;used+=v});r.a[rest]=r2(T-used);r.rest=rest;
  if(hasTr&&!(trA>0))r.err="حدّد مبلغ التحويل";else{const bad=typed.find(m=>!(r.a[m]>0));if(bad)r.err="اكتب مبلغ "+PML[bad];else if(!(r.a[rest]>0))r.err="المبالغ أكبر من إجمالي الفاتورة"}

@@ -1786,7 +1786,7 @@ async function posApi(env, req, me, p, q) {
       /* 3 Dec: a receipt is taken with one conditional write — two invoices saved at the same moment can never both take the same transfer */
       for (const xid of xids) { const rw = await env.DB.prepare("SELECT data FROM docs WHERE col='postr' AND id=?").bind(xid).first(); if (rw) { const r0 = JSON.parse(rw.data); if (!r0.inv || r0.inv.cid === cid) { const cl = await env.DB.prepare("UPDATE docs SET data=json_set(data,'$.inv',json(?),'$.by',?), v=v+1, at=? WHERE col='postr' AND id=? AND (json_extract(data,'$.inv') IS NULL OR json_extract(data,'$.inv.cid')=?) RETURNING id").bind(JSON.stringify({ day, cid, no, br, total }), me.email, Date.now(), xid, cid).first(); if (cl) xrs.push([xid, r0]); } } }
       const xr = xrs.length ? xrs[0][1] : null;
-      if (xr) { const xs = posR2(xrs.reduce((a, z) => a + z[1].amt, 0)); doc.xf = xrs[0][0]; if (xrs.length > 1) doc.xfl = xrs.map(z => z[0]); doc.xfAmt = xs; const mis = Math.abs(xs - tr) > 0.5; if (mis) { doc.xfMis = 1; for (const [xid] of xrs) await env.DB.prepare("UPDATE docs SET data=json_set(data,'$.mis',1), v=v+1, at=? WHERE col='postr' AND id=?").bind(Date.now(), xid).run(); } }
+      if (xr) { const xs = posR2(xrs.reduce((a, z) => a + z[1].amt, 0)); doc.xf = xrs[0][0]; if (xrs.length > 1) doc.xfl = xrs.map(z => z[0]); doc.xfAmt = xs > tr ? tr : xs; if (xs > tr + 0.005) doc.xfRaw = xs; const mis = xs < tr - 0.5; if (mis) { doc.xfMis = 1; for (const [xid] of xrs) await env.DB.prepare("UPDATE docs SET data=json_set(data,'$.mis',1), v=v+1, at=? WHERE col='postr' AND id=?").bind(Date.now(), xid).run(); } }
       else doc.xfBad = me.owner ? "owner" : (xr ? "used" : "none");
     }
     if (lrow) { doc.loc = lid; if (lrow.inv) doc.locDup = 1; }
@@ -2122,7 +2122,7 @@ async function posRetApi(env, req, me, p, q, br, B) {
       const xids = String(o.xf || "").split(",").filter(z => /^x[a-f0-9]{20}$/.test(z)).filter((z, i, A) => A.indexOf(z) === i).slice(0, 6);
       for (const xid of xids) { const rw = await env.DB.prepare("SELECT data FROM docs WHERE col='postr' AND id=?").bind(xid).first(); if (!rw) return json({ ok: false, err: "xf" }); const r0 = JSON.parse(rw.data); if (r0.inv && r0.inv.cid !== cid) return json({ ok: false, err: "used" }); xrs.push([xid, r0]); }
       if (!xrs.length && !me.owner) return json({ ok: false, err: "noxf" });
-      const xs = posR2(xrs.reduce((a, z) => a + (+z[1].amt || 0), 0)); if (xrs.length && Math.abs(xs - tr) > 0.5) return json({ ok: false, err: "xamt", xs });
+      const xs = posR2(xrs.reduce((a, z) => a + (+z[1].amt || 0), 0)); if (xrs.length && xs < tr - 0.5) return json({ ok: false, err: "xamt", xs });
     }
     const old = { mode: d.mode, cash: +d.cash || 0, card: +d.card || 0, tr: +d.tr || 0 }, oldX = d.xfl && d.xfl.length ? d.xfl : (d.xf ? [d.xf] : []), newX = xrs.map(z => z[0]);
     /* 3 Dec: the new receipts are taken first, each with one conditional write (never shared with another invoice); if one is gone the ones just taken are released and nothing changes */
@@ -2130,8 +2130,8 @@ async function posRetApi(env, req, me, p, q, br, B) {
         if (!cl) { for (const g of got) if (!oldX.includes(g)) await env.DB.prepare("UPDATE docs SET data=json_remove(data,'$.inv','$.mis'), v=v+1, at=? WHERE col='postr' AND id=? AND json_extract(data,'$.inv.cid')=?").bind(Date.now(), g, cid).run(); return json({ ok: false, err: "used" }); } got.push(xid); } }
     for (const xid of oldX) if (!newX.includes(xid)) await env.DB.prepare("UPDATE docs SET data=json_remove(data,'$.inv','$.mis'), v=v+1, at=? WHERE col='postr' AND id=? AND json_extract(data,'$.inv.cid')=?").bind(Date.now(), xid, cid).run();
     d.mode = M; d.cash = cash; d.card = card; if (tr) d.tr = tr; else delete d.tr;
-    delete d.xf; delete d.xfl; delete d.xfAmt; delete d.xfMis; delete d.xfBad; delete d.xesc;
-    if (xrs.length) { d.xf = newX[0]; if (newX.length > 1) d.xfl = newX; d.xfAmt = posR2(xrs.reduce((a, z) => a + (+z[1].amt || 0), 0)); } else if (tr) d.xfBad = "owner";
+    delete d.xf; delete d.xfl; delete d.xfAmt; delete d.xfRaw; delete d.xfMis; delete d.xfBad; delete d.xesc;
+    if (xrs.length) { d.xf = newX[0]; if (newX.length > 1) d.xfl = newX; { const xs2 = posR2(xrs.reduce((a, z) => a + (+z[1].amt || 0), 0)); d.xfAmt = xs2 > tr ? tr : xs2; if (xs2 > tr + 0.005) d.xfRaw = xs2; } } else if (tr) d.xfBad = "owner";
     if (!cash) { delete d.rc; delete d.rcv; delete d.chg; delete d.rcx; }
     const at = Date.now(), un = (shc && shc.u) || me.name || me.email, ML = { cash: "نقدي", card: "شبكة", tr: "تحويل", mix: "نقدي + شبكة", trc: "تحويل + نقدي", trk: "تحويل + شبكة", all: "نقدي + شبكة + تحويل", aj: "آجل" };
     d.payEd = (Array.isArray(d.payEd) ? d.payEd : []).concat([{ at, by: me.email, u: un, from: old, to: { mode: M, cash, card, tr } }]).slice(-10);
