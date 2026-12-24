@@ -67,7 +67,7 @@ select,input[type=text],input[type=number]{width:100%;padding:9px;border:1px sol
 </style>
 <style>a.lb{display:block;text-align:center;background:#F1EFE8;color:#2C2C2A!important;border-radius:12px;padding:12px 10px;text-decoration:none!important;font-weight:600;font-size:16px!important}a.lbs{display:inline-block;background:#F1EFE8;color:#2C2C2A!important;border-radius:10px;padding:5px 12px;text-decoration:none!important;font-weight:600;line-height:1.5}a.rd{background:#FCEBEB!important;color:#A32D2D!important;border:1.5px solid #F09595}a.gw{background:rgba(255,255,255,.2)!important;color:#fff!important}</style><style id="nolinks">/* owner 22 Nov: no underlined text links; every link looks like a small button */a:not(.btn):not(.lb):not(.lbs):not([style*="text-decoration:none"]):not([style*="text-decoration: none"]):not([data-tjslot]){display:inline-block;text-decoration:none!important;background:#F1EFE8;border:1px solid #DDD9CE;border-radius:10px;padding:6px 12px;margin:3px 2px;font-size:14px;line-height:1.5}</style><style>/* 6 Dec owner: مربعات الطالب داخل الحلقة فرعية: أصغر وبيضاء بإطار */.stp>.btn{background:#fff!important;border:1.5px solid #D3D1C7!important;font-size:13px!important;padding:7px 3px!important;border-radius:10px!important}.stp>.btn:not(.sec){background:#FFF4D6!important;border:2px solid #8A6414!important;color:#4A3508!important;font-weight:700}.stp>.btn>span:first-child{font-size:15px!important}</style></head>
 <body>
-<div id="itqver" style="text-align:center;color:#8A8778;font-size:12px;margin:4px 0 0">النسخة ن411</div><script>try{localStorage.setItem("itqv",(document.getElementById("itqver").textContent.match(/ن\d+/)||["ن272"])[0])}catch(e){}</script><!-- 14 Dec owner («ابي رقم النسخة بكل صفحة»): رقم واحد للبرنامج كله، يُرفع مع صفحة القراءة (VER) --><div class="wrap" data-own="1">
+<div id="itqver" style="text-align:center;color:#8A8778;font-size:12px;margin:4px 0 0">النسخة ن412</div><script>try{localStorage.setItem("itqv",(document.getElementById("itqver").textContent.match(/ن\d+/)||["ن272"])[0])}catch(e){}</script><!-- 14 Dec owner («ابي رقم النسخة بكل صفحة»): رقم واحد للبرنامج كله، يُرفع مع صفحة القراءة (VER) --><div class="wrap" data-own="1">
 <h1>استذكار</h1>
 <div class="nav" id="nav"></div>
 <div id="cd"></div>
@@ -103,7 +103,7 @@ var HF=null;try{HF=new Intl.DateTimeFormat("en-u-ca-islamic-umalqura-nu-latn",{t
 function fmt(s){if(!s)return "";if(HF){try{var o={};HF.formatToParts(new Date(s+"T00:00:00Z")).forEach(function(x){o[x.type]=x.value});if(o.year)return o.day+"/"+o.month+"/"+o.year+"هـ"}catch(e){}}var p=parts(s);return p[2]+"/"+p[1]+"/"+p[0]}
 function num(v,d){var n=parseFloat(v);return isNaN(n)?d:n}
 function payout(e){var u=cfg.pStep>0?cfg.pStep:5;return Math.floor(e/u)*u}
-function rWord(n){n=R2(n);return n===1?"ريال":(n===2?"ريالين":n+" ريال")}
+function rWord(n){n=R2(n);return n===1?"نقطة":(n===2?"نقطتين":n+" نقطة")}
 function cycLen(){return Math.max(1,cfg.weeks)*7}
 function cycOf(s){return Math.floor(diff(cfg.start,s)/cycLen())}
 function cycStart(i){return addDays(cfg.start,i*cycLen())}
@@ -330,7 +330,7 @@ function lPts(l){if(!l)return 0;var z=grZ(l);return (l.rep&&!z.p?1:0)+(l.time?1:
 function lEarn(s,l){var f=lPts(l)/4;try{var G=dayGr({id:l.sid},l.date);if(G&&!G.pend&&typeof ptsDay==="function"){var pt=G.pt||{};if(G.old||pt.p!=null||pt.r!=null||(G.tot&&G.tot.n>0))f=Math.min(1,ptsDay(l)/6)}}catch(e){}return R2(f*4*repOf(s))}
 function timeOf(stu){return repOf(stu)}
 var SARS='<svg viewBox="40 -10 1150 1290" style="height:0.78em;width:auto;vertical-align:-0.06em;margin-right:3px" fill="currentColor" aria-label="ريال"><path d="M750,1119 C730,1163,716,1211,711,1262 C711,1262,1136,1172,1136,1172 C1156,1127,1169,1079,1174,1028 C1174,1028,750,1119,750,1119Z M1136,901 C1136,901,1136,901,1136,901 C1156,857,1169,809,1174,758 C1174,758,843,828,843,828 C843,828,843,693,843,693 C843,693,1136,631,1136,631 C1156,587,1169,538,1174,488 C1174,488,843,558,843,558 C843,558,843,72,843,72 C793,100,748,138,711,183 C711,183,711,586,711,586 C711,586,579,614,579,614 C579,614,579,6,579,6 C528,34,483,72,447,117 C447,117,447,642,447,642 C447,642,151,705,151,705 C131,750,117,798,112,849 C112,849,447,777,447,777 C447,777,447,948,447,948 C447,948,88,1024,88,1024 C68,1068,55,1117,50,1167 C50,1167,425,1088,425,1088 C456,1081,482,1063,499,1038 C499,1038,568,936,568,936 C568,936,568,936,568,936 C575,926,579,913,579,899 C579,899,579,749,579,749 C579,749,711,721,711,721 C711,721,711,992,711,992 C711,992,1136,901,1136,901Z"/></svg>';
-function SAR(n){return '<span style="white-space:nowrap">'+n+' '+SARS+'</span>'}
+function SAR(n){return '<span style="white-space:nowrap">'+n+' نقطة</span>'}
 function R2(x){return Math.round(x*100)/100}
 function startIdx(N,ss,sa,DR){var Q=seqFor(N,DR);sa=+sa||1;for(var i=0;i<Q.length;i++){if(Q[i].r.some(function(x){return x.s===+ss&&x.a1<=sa&&x.a2>=sa}))return i}return 0}
 function nthLesson(stu,lv,n){var Q=seqFor(lv.parts,lv.dir),sa=+stu.sa||1,i=startIdx(lv.parts,stu.ss||114,sa,lv.dir)+n;if(i<0||i>=Q.length)return null;var L=Q[i];
@@ -441,7 +441,7 @@ function encCalc(cyc){var cd=Math.max(1,+cfg.cycleDays||25),td=repDay(),full=0,d
   var tot=0;ded.forEach(function(d){tot+=d[1]});return{full:R2(full),ded:ded,left:R2(Math.max(0,full-tot))}}
 /* 2 Dec owner: بلا تكرار ولا «ريال»؛ الرقم فوق (الباقي/الكامل) وتحته النقص فقط إن وُجد */
 function dedHtml(C,lbl){var h='';C.ded.forEach(function(d){h+='<div class="row"><span>'+d[0]+'</span><span class="no" dir="ltr">−'+R2(d[1])+'</span></div>'});return h}
-function encBreak(E,cyc){var dn=function(sec){var ed={};encs.forEach(function(e){if(encSec(e)===sec&&cycOf(e.date)===cyc)ed[e.date]=1});return Object.keys(ed).length},h='<div class="row"><span>التشجيع <span class="muted">(المتنافسين '+dn("m")+' يوم، المتنافسات '+dn("f")+' يوم)</span></span><span class="ok">+ '+R2(E.pay)+'</span></div>';E.wd.forEach(function(s){h+='<div class="row"><span>خصم انسحاب '+esc(s.name)+'</span><span class="no">− '+R2(+cfg.eWd||0)+'</span></div>'});h+='<div class="row"><b>الصافي</b><b>'+R2(E.net)+' ريال</b></div>';if(E.loss>E.pay)h+='<div class="lost" style="padding:8px;margin-top:6px">باقي '+R2(E.loss-E.pay)+' ريال من التشجيع يغطي الخصم، وبعدها يبدأ يزيد المبلغ</div>';return h}
+function encBreak(E,cyc){var dn=function(sec){var ed={};encs.forEach(function(e){if(encSec(e)===sec&&cycOf(e.date)===cyc)ed[e.date]=1});return Object.keys(ed).length},h='<div class="row"><span>التشجيع <span class="muted">(المتنافسين '+dn("m")+' يوم، المتنافسات '+dn("f")+' يوم)</span></span><span class="ok">+ '+R2(E.pay)+'</span></div>';E.wd.forEach(function(s){h+='<div class="row"><span>خصم انسحاب '+esc(s.name)+'</span><span class="no">− '+R2(+cfg.eWd||0)+'</span></div>'});h+='<div class="row"><b>الصافي</b><b>'+R2(E.net)+' نقطة</b></div>';if(E.loss>E.pay)h+='<div class="lost" style="padding:8px;margin-top:6px">باقي '+R2(E.loss-E.pay)+' نقطة من التشجيع يغطي الخصم، وبعدها يبدأ يزيد المبلغ</div>';return h}
 function encLossTxt(E){return E.wd.length?' خصم الانسحاب '+SAR(E.loss)+' ('+E.wd.map(function(s){return esc(s.name)}).join("، ")+').':''}
 function encPay(s,st){if(!st.enc)return 0;var f=s.mode==="mom"?cfg.eNo:cfg.eRec,cd=Math.max(1,+cfg.cycleDays||25);return R2(f*Math.min(st.enc,cd)/cd)}
 function encSec(e){return e.sec||(e.sid&&String(e.sid).indexOf("sec_")===0?String(e.sid).slice(4):"")}
@@ -1521,7 +1521,7 @@ function clTj(){try{var G=null,fam=null,cm=null;if(PTS.cx==="o"){if(!tjOrg())ret
   var m=L.filter(function(x){return x.section!=="f"}).length,f=L.length-m;
   return '<div class="card" style="margin-top:12px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 style="margin:0">مسابقة تاج الوقار</h2><span style="font-size:13px;border-radius:20px;padding:3px 10px;background:#EEEDFE;color:#3C3489">على الطلاب</span></div><div class="row"><span class="muted">المتنافسون</span><b>'+m+'</b></div><div class="row"><span class="muted">المتنافسات</span><b>'+f+'</b></div>'+(D.at?'<div class="row"><span class="muted">آخر تحديث</span><b>'+esc(D.at)+'</b></div>':'')+'<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px"><button class="btn" data-pt="cltj|pts" style="margin:0">🏆 الدرجات</button><button class="btn" data-pt="cltj|rw" style="margin:0">🎁 النقاط والمكافآت</button></div>'+clTjEd(D)+'</div>'}catch(e){return ""}}
 /* 18 Dec owner («طيب تعديل بيانات المسابقة»): مسؤول الجمعية ومالك البرنامج يعدّلان مدة مسابقة تاج الوقار وجوائزها من بطاقتها؛ الحفظ عبر tjw (يأخذ الخادم نسخة قبل كل حفظ) ولا يُمسّ سجل أي متسابق */
-var TJCF=[["المدة",[["start","بداية الدورة الأولى","d"],["weeks","أسابيع الدورة"],["cycleDays","أيام الدورة المحسوبة في المكافأة"]]],["جوائز المتنافسين (ريال)",[["rep","القراءة السليمة عن كل يوم"],["time","الإرسال في الوقت عن كل يوم"],["pFull","جائزة الدرجة الكاملة"],["p1","المركز الأول (القسمان)"],["p2","المركز الثاني (المتنافسات فقط)"]]],["مكافأة معلمة الحلقة (ريال)",[["mRec","عن كل طالب يسجّل"],["mNo","عن كل طالب يقرأ عليها"],["mDist","جائزة التميّز"],["mLoss","خصم اليوم الفائت عن كل طالب"]]],["مكافأة مشرفة المجمع (ريال)",[["gPer","عن كل طالب يسجّل"]]],["المشجِّعة",[["encName","اسم المشجِّعة","t"],["eRec","عن كل طالب يسجّل"],["eNo","عن كل طالب يقرأ على معلمته"],["eWd","خصم كل طالب ينسحب"]]],["الصرف",[["pStep","الصرف بمضاعفات (ريال)"]]]];
+var TJCF=[["المدة",[["start","بداية الدورة الأولى","d"],["weeks","أسابيع الدورة"],["cycleDays","أيام الدورة المحسوبة في المكافأة"]]],["جوائز المتنافسين (نقطة)",[["rep","القراءة السليمة عن كل يوم"],["time","الإرسال في الوقت عن كل يوم"],["pFull","جائزة الدرجة الكاملة"],["p1","المركز الأول (القسمان)"],["p2","المركز الثاني (المتنافسات فقط)"]]],["مكافأة معلمة الحلقة (نقطة)",[["mRec","عن كل طالب يسجّل"],["mNo","عن كل طالب يقرأ عليها"],["mDist","جائزة التميّز"],["mLoss","خصم اليوم الفائت عن كل طالب"]]],["مكافأة مشرفة المجمع (نقطة)",[["gPer","عن كل طالب يسجّل"]]],["المشجِّعة",[["encName","اسم المشجِّعة","t"],["eRec","عن كل طالب يسجّل"],["eNo","عن كل طالب يقرأ على معلمته"],["eWd","خصم كل طالب ينسحب"]]],["الصرف",[["pStep","الصرف بمضاعفات (نقطة)"]]]];
 function clTjCan(){try{return PTS.cx==="o"&&!!OD&&OD.r>=3&&!(OD.org&&OD.org.pn)}catch(e){return false}}
 function clTjEd(D){if(!clTjCan())return "";if(!PTS.cltje)return '<button class="btn sec" data-pt="cltje|1" style="margin:8px 0 0">✏️ تعديل بيانات المسابقة</button>';
   var C=Object.assign({},DEF,D.cfg||{}),F=PTS.cltjf||(PTS.cltjf={}),IN='width:100%;font-size:17px;padding:9px;margin:2px 0 10px;box-sizing:border-box;border:1.5px solid #D3D1C7;border-radius:10px;font-family:inherit;background:#fff',h='<div style="border-top:1px solid #eee;margin-top:12px;padding-top:10px"><div style="font-weight:800;font-size:17px;color:#3B2A08;margin-bottom:6px">✏️ تعديل بيانات المسابقة</div>';
@@ -1887,15 +1887,8 @@ var _oSet55=oSetTab;oSetTab=function(O,isJ,kO,canAdd){var h=(window.__tjSyncTxt?
 /* صلاحيات الحلقة: طلب الإعادة، وإرسال الإنجاز */
 PKG.push(["rdo","طلب الإعادة: «يعيد الحفظ/المراجعة»",0,0]);PKG.push(["tdev","الطلاب يسجّلون من جوال المعلمة بلا كود",0,1]);
 var _pGrp56=pGrp;pGrp=function(G,kp,underRoot,ro){var h=_pGrp56(G,kp,underRoot,ro),cur=String((G.perm||{}).ach||"m"),L=[["m","كالمجمع"],["1","إلزامي"],["0","لا"]],row=ro?'<b style="font-size:13px">'+((L.filter(function(o){return o[0]===cur})[0]||L[0])[1])+'</b>':pSeg("g",G.g,"ach",cur,L);/* 17 Dec owner («اعتبره الإنجاز ضروري لازم»، «بقايا الواتساب»): لا يُعرض صف «إرسال الإنجاز في الواتساب»؛ الإنجاز إلزامي ويُرسل داخل البرنامج */return h};
-/* المسابقات: نقاط أو مكافآت بالريال */
-var _cmpRun56=cmpRun;cmpRun=function(cp,D,fn){if(!cp||cp.u!=="r")return _cmpRun56(cp,D,fn);window.__cmpU="r";var sv=[cfg,students,logs,encs,results,pcyc],W=+((cp.cfg||{}).weeks)||DEF.weeks;cfg=Object.assign({},DEF,cp.cfg||{},{start:cp.start||todayStr(),trackFrom:cp.start||todayStr(),weeks:W,cycleDays:W*5,pStep:1});students=D.students;logs=D.logs;encs=[];results={};pcyc=null;var h="";
-  try{h=fn()}catch(e){h='<div class="card muted">تعذّر العرض</div>'}cfg=sv[0];students=sv[1];logs=sv[2];encs=sv[3];results=sv[4];pcyc=sv[5];return h.replace(/نقاط المتنافس/g,"درجات المتنافس").replace(/مكافآت الأمهات/g,"مكافآت الحلقات").replace(/مكافأة مشرفة المجمع/g,"مكافآت المجمعات")};
-var _cvw56=OVW.cvw;OVW.cvw=function(){window.__cmpU=0;var h=_cvw56.apply(this,arguments);return window.__cmpU==="r"?h.replace(/>النقاط</g,">المكافآت<"):h};TVW.cvw=OVW.cvw;
-var _ce56=OVW.ce;OVW.ce=function(){var E=PTS.ce,h=_ce56.apply(this,arguments);if(!E)return h;var u=E.d.u==="r"?"r":"p",B=function(k,l){var on=u===k;return '<button class="btn'+(on?'':' sec')+'" data-pt="ceu|'+k+'" style="margin:0'+(on?';background:#8A6414':'')+'">'+l+'</button>'};
-  h=h.replace('<label>يوم البداية (سبت)</label>','<label>نوع الجوائز</label><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0 10px">'+B("p","نقاط")+B("r","مكافآت بالريال")+'</div><label>يوم البداية (سبت)</label>');
-  if(u==="r")h=h.replace('<h2>الجوائز بالنقاط</h2>','<h2>المكافآت بالريال</h2>').replace('يرى المشاركون نقاط غيرهم وترتيبهم','يرى المشاركون درجات غيرهم وترتيبهم');return h};TVW.ce=OVW.ce;
-OACT.ceu=function(p){ceRead();PTS.ce.d.u=p[1]==="r"?"r":"p";render()};
-var _oce56=OACT.ce;OACT.ce=function(p){var r=_oce56.apply(this,arguments);try{if(p[1]==="new"&&PTS.ce&&!PTS.ce.d.u){var on=OD&&OD.org?(OD.org.n||"")+(OD.org.pn||""):"";PTS.ce.d.u=/تاج/.test(on)?"r":"p";if(PTS.v==="ce")render()}}catch(e){}return r};
+/* 24 Dec owner («غيره بالنقاط»): المسابقات بالنقاط فقط، بلا خيار الريال */
+var _oce56=OACT.ce;OACT.ce=function(p){var r=_oce56.apply(this,arguments);try{if(p[1]==="new"&&PTS.ce&&!PTS.ce.d.u){var on=OD&&OD.org?(OD.org.n||"")+(OD.org.pn||""):"";PTS.ce.d.u="p";if(PTS.v==="ce")render()}}catch(e){}return r};
 
 
 /* ربط تاج الوقار بالإتقان: صفحة المسؤول ترسل نسخة فورية، والإتقان يعرضها */
@@ -2182,9 +2175,9 @@ function vFamily(){if(PTS.v)return vPT();
     h+='<div style="font-weight:600;margin:16px 0 4px">رحلتك في الدورة</div><div class="steps">';
     for(var i=0;i<cfg.weeks;i++)h+='<div class="step '+(i<wn?"done":(i===wn?"now":""))+'"><div>'+(i+1)+'</div>'+(i<wn?"تم":(i===wn?"الآن":"قادم"))+'</div>';
     h+='</div>';
-    var FULL=lvMax(s);if(FULL){var LEFT=R2(Math.max(0,FULL-st.missing));h+='<div class="tiles"><div class="tile t-g"><small>مكافأتك كاملة</small><b>'+FULL+' ريال</b></div><div class="tile t-r"><small>انخصم منها</small><b>'+(st.missing>0?'− '+st.missing:'0')+' ريال</b></div></div><div class="hero" style="background:#3C3489;color:#fff;text-align:center;margin-top:0"><small style="color:#CECBF6">باقي لك الآن</small><b style="font-size:28px">'+LEFT+' ريال</b><small style="color:#CECBF6">حافظ عليها لآخر الدورة 💪 (تُصرف بمضاعفات '+(cfg.pStep||5)+')</small></div>'}else h+='<div class="tiles"><div class="tile t-g"><small>رصيدك</small><b>'+st.earned+' ريال</b></div><div class="tile t-r"><small>ينقصه</small><b>'+st.missing+' ريال</b></div></div><div class="muted" style="margin-top:-6px">يُصرف لك في نهاية الدورة <b>'+payout(st.earned)+' ريال</b>'+(lvMax(s)?' من '+lvMax(s)+' ريال لفئتك':'')+' (بمضاعفات '+(cfg.pStep||5)+')</div>';
+    var FULL=lvMax(s);if(FULL){var LEFT=R2(Math.max(0,FULL-st.missing));h+='<div class="tiles"><div class="tile t-g"><small>نقاطك كاملة</small><b>'+FULL+' نقطة</b></div><div class="tile t-r"><small>انخصم منها</small><b>'+(st.missing>0?'− '+st.missing:'0')+' نقطة</b></div></div><div class="hero" style="background:#3C3489;color:#fff;text-align:center;margin-top:0"><small style="color:#CECBF6">باقي لك الآن</small><b style="font-size:28px">'+LEFT+' نقطة</b><small style="color:#CECBF6">حافظ عليها لآخر الدورة 💪 (بمضاعفات '+(cfg.pStep||5)+')</small></div>'}else h+='<div class="tiles"><div class="tile t-g"><small>رصيدك</small><b>'+st.earned+' نقطة</b></div><div class="tile t-r"><small>ينقصه</small><b>'+st.missing+' نقطة</b></div></div><div class="muted" style="margin-top:-6px">لك في نهاية الدورة <b>'+payout(st.earned)+' نقطة</b>'+(lvMax(s)?' من '+lvMax(s)+' نقطة لفئتك':'')+' (بمضاعفات '+(cfg.pStep||5)+')</div>';
     var wmax=7*(repOf(s)+timeOf(s));
-    h+='<div style="font-weight:600;margin-bottom:8px">مكافآتك في كل أسبوع (من '+R2(wmax)+' ريال)</div><div class="chart">';
+    h+='<div style="font-weight:600;margin-bottom:8px">نقاطك في كل أسبوع (من '+R2(wmax)+' نقطة)</div><div class="chart">';
     for(var j=0;j<cfg.weeks;j++){var v=st.W[j],cls=j<wn?"":(j===wn?"now":"fut"),pre=cfg.trackFrom&&addDays(cs,j*7+6)<cfg.trackFrom;h+='<div class="col '+cls+'"><div>'+(j>wn||pre?"-":v)+'</div><div class="bar" style="height:'+(j>wn?3:Math.round(Math.min(1,v/wmax)*100))+'px"></div></div>'}
     h+='</div><div class="lbl">';for(var k=0;k<cfg.weeks;k++)h+='<span>'+(ORD[k]||k+1)+'</span>';
     h+='</div>';
@@ -2193,8 +2186,8 @@ function vFamily(){if(PTS.v)return vPT();
     var DL=tl?R2((4-lPts(tl))*repOf(s)):0;if(tl&&FULL)h+='<div class="hero" style="margin-top:12px;padding:10px">'+(DL>0?'انخصم عليك اليوم '+rWord(DL):'ما شاء الله، ما انخصم عليك شيء اليوم')+'</div>';else if(tl)h+='<div class="hero" style="margin-top:12px;padding:10px">'+(todayE>0?'تمت إضافة '+rWord(todayE)+' إلى رصيدك اليوم':'لم يُضَف إلى رصيدك اليوم')+'</div>';
     h+='<div style="font-weight:600;margin:16px 0 4px">اليوم ('+fmt(td)+')</div>'
       +'<div class="row"><span>الإنجاز</span><span class="'+(tl?"ok":"no")+'">'+(tl?"سُجّل":"لم يُسجَّل بعد")+'</span></div>'
-      +(FULL?'<div class="row"><span>قراءة سليمة</span><span class="'+(tl&&tl.rep?"ok":"no")+'">'+(!tl?"باقي ما سجّل":tl.rep?"✓ ما انخصم شيء":"− "+rWord(repOf(s))+" (إعادة القراءة)")+'</span></div>':'<div class="row"><span>قراءة سليمة (+'+R2(repOf(s))+' ريال)</span><span class="'+(tl&&tl.rep?"ok":"no")+'">'+(tl&&tl.rep?"تحقق":"لم يتحقق")+'</span></div>')
-      +(FULL?'<div class="row"><span>إرسال في الوقت</span><span class="'+(tl&&tl.time?"ok":"no")+'">'+(!tl?"باقي ما سجّل":tl.time?"✓ ما انخصم شيء":"− "+rWord(timeOf(s))+" (تأخر)")+'</span></div>':'<div class="row"><span>إرسال في الوقت (+'+R2(timeOf(s))+' ريال)</span><span class="'+(tl&&tl.time?"ok":"no")+'">'+(tl&&tl.time?"تحقق":"لم يتحقق")+'</span></div>')
+      +(FULL?'<div class="row"><span>قراءة سليمة</span><span class="'+(tl&&tl.rep?"ok":"no")+'">'+(!tl?"باقي ما سجّل":tl.rep?"✓ ما انخصم شيء":"− "+rWord(repOf(s))+" (إعادة القراءة)")+'</span></div>':'<div class="row"><span>قراءة سليمة (+'+R2(repOf(s))+' نقطة)</span><span class="'+(tl&&tl.rep?"ok":"no")+'">'+(tl&&tl.rep?"تحقق":"لم يتحقق")+'</span></div>')
+      +(FULL?'<div class="row"><span>إرسال في الوقت</span><span class="'+(tl&&tl.time?"ok":"no")+'">'+(!tl?"باقي ما سجّل":tl.time?"✓ ما انخصم شيء":"− "+rWord(timeOf(s))+" (تأخر)")+'</span></div>':'<div class="row"><span>إرسال في الوقت (+'+R2(timeOf(s))+' نقطة)</span><span class="'+(tl&&tl.time?"ok":"no")+'">'+(tl&&tl.time?"تحقق":"لم يتحقق")+'</span></div>')
       +'<div class="row"><span>أيام الإنجاز الكامل في الدورة</span><span>'+st.perfect+' من '+st.cd+'</span></div>';
     var hist=logs.filter(function(l){return l.sid===s.id&&cycOf(l.date)===cyc}).sort(function(a,b){return a.date<b.date?1:-1}).slice(0,7);
     if(hist.length&&FULL){h+='<div style="font-weight:600;margin:16px 0 4px">سجل الخصم</div>';hist.forEach(function(l){var d=R2((4-lPts(l))*repOf(s)),W=[];if(!l.rep)W.push("إعادة القراءة");if(!l.time)W.push("تأخر");if(l.rno)W.push("ما راجع");else{if(l.rrep===false)W.push("إعادة المراجعة");if(l.rtime===false)W.push("تأخر المراجعة")}h+='<div class="row"><span>'+fmt(l.date)+(W.length?' <span class="muted">('+W.join("، ")+')</span>':'')+'</span><span class="'+(d>0?"no":"ok")+'">'+(d>0?'− '+d:'✓ بدون خصم')+'</span></div>'})}else if(hist.length){h+='<div style="font-weight:600;margin:16px 0 4px">سجل رصيدك</div>';
@@ -2203,7 +2196,7 @@ function vFamily(){if(PTS.v)return vPT();
     var ks=Object.keys(results).filter(function(k){return results[k].announced&&results[k].stud&&results[k].stud[s.id]!==undefined}).sort();
     var shown=false;
     if(ks.length){var rk=ks[ks.length-1],r=results[rk],e=r.stud[s.id];shown=true;
-      h+='<div class="prize">نتيجة التميز، الدورة '+((r.cyc||0)+1)+': '+(e&&e.prize?'جائزتك '+e.prize+' ريال، المركز '+(ORD[e.rank-1]||e.rank):'لم تحصل على جائزة هذه الدورة، وبالتوفيق في القادمة')+'</div>'}
+      h+='<div class="prize">نتيجة التميز، الدورة '+((r.cyc||0)+1)+': '+(e&&e.prize?'جائزتك '+e.prize+' نقطة، المركز '+(ORD[e.rank-1]||e.rank):'لم تحصل على جائزة هذه الدورة، وبالتوفيق في القادمة')+'</div>'}
     if(!shown&&st.lostFull&&s.mode!=="mom")h+='<div class="lost">لم تعد تنافس على الجائزة الكاملة ('+cfg.pFull+')، ويبقى لك التنافس على المراكز.</div>';
   }
   return h+'</div>';
@@ -2224,7 +2217,7 @@ function reportText(sec,d,word){
     var F=sec==="f";
     var stt=!l?(F?"لم ترسل":"لم يرسل"):(l.rep&&l.time?(F?"أرسلت، قراءة سليمة":"أرسل، قراءة سليمة"):(!l.time&&!l.rep?(F?"متأخرة، والقراءة تحتاج إعادة":"متأخر، والقراءة تحتاج إعادة"):(!l.time?(F?"أرسلت متأخرة":"أرسل متأخراً"):"القراءة تحتاج إعادة "+timesW(l.rc||15))));
     var e=l?R2(lEarn(x,l)):0;
-    t+="\n"+x.name+": "+stt+(e?" (+"+e+" ريال)":"")+(F?"، رصيدها ":"، رصيده ")+st.earned+" ريال";
+    t+="\n"+x.name+": "+stt+(e?" (+"+e+" نقطة)":"")+(F?"، رصيدها ":"، رصيده ")+st.earned+" نقطة";
   });
   return t+"\n\nالتفاصيل في الرابط (يتحدث كل ساعة):\n"+LINK;
 }
@@ -2269,7 +2262,7 @@ function drawReport(sec,d){
     var bx=P+150,bwid=W-2*P-150-330,wv=Math.max(0,o.st.earned/mx*bwid);
     c.fillStyle="#ECE9E0";rrect(c,bx,yy+16,bwid,34,17);c.fill();
     if(wv>0){c.fillStyle=top?"#8A6414":"#C9A227";rrect(c,bx+bwid-wv,yy+16,wv,34,17);c.fill()}
-    T("\u200F"+o.st.earned+" ريال",P+120,yy+44,30,"#444","600","right");
+    T("\u200F"+o.st.earned+" نقطة",P+120,yy+44,30,"#444","600","right");
   });
   y+=B.length*70+40;
   var thu=addDays(ws,5);c.fillStyle="#E8E5DC";rrect(c,P,y,W-2*P,90,22);c.fill();
@@ -2347,7 +2340,7 @@ function drawCert(st,prize,rank,cyc,sec){
   T((F?"في قسم المتنافسات":"في قسم المتنافسين")+"، الدورة "+(cyc+1),W/2,800,38,"#555","400");
   T("من "+fmt(cycStart(cyc))+" إلى "+fmt(cycEnd(cyc)),W/2,860,34,"#777","400");
   c.fillStyle="#FFF4D6";rrect(c,W/2-260,920,520,130,30);c.fill();
-  T("الجائزة: "+prize+" ريال",W/2,1005,52,"#6E4E0C","700");
+  T("الجائزة: "+prize+" نقطة",W/2,1005,52,"#6E4E0C","700");
   T("بارك الله في "+(F?"حفظها وجعلها":"حفظه وجعله")+" من أهل القرآن",W/2,1150,38,"#444","400");
   return cv;
 }
@@ -2518,7 +2511,7 @@ function mkPanel(){
     rows+='<div class="row" style="flex-wrap:wrap"><span>'+esc(x.name)+'</span><span style="display:flex;gap:6px;flex-wrap:wrap">'+need.map(function(d){var on=mkSel[x.id+"|"+d];var l=logs.filter(function(y){return y.sid===x.id&&y.date===d})[0];
       return '<button type="button" data-mk="'+esc(x.id)+'|'+d+'" style="padding:6px 8px;border-radius:8px;border:1px solid #cfcbc0;background:'+(on?'#7A5810;color:#fff':'#fff')+';font-family:inherit;font-size:13px">'+DAYN[dow(d)]+'</button>'}).join("")+'</span></div>'});
   if(!rows)return "";
-  return '<details id="mkbox" style="margin-top:12px"'+(mkOpen?' open':'')+'><summary style="cursor:pointer;color:#6b4a07">تعويض الأسبوع (حتى الخميس '+fmt(W.thu)+' الساعة 12 الليل)</summary><p class="muted">أيام لم يُرسل فيها الطالب. اضغطي ما عوّضه ثم حفظ التعويض، فيُسجَّل على يومه الأصلي بلا تأخير. أيام الإعادة لا تُعوَّض، وريالها مخصوم.</p>'+rows+'<button class="btn" id="mksave"'+(canWrite?'':' disabled')+'>حفظ التعويض</button></details>';
+  return '<details id="mkbox" style="margin-top:12px"'+(mkOpen?' open':'')+'><summary style="cursor:pointer;color:#6b4a07">تعويض الأسبوع (حتى الخميس '+fmt(W.thu)+' الساعة 12 الليل)</summary><p class="muted">أيام لم يُرسل فيها الطالب. اضغطي ما عوّضه ثم حفظ التعويض، فيُسجَّل على يومه الأصلي بلا تأخير. أيام الإعادة لا تُعوَّض، ونقاطها مخصومة.</p>'+rows+'<button class="btn" id="mksave"'+(canWrite?'':' disabled')+'>حفظ التعويض</button></details>';
 }
 var mkSel={},mkOpen=false;
 function bindMk(){
@@ -2760,7 +2753,7 @@ function vPubRw(only){
       h+='<div class="row"><span>'+(i+1)+'. '+esc(o.x.name)+(wdIn(o.x,cyc)?' <span class="muted">منسحب</span>':(lvOf(o.x)?' <span class="muted">'+esc(lvName(lvOf(o.x).k))+'</span>':''))+(e&&e.prize?' <span class="ok">+ جائزة '+SAR(e.prize)+'</span>':'')+(wk<0?paidTag(cyc,o.x.id,Math.floor(o.v)+((e&&+e.prize)||0),o.x.name):'')+'</span><b>'+'<span dir="ltr" style="white-space:nowrap">'+(wk<0?FM(o.x):o.wd.max)+'/'+(wk<0?Math.floor(o.v):R2(o.v))+'</span></b></div>'+(o.wd&&o.wd.ded.length?'<div style="margin:-4px 0 8px;font-size:13px">'+o.wd.ded.map(function(d){return '<div class="row" style="padding:2px 0;border:0"><span class="muted">'+esc(d[0])+'</span><span class="no" dir="ltr">−'+d[1]+'</span></div>'}).join('')+'</div>':'')/* 2 Dec owner «وراك خربتها»: الأسبوع بنفس شكل الدورة (الأعلى/المستحق) بلا عملة */});
     h+='</div>';
   });
-  return h+'<p class="muted" style="text-align:center">يُصرف في نهاية الدورة بمضاعفات '+(cfg.pStep||5)+'</p>';
+  return h+'<p class="muted" style="text-align:center">تُحسب في نهاية الدورة بمضاعفات '+(cfg.pStep||5)+'</p>';
 }
 function vPubMo(){
   var td=todayStr(),cyc=selCyc(),res=results["c"+cyc],ann=res&&res.announced,h='';
@@ -2814,23 +2807,23 @@ function vRewards(){
   if(!mn.length)h+='<p class="muted">لا توجد بيانات بعد.</p>';
   mn.filter(function(k){return !mfil||k===mfil}).forEach(function(k){
     var m=motherInfo(k,cyc),tot=m.base,extra='';
-    if(ann){var ok=res.mothers&&res.mothers[k];if(ok){tot+=cfg.mDist;extra='<div class="row"><span>جائزة التميز</span><span class="ok">+'+cfg.mDist+' ريال</span></div>'}else extra='<div class="row"><span>جائزة التميز</span><span class="no">لم تحصل</span></div>'}
+    if(ann){var ok=res.mothers&&res.mothers[k];if(ok){tot+=cfg.mDist;extra='<div class="row"><span>جائزة التميز</span><span class="ok">+'+cfg.mDist+' نقطة</span></div>'}else extra='<div class="row"><span>جائزة التميز</span><span class="no">لم تحصل</span></div>'}
     else if(m.wdn.length)extra='<div class="lost" style="margin:8px 0 0">خسرتِ مكافأة التميز لهذه الدورة بسبب انسحاب '+esc(m.wdn.join(" و"))+'</div>';
     else if(m.late.length)extra='<div class="lost" style="margin:8px 0 0">خسرتِ مكافأة التميز لهذه الدورة بسبب عدم إكمال أسبوع قبل نهاية يوم الخميس (12 الليل): '+esc(m.late.join("، "))+'</div>';
     else extra='<div class="row"><span>جائزة التميز</span><span class="muted">تُعلن في نهاية الدورة</span></div>';
-    h+='<div style="margin-top:14px;display:flex;justify-content:space-between"><b>'+esc(k)+'</b><b>'+tot+' ريال</b></div>';
-    m.rows.forEach(function(o){h+='<div class="row"><span>'+esc(o.s.name)+' <span class="muted">'+(o.s.mode==="mom"?"يقرأ على أمه":"يسجل")+(o.wd?" / منسحب":(o.st.part?"":" / لم يشارك بعد"))+'</span></span><span>'+o.p+' ريال</span></div>'});
+    h+='<div style="margin-top:14px;display:flex;justify-content:space-between"><b>'+esc(k)+'</b><b>'+tot+' نقطة</b></div>';
+    m.rows.forEach(function(o){h+='<div class="row"><span>'+esc(o.s.name)+' <span class="muted">'+(o.s.mode==="mom"?"يقرأ على أمه":"يسجل")+(o.wd?" / منسحب":(o.st.part?"":" / لم يشارك بعد"))+'</span></span><span>'+o.p+' نقطة</span></div>'});
     h+=extra;
   });
   h+='</div><div class="card"><h2>مكافآت مشرفات المجامع</h2>';
   var gs={};students.forEach(function(s){var g=s.halaqa||"بدون حلقة";(gs[g]=gs[g]||[]).push(s)});
   var gk=Object.keys(gs);
   if(!gk.length)h+='<p class="muted">لا توجد بيانات بعد.</p>';
-  gk.forEach(function(g){var P=svPay(gs[g],cyc),n=P.R.length;h+='<div class="row"><span>'+esc(g)+' <span class="muted">('+n+' يسجلون)</span></span><span>'+(n*cfg.gPer)+' ريال</span></div>';P.wd.forEach(function(s){h+='<div class="row"><span>'+esc(s.name)+' <span class="muted">انسحب، لا يُحسب</span></span><span class="muted">0 ريال</span></div>'})});
+  gk.forEach(function(g){var P=svPay(gs[g],cyc),n=P.R.length;h+='<div class="row"><span>'+esc(g)+' <span class="muted">('+n+' يسجلون)</span></span><span>'+(n*cfg.gPer)+' نقطة</span></div>';P.wd.forEach(function(s){h+='<div class="row"><span>'+esc(s.name)+' <span class="muted">انسحب، لا يُحسب</span></span><span class="muted">0 نقطة</span></div>'})});
   h+='</div><div class="card"><h2>تشجيع '+esc(cfg.encName)+'</h2>';
   var et=0,ec=0;
-  h+=dedHtml(encCalc(cyc),'التشجيع كامل');if(0)students.forEach(function(s){var st=stat(s,cyc),p=encPay(s,st);if(wdIn(s,cyc)){p=encKeep(s,cyc);if(p){et+=p;ec++;h+='<div class="row"><span>'+esc(s.name)+' <span class="muted">انسحب، تبقى حصته</span></span><span>'+p+' ريال</span></div>'}return}if(st.enc){et+=p;ec++;h+='<div class="row"><span>'+esc(s.name)+' <span class="muted">'+st.enc+' من '+(+cfg.cycleDays||25)+' يوم</span></span><span>'+p+' ريال</span></div>'}});
-  var EN=encNet(cyc);if(0)EN.wd.forEach(function(s){h+='<div class="row"><span>خصم انسحاب '+esc(s.name)+'</span><span style="color:#a32d2d">- '+(+cfg.eWd||0)+' ريال</span></div>'});
+  h+=dedHtml(encCalc(cyc),'التشجيع كامل');if(0)students.forEach(function(s){var st=stat(s,cyc),p=encPay(s,st);if(wdIn(s,cyc)){p=encKeep(s,cyc);if(p){et+=p;ec++;h+='<div class="row"><span>'+esc(s.name)+' <span class="muted">انسحب، تبقى حصته</span></span><span>'+p+' نقطة</span></div>'}return}if(st.enc){et+=p;ec++;h+='<div class="row"><span>'+esc(s.name)+' <span class="muted">'+st.enc+' من '+(+cfg.cycleDays||25)+' يوم</span></span><span>'+p+' نقطة</span></div>'}});
+  var EN=encNet(cyc);if(0)EN.wd.forEach(function(s){h+='<div class="row"><span>خصم انسحاب '+esc(s.name)+'</span><span style="color:#a32d2d">- '+(+cfg.eWd||0)+' نقطة</span></div>'});
 
   return h+'</div>';
 }
@@ -2869,12 +2862,12 @@ function vAnn(){
     });
     r.order.forEach(function(o,i){
       var p=r.prizes[o.s.id];
-      h+='<div class="row"><span>'+(i+1)+'. '+esc(o.s.name)+' <span class="muted">'+o.st.score+' من 100</span></span><span>'+(p?p.prize+' ريال':'-')+'</span></div>';
+      h+='<div class="row"><span>'+(i+1)+'. '+esc(o.s.name)+' <span class="muted">'+o.st.score+' من 100</span></span><span>'+(p?p.prize+' نقطة':'-')+'</span></div>';
     });
   });
   var done=results["c"+cyc]&&results["c"+cyc].announced;
   if(done){var RS=results["c"+cyc].stud||{},win=Object.keys(RS).filter(function(id){return RS[id]&&RS[id].prize>0&&stById(id)});
-    if(win.length){h+='<div style="font-weight:600;margin:16px 0 6px">شهادات الفائزين</div>';win.forEach(function(id){var x=stById(id);h+='<button class="btn sec" data-cert="'+esc(id)+'">شهادة '+esc(x.name)+' ('+RS[id].prize+' ريال)</button>'});h+='<div id="cprev"></div>'}}
+    if(win.length){h+='<div style="font-weight:600;margin:16px 0 6px">شهادات الفائزين</div>';win.forEach(function(id){var x=stById(id);h+='<button class="btn sec" data-cert="'+esc(id)+'">شهادة '+esc(x.name)+' ('+RS[id].prize+' نقطة)</button>'});h+='<div id="cprev"></div>'}}
   var early=todayStr()<=cycEnd(cyc);
   h+='<button class="btn" id="annbtn"'+((canWrite&&!bad&&!early)?'':' disabled')+'>'+(done?'تحديث الإعلان':'إعلان النتائج للجميع')+'</button>';
   if(bad)h+='<p class="muted">حدّد ترتيب المتعادلين أولاً.</p>';
@@ -2903,7 +2896,7 @@ function vEnc(){
   return '<div class="card"><h2>تشجيع '+esc(cfg.encName)+' اليوم ('+fmt(td)+')</h2><p class="muted">تضغطها آمنة يومياً بعد التشجيع في كل مجموعة، ولا تُسجَّل لليوم إذا فات.</p>'+encBtn("m",td)+encBtn("f",td)+'</div>';
 }
 function bindEnc(){bindEncSec();Array.prototype.forEach.call(document.querySelectorAll("[data-encsec]"),function(e){confWrap(e,function(){var sec=e.getAttribute("data-encsec"),d=e.getAttribute("data-encd");return (encOn(sec,d)?'إلغاء':'تسجيل')+' تشجيع '+esc(cfg.encName)+' في مجموعة '+(sec==="f"?"المتنافسات":"المتنافسين")+' ليوم '+DAYN[dow(d)]+' '+fmt(d)+'؟'})})}
-var FIELDS=[["weeks","أسابيع الدورة"],["start","بداية الدورة الأولى (سنة-شهر-يوم)"],["rep","ريال القراءة السليمة (يوميا)"],["time","ريال الإرسال في الوقت (يوميا)"],["mRec","الأم: عن طالب يسجل"],["mNo","الأم: عن طالب يقرأ عليها"],["mDist","الأم: جائزة التميز"],["mLoss","الأم: خصم اليوم الفائت عن كل ولد"],["gPer","مشرفة المجمع: عن كل طالب يسجل"],["encName","اسم المشجِّعة"],["eRec","المشجِّعة: عن طالب يسجل"],["eNo","المشجِّعة: عن طالب يقرأ على أمه"],["eWd","المشجِّعة: خصم كل طالب ينسحب"],["pStep","الصرف بمضاعفات (ريال)"],["cycleDays","أيام الدورة المحسوبة في المكافأة"],["listenReps","مرات الاستماع للدرس"],["rspp","وقت قراءة الوجه مرة واحدة (ثوانٍ)"],["revReps","مرات تكرار المراجعة"],["lesReps","مرات تكرار الدرس"],["wpm","سرعة القارئ (كلمة في الدقيقة)"],["pFull","جائزة الدرجة الكاملة"],["p1","المركز الأول (القسمين)"],["p2","المركز الثاني (المتنافسات فقط)"]];
+var FIELDS=[["weeks","أسابيع الدورة"],["start","بداية الدورة الأولى (سنة-شهر-يوم)"],["rep","نقاط القراءة السليمة (يوميا)"],["time","نقاط الإرسال في الوقت (يوميا)"],["mRec","الأم: عن طالب يسجل"],["mNo","الأم: عن طالب يقرأ عليها"],["mDist","الأم: جائزة التميز"],["mLoss","الأم: خصم اليوم الفائت عن كل ولد"],["gPer","مشرفة المجمع: عن كل طالب يسجل"],["encName","اسم المشجِّعة"],["eRec","المشجِّعة: عن طالب يسجل"],["eNo","المشجِّعة: عن طالب يقرأ على أمه"],["eWd","المشجِّعة: خصم كل طالب ينسحب"],["pStep","الصرف بمضاعفات (نقطة)"],["cycleDays","أيام الدورة المحسوبة في المكافأة"],["listenReps","مرات الاستماع للدرس"],["rspp","وقت قراءة الوجه مرة واحدة (ثوانٍ)"],["revReps","مرات تكرار المراجعة"],["lesReps","مرات تكرار الدرس"],["wpm","سرعة القارئ (كلمة في الدقيقة)"],["pFull","جائزة الدرجة الكاملة"],["p1","المركز الأول (القسمين)"],["p2","المركز الثاني (المتنافسات فقط)"]];
 var pSel="",pLv=null,pRl=null;
 function vPlan(){
   var L=cfg.levels||[],h='<div class="card"><h2>فئات الحفظ</h2><p class="muted">الحفظ اليومي بالأسطر (الوجه 15 سطراً)، ودرس اليوم: الجديد مع القديم. مكافأة الدورة تُقسم على أيام الدورة: نصفها للقراءة السليمة ونصفها للإرسال في الوقت.</p>';
