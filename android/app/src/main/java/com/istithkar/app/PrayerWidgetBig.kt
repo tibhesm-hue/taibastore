@@ -32,7 +32,9 @@ class PrayerWidgetBig : AppWidgetProvider() {
 
         /* 24 Dec owner («اذا غيرت ما تغير كامل»): أندرويد لا يحمّل خط التطبيق داخل أدوات الشاشة الرئيسية، فتُرسم النصوص صوراً بخط النسخ (العدّاد المتحرك وحده بخط الجوال) */
         private var face: Typeface? = null
-        private fun txt(c: Context, s: String, color: Int): Bitmap {
+        private fun txt(c: Context, text: String, color: Int): Bitmap {
+            /* 24 Dec owner («خله أرقام انجليزية»): كل ما يُرسم في الأداة بأرقام 0-9 */
+            val s = text.map { if (it in '\u0660'..'\u0669') ('0' + (it - '\u0660')) else it }.joinToString("")
             val f = face ?: (if (Build.VERSION.SDK_INT >= 26) c.resources.getFont(R.font.naskh_bold) else Typeface.DEFAULT_BOLD).also { face = it }
             val pt = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG); pt.typeface = f; pt.textSize = 60f; pt.color = color
             val fm = pt.fontMetrics
