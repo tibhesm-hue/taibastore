@@ -48,7 +48,7 @@ if(["okids","okdel","operm","otree","oplanall","oren","olb","ope","odel","ocp"].
  const GS=await all("SELECT * FROM itg WHERE par=? OR par IN (SELECT o FROM ito WHERE par=?) ORDER BY at",O.o,O.o);
  if(a==="oplanall"){let n=0;for(const G of GS){const K=canG(await ctxG(G.g),e);if(K.plan){await run("UPDATE itg SET p=?,at=? WHERE g=?",fixP(pp,G.p),Date.now(),G.g);n++}}await run("UPDATE ito SET p=? WHERE o=?",pp,O.o);return json({ok:true,n})}
  if(a==="otree"){const kids=kO?await all("SELECT o,n,own,onm,perm,at,pe FROM ito WHERE par=? ORDER BY at",O.o):[];const M=await all("SELECT itm.e e,itm.g g,itm.sid sid,itm.nm nm,itm.s s,itm.at at,itm.nt nt,itm.mk mk,itm.hs hs FROM itm WHERE g IN (SELECT g FROM itg WHERE par=? OR par IN (SELECT o FROM ito WHERE par=?))",O.o,O.o);const F=await all("SELECT g,nm FROM itf WHERE g IN (SELECT g FROM itg WHERE par=? OR par IN (SELECT o FROM ito WHERE par=?))",O.o,O.o);
-  return json({ok:true,org:{o:O.o,k:O.k,n:O.n,sub:O.sub,p:O.p,perm:pj(O.perm),rp:pj((C.PA||C.O).perm).rp||{},pn:C.PA?C.PA.n:"",onm:O.onm||"",root:C.PA?C.PA.o:O.o,lb:pj(C.PA?C.PA.lb:O.lb)},r,dH:dH(C),cp:(await cpOf(O.o)||{}).cp||null,kids:kids.map(x=>({o:x.o,n:x.n,own:x.own?1:0,onm:x.onm||"",perm:pj(x.perm),pe:x.pe||""})),groups:await pack(GS,e),members:M,files:F})}}
+  return json({ok:true,org:{o:O.o,k:O.k,n:O.n,sub:O.sub,p:O.p,perm:pj(O.perm),rp:pj((C.PA||C.O).perm).rp||{},pn:C.PA?C.PA.n:"",onm:O.onm||"",root:C.PA?C.PA.o:O.o,lb:pj(C.PA?C.PA.lb:O.lb)},r,dH:dH(C),cp:(await cpOf(O.o)||{}).cp||null,kids:kids.map(x=>({o:x.o,n:x.n,own:x.own?1:0,onm:x.onm||"",perm:pj(x.perm),pe:x.pe||""})),groups:await pack(GS,e),members:X.memB?await X.memB(M):M,files:F})}}
 
 /* 1 Dec owner: إعداد المنهجية لكل جمعية (تكرار الدرس/الاستماع/المراجعة)، ويمكن للجمعية أن تسمح للمجمعات والحلقات بتعديلها */
 if(a==="mget"||a==="mset"){const mV=async id=>pj((await one("SELECT v FROM itmeta WHERE k=?","meth|"+id)||{}).v),mg=(v,x)=>{for(const k of ["les","lis","rev"])if(x&&x[k]!=null)v[k]=x[k];return v};
@@ -82,3 +82,45 @@ await run("INSERT OR REPLACE INTO itmeta (k,v) VALUES (?,?)","bak|tree|"+oc+"|"+
 for(const g of gs){await run("DELETE FROM itf WHERE g=?",g.g);await run("DELETE FROM itg WHERE g=?",g.g)}for(const k of kids)await run("DELETE FROM ito WHERE o=?",k.o);await run("DELETE FROM ito WHERE o=?",oc);return "ok"}
 export async function restoreRow(X,tbl,row){const ks=Object.keys(row);await X.run("INSERT OR IGNORE INTO "+tbl+" ("+ks.join(",")+") VALUES ("+ks.map(()=>"?").join(",")+")",...ks.map(k=>row[k]))}
 export async function restoreTree(X,oc){const L=await X.all("SELECT k,v FROM itmeta WHERE k LIKE ? ORDER BY k DESC","bak|tree|"+oc+"|%");const r=L[0];if(!r)return "none";const b=JSON.parse(r.v);for(const x of b.orgs)await restoreRow(X,"ito",x);for(const g of b.gs)await restoreRow(X,"itg",g);for(const k of b.fk||[]){const f=await X.one("SELECT v FROM itmeta WHERE k=?",k);if(f)await restoreRow(X,"itf",JSON.parse(f.v).row)}return "ok"}
+
+/* 24 Dec owner («اي نعم» على صور «حذف حسابي»): صاحب الحساب يطلب حذفه من «حسابي» بكلمة مروره؛ يُحذف نهائياً بعد 7 أيام، وله التراجع قبلها. حساب يدير حلقة أو جمعية لا يُحذف من هنا. درجات المسابقة تبقى في سجلها، واسم الطالب يبقى في كشف حلقته بلا بريده ولا مفتاحه */
+const ADJ=x=>{try{return JSON.parse(x||"{}")||{}}catch(e){return {}}};
+export async function accDel(X){const {a,o,e,row,H,one,run,SUP,SUPAS}=X,K="adel|"+e,cur=await one("SELECT v FROM itmeta WHERE k=?",K),due=cur?(+ADJ(cur.v).due||0):0;
+  let ver=null;try{ver=await one("SELECT e FROM itver WHERE e=?",e)}catch(z){}const np=!(await one("SELECT v FROM itmeta WHERE k=?","pwset|"+e))&&!!ver;
+  if(a==="adelq")return {ok:true,ad:due,np:np?1:0};
+  if(a==="adelx"){await run("DELETE FROM itmeta WHERE k=?",K);return {ok:true,ad:0}}
+  if(a!=="adel")return {ok:false,err:"act"};
+  if(SUPAS||SUP.includes(e))return {ok:false,err:"perm"};
+  if(await one("SELECT o FROM ito WHERE own=? LIMIT 1",e)||await one("SELECT g FROM itg WHERE t=? LIMIT 1",e))return {ok:false,err:"role"};
+  let ok=false;if(o.ph&&row&&row.h&&row.h===await H("itq|"+String(o.ph)))ok=true;else if(np&&String(o.cf||"").trim()==="حذف")ok=true;
+  if(!ok)return {ok:false,err:"pw",np:np?1:0};
+  if(due)return {ok:true,ad:due};
+  const at=Date.now(),d2=at+7*864e5;await run("INSERT OR REPLACE INTO itmeta (k,v) VALUES (?,?)",K,JSON.stringify({at,due:d2}));return {ok:true,ad:d2}}
+export async function accWipe(DB,AU,e,SUP){const A=async(q,...b)=>(await DB.prepare(q).bind(...b).all()).results||[],O=(q,...b)=>DB.prepare(q).bind(...b).first(),R=(q,...b)=>DB.prepare(q).bind(...b).run(),errs=[];
+  const T=async f=>{try{await f()}catch(z){const m=String(z&&z.message||z);if(!/no such (table|column)/i.test(m))errs.push(m.slice(0,120))}};
+  const K="adel|"+e,rec=await O("SELECT v FROM itmeta WHERE k=?",K),v=ADJ(rec&&rec.v),now=Date.now();
+  if(!rec||!(+v.due>0)||+v.due>now||+v.due-(+v.at||0)<7*864e5-1000)return "wait";
+  if((SUP||[]).includes(e))return "perm";
+  if(await O("SELECT o FROM ito WHERE own=? LIMIT 1",e)||await O("SELECT g FROM itg WHERE t=? LIMIT 1",e))return "role";
+  const r2del=async pre=>{if(!AU)return;for(let i=0;i<200;i++){const L=await AU.list({prefix:pre,limit:1000});const ks=(L.objects||[]).map(x=>x.key);if(!ks.length)break;await AU.delete(ks)}};
+  const media=async rows=>{if(!AU)return;const ks=[];for(const r of rows){for(const k of [r.im,r.au])if(k&&/^ch[ivf]\//.test(String(k)))ks.push(String(k))}for(let i=0;i<ks.length;i+=500)await AU.delete(ks.slice(i,i+500))};
+  /* التسجيلات ومسوّداتها (للطالب المربوط بالمسابقة بهذا الحساب فقط)؛ سجل المسابقة ودرجاتها يبقى */
+  let sids=[];await T(async()=>{sids=(await A("SELECT sid FROM itjl WHERE e=?",e)).map(x=>String(x.sid)).filter(s=>/^[\w-]{1,40}$/.test(s))});
+  for(const s of sids){await T(()=>r2del("a/"+s+"/"));await T(()=>r2del("dr/"+s+"/"));for(const t of ["tja","tjdr","tjlive","tjlsd","tjlsr","tjul"])await T(()=>R("DELETE FROM "+t+" WHERE sid=?",s));await T(()=>R("DELETE FROM itmeta WHERE k>='upe|' AND k<'upe}' AND substr(k,-?)=?",s.length+1,"|"+s))}
+  await T(()=>R("DELETE FROM itjl WHERE e=?",e));await T(()=>R("DELETE FROM itjt WHERE e=?",e));
+  /* كشف الحلقة: يبقى الاسم، ويُزال بريده ومفتاحه وجواله */
+  await T(async()=>{for(const G of await A("SELECT g,nl FROM itg WHERE instr(nl,?)>0",e)){let L=[];try{L=JSON.parse(G.nl||"[]")||[]}catch(z){continue}let ch=0;for(const x of L)if(x&&String(x.e||"").toLowerCase()===e){delete x.e;delete x.k;delete x.ph;delete x.cid;ch=1}if(ch)await R("UPDATE itg SET nl=? WHERE g=?",JSON.stringify(L),G.g)}});
+  await T(()=>R("DELETE FROM itm WHERE e=?",e));
+  /* المحادثات: المحادثات الخاصة تُحذف كاملة، ورسائله في المجموعات تُحذف مع صورها وصوتها */
+  await T(async()=>{for(const D of await A("SELECT g FROM itdm WHERE a=? OR b=?",e,e)){await media(await A("SELECT im,au FROM itch WHERE g=?",D.g));await R("DELETE FROM itch WHERE g=?",D.g);await T(()=>R("DELETE FROM itchs WHERE g=?",D.g));await T(()=>R("DELETE FROM itchr WHERE g=?",D.g));await R("DELETE FROM itdm WHERE g=?",D.g)}});
+  await T(async()=>{await media(await A("SELECT im,au FROM itch WHERE e=?",e));await R("UPDATE itch SET del=1,dat=?,t='',nm='',im=NULL,au=NULL,ad=0,e='' WHERE e=?",now,e)});
+  for(const t of ["itchs","itcho","itcht","itchp","itchr","itgc","itrq","itwl","itx","itsess","itver"])await T(()=>R("DELETE FROM "+t+" WHERE e=?",e));
+  await T(()=>R("DELETE FROM itcl WHERE fe=? OR te=?",e,e));await T(()=>R("DELETE FROM itmig WHERE old=? OR new=?",e,e));await T(()=>R("DELETE FROM itfirst WHERE k=?","s:"+e));
+  await T(()=>R("UPDATE itlog SET e='',who='حساب محذوف' WHERE e=?",e));
+  /* مفاتيح itmeta التي فيها بريده قطعةً كاملة (لا جزءاً من بريد آخر)، واسم المستخدم المختصر */
+  await T(async()=>{for(const r of await A("SELECT k FROM itmeta WHERE instr(k,?)>0",e)){if(r.k!==K&&String(r.k).split("|").includes(e))await R("DELETE FROM itmeta WHERE k=?",r.k)}});
+  await T(()=>R("DELETE FROM itmeta WHERE k>='al|' AND k<'al}' AND v=?",e));
+  if(errs.length){await R("UPDATE itmeta SET v=? WHERE k=?",JSON.stringify(Object.assign({},v,{err:errs.slice(0,3),tr:(+v.tr||0)+1})),K);return "err"}
+  await R("DELETE FROM itq WHERE e=?",e);await R("DELETE FROM itmeta WHERE k=?",K);await R("INSERT OR REPLACE INTO itmeta (k,v) VALUES (?,?)","adeld|"+now,"1");return "ok"}
+export async function accSweep(env,SUP){const DB=Object.values(env||{}).find(v=>v&&typeof v.prepare==="function"&&typeof v.batch==="function");if(!DB)return 0;const now=Date.now(),g=await DB.prepare("SELECT v FROM itmeta WHERE k='adsw'").first();if(g&&now-(+g.v||0)<30*60000&&now>=(+g.v||0))return 0;await DB.prepare("INSERT OR REPLACE INTO itmeta (k,v) VALUES ('adsw',?)").bind(String(now)).run();
+  const L=(await DB.prepare("SELECT k,v FROM itmeta WHERE k>='adel|' AND k<'adel}'").all()).results||[];let n=0;for(const r of L){const v=ADJ(r.v);if(!(+v.due>0)||+v.due>now||(+v.tr||0)>=20)continue;if(n>=2)break;const e=String(r.k).slice(5);if((await accWipe(DB,env&&env.AU,e,SUP))==="ok")n++}return n}
