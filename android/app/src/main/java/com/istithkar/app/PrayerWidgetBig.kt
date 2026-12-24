@@ -52,20 +52,13 @@ class PrayerWidgetBig : AppWidgetProvider() {
             return b
         }
 
-        /* نصف الليل والثلث الأخير في صورة واحدة، والمعدود إليه بخلفية غامقة */
-        private fun night(c: Context, half: String, third: String, key: String, dark: Int, accent: Int): Bitmap {
-            if (key != "h" && key != "t") return txt(c, "$half   ·   $third", dark)
-            val parts = listOf(txt(c, half, if (key == "h") accent else dark), txt(c, third, if (key == "t") accent else dark))
-            val pad = 18; val gap = 46; val h = parts.maxOf { it.height }
-            val o = Bitmap.createBitmap(parts.sumOf { it.width } + pad * 4 + gap, h, Bitmap.Config.ARGB_8888)
-            val cv = Canvas(o); val bg = Paint(Paint.ANTI_ALIAS_FLAG); bg.color = dark
-            var right = o.width.toFloat()
-            parts.forEachIndexed { i, b ->
-                val left = right - b.width - pad * 2
-                if (key == (if (i == 0) "h" else "t")) cv.drawRoundRect(left, 0f, right, h.toFloat(), 20f, 20f, bg)
-                cv.drawBitmap(b, left + pad, 0f, null)
-                right = left - gap
-            }
+        /* الاسم يميناً والوقت أكبر يساراً في صورة واحدة */
+        private fun pair(c: Context, name: String, time: String, color: Int): Bitmap {
+            val a = txt(c, name, color, 52f); val b = txt(c, time, color, 76f); val gap = 22
+            val o = Bitmap.createBitmap(a.width + gap + b.width, maxOf(a.height, b.height), Bitmap.Config.ARGB_8888)
+            val cv = Canvas(o)
+            cv.drawBitmap(b, 0f, (o.height - b.height) / 2f, null)
+            cv.drawBitmap(a, (b.width + gap).toFloat(), (o.height - a.height) / 2f, null)
             return o
         }
 
@@ -126,7 +119,6 @@ class PrayerWidgetBig : AppWidgetProvider() {
             /* 24 Dec owner: لمسة المدينة تحدّث الموقع الحقيقي في مكانها (LocTap) بلا فتح البرنامج */
             rv.setOnClickPendingIntent(R.id.b_city, PendingIntent.getActivity(c, 4, Intent(c, LocTap::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
             val wt = try { Weather.text(c, p.wlat, p.wlng) } catch (e: Exception) { "" }
-            rv.setViewVisibility(R.id.b_tmp, if (wt.isNotEmpty()) android.view.View.VISIBLE else android.view.View.GONE)
             /* 24 Dec owner: تصميم استذكار — التاريخ الهجري كبير وتحته اليوم والميلادي */
             /* 24 Dec owner («الخميس و15 رجب لازم يصير واضحات مرة، والميلادي تحته»): اسم اليوم ويوم الشهر الهجري بخط كبير */
             val HM = arrayOf("محرم", "صفر", "ربيع الأول", "ربيع الآخر", "جمادى الأولى", "جمادى الآخرة", "رجب", "شعبان", "رمضان", "شوال", "ذو القعدة", "ذو الحجة")
@@ -142,8 +134,7 @@ class PrayerWidgetBig : AppWidgetProvider() {
             rv.setInt(R.id.b_hbg, "setColorFilter", if (T.gold) 0 else T.l)
             rv.setInt(R.id.b_cbg, "setColorFilter", if (T.gold) 0 else T.d)
             rv.setImageViewBitmap(R.id.b_d3, txt(c, hDate, dark)); rv.setImageViewBitmap(R.id.b_d2, txt(c, gDate, dark))
-            if (place.isNotEmpty()) rv.setImageViewBitmap(R.id.b_d1, txt(c, place, dark))
-            if (wt.isNotEmpty()) rv.setImageViewBitmap(R.id.b_tmp, txt(c, wt, dark))
+            if (place.isNotEmpty()) rv.setImageViewBitmap(R.id.b_d1, txt(c, if (wt.isNotEmpty()) "$place · ${wt.substringBefore(' ')}" else place, dark))
             rv.setImageViewBitmap(R.id.b_chr, txt(c, cnt, accent, 160f))
             if (Build.VERSION.SDK_INT >= 31) try { rv.setColorStateList(R.id.b_pb, "setProgressTintList", ColorStateList.valueOf(accent)) } catch (e: Throwable) {}
             val hl = if (k == "h" || k == "t") "" else if (mode != "to") k else nxt.first
@@ -157,17 +148,19 @@ class PrayerWidgetBig : AppWidgetProvider() {
             }
             /* نصف الليل والثلث الأخير: بين مغرب الليلة وفجر الغد */
             val mg = if (now < d1["f"]!!) d0["m"]!! else d1["m"]!!; val fj = if (now < d1["f"]!!) d1["f"]!! else d2["f"]!!; val n = fj - mg
-            /* 24 Dec owner («ابنه»): ما يعدّ إليه الشريط (نصف الليل أو الثلث الأخير) هو المظلَّل */
-            rv.setImageViewBitmap(R.id.b_night, night(c, "نصف الليل ${hm(mg + n / 2)}", "الثلث الأخير ${hm(fj - n / 3)}", k, dark, accent))
+            /* 24 Dec owner («ابنه»): لكلٍّ منهما مربع؛ والمعدود إليه غامق */
+            listOf(Triple(R.id.b_night, "h", "منتصف الليل" to hm(mg + n / 2)), Triple(R.id.b_third, "t", "الثلث الأخير" to hm(fj - n / 3))).forEach { (id, key, v) ->
+                val sel = k == key
+                rv.setInt(id, "setBackgroundResource", if (sel) R.drawable.wbox_d else R.drawable.wbox_w)
+                rv.setImageViewBitmap(id, pair(c, v.first, v.second, if (sel) accent else dark))
+            }
             /* 11 Dec owner («ماذا تعرض الأداة؟»): ما يختاره في المزيد */
             val wg = p.wg; fun on(k: String) = wg.optInt(k, 1) == 1
             val G = android.view.View.GONE; val Vv = android.view.View.VISIBLE
             rv.setViewVisibility(R.id.b_cd, if (on("c")) Vv else G)
             rv.setViewVisibility(R.id.b_dt, if (on("d") && !strip) Vv else G)
             rv.setViewVisibility(R.id.b_row, if (on("t") && !strip) Vv else G)
-            rv.setViewVisibility(R.id.b_tmp, if (on("d") && wt.isNotEmpty()) Vv else G)
-            rv.setViewVisibility(R.id.b_night, if (on("n")) Vv else G)
-            rv.setViewVisibility(R.id.b_nt, if (!strip && (on("n") || (on("d") && wt.isNotEmpty()))) Vv else G)
+            rv.setViewVisibility(R.id.b_nt, if (!strip && on("n")) Vv else G)
             /* 11 Dec owner («خط تحت… ينقص كم باقي على الأذان»): شريط يقصر كلما قرب الأذان */
             val st0 = if (mode == "iq") (t - p.iqMin(k) * 60000L) else if (stNight > 0L) stNight else (prev?.second ?: (t - 6 * 3600000L))
             val fr = if (mode == "since") (1.0 - (now - t).toDouble() / 2700000.0).coerceIn(0.0, 1.0) else if (t > st0) ((t - now).toDouble() / (t - st0)).coerceIn(0.0, 1.0) else 0.0
