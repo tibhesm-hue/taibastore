@@ -68,7 +68,7 @@ select,input[type=text],input[type=number]{width:100%;padding:9px;border:1px sol
 </style>
 <style>a.lb{display:block;text-align:center;background:#F1EFE8;color:#2C2C2A!important;border-radius:12px;padding:12px 10px;text-decoration:none!important;font-weight:600;font-size:16px!important}a.lbs{display:inline-block;background:#F1EFE8;color:#2C2C2A!important;border-radius:10px;padding:5px 12px;text-decoration:none!important;font-weight:600;line-height:1.5}a.rd{background:#FCEBEB!important;color:#A32D2D!important;border:1.5px solid #F09595}a.gw{background:rgba(255,255,255,.2)!important;color:#fff!important}</style><style id="nolinks">/* owner 22 Nov: no underlined text links; every link looks like a small button */a:not(.btn):not(.lb):not(.lbs):not([style*="text-decoration:none"]):not([style*="text-decoration: none"]):not([data-tjslot]){display:inline-block;text-decoration:none!important;background:#F1EFE8;border:1px solid #DDD9CE;border-radius:10px;padding:6px 12px;margin:3px 2px;font-size:14px;line-height:1.5}</style><style>/* 6 Dec owner: مربعات الطالب داخل الحلقة فرعية: أصغر وبيضاء بإطار */.stp>.btn{background:#fff!important;border:1.5px solid #D3D1C7!important;font-size:13px!important;padding:7px 3px!important;border-radius:10px!important}.stp>.btn:not(.sec){background:#FFF4D6!important;border:2px solid #8A6414!important;color:#4A3508!important;font-weight:700}.stp>.btn>span:first-child{font-size:15px!important}</style></head>
 <body>
-<div id="itqver" style="text-align:center;color:#8A8778;font-size:12px;margin:4px 0 0">النسخة ن432</div><script>try{localStorage.setItem("itqv",(document.getElementById("itqver").textContent.match(/ن\d+/)||["ن272"])[0])}catch(e){}</script><!-- 14 Dec owner («ابي رقم النسخة بكل صفحة»): رقم واحد للبرنامج كله، يُرفع مع صفحة القراءة (VER) --><div class="wrap" data-own="1">
+<div id="itqver" style="text-align:center;color:#8A8778;font-size:12px;margin:4px 0 0">النسخة ن433</div><script>try{localStorage.setItem("itqv",(document.getElementById("itqver").textContent.match(/ن\d+/)||["ن272"])[0])}catch(e){}</script><!-- 14 Dec owner («ابي رقم النسخة بكل صفحة»): رقم واحد للبرنامج كله، يُرفع مع صفحة القراءة (VER) --><div class="wrap" data-own="1">
 <h1>استذكار</h1>
 <div class="nav" id="nav"></div>
 <div id="cd"></div>
@@ -403,7 +403,8 @@ function stat(s,cyc){
 function thuOf(d){var cs=cycStart(cycOf(d));return addDays(cs,weekOf(cs,d)*7+5)}
 function revRedoOpen(l){return !!l&&(l.rrep===false||!!grZ(l).r)&&!l.rno&&!l.rrd}
 function lesRedoOpen(l){return !!l&&(!l.rep||!!grZ(l).p)&&!l.rd}
-function lapsed(l){return !!l&&(!!l.lw||((lesRedoOpen(l)||revRedoOpen(l))&&weekClosed(thuOf(l.date))))}
+/* 24 Dec owner («نعم»): «غير مجتاز» للمراجعة إذا جاء بعد إقفال أسبوعها فمهلة إعادتها إلى الخميس 12 من أسبوع التقييم (rdl يضعه الخادم)، وتُحسب معادة إذا سجّل الطالب تصويب آياتها في المهلة (rrd من الخادم) */function rvDl(l){var t=thuOf(l.date);return l.rdl&&l.rdl>t?l.rdl:t}
+function lapsed(l){return !!l&&(!!l.lw||(lesRedoOpen(l)&&weekClosed(thuOf(l.date)))||(revRedoOpen(l)&&weekClosed(rvDl(l))))}
 /* 12 Dec owner («خلي البرنامج 12 الخميس مو بالجمعة… الخميس 12 الليل»): يُقفل الأسبوع بنهاية يوم الخميس (12 منتصف الليل) */function weekClosed(thu){return todayStr()>thu}
 function missingDays(s,cyc){
   var st=cycStart(cyc),out=[];
@@ -3048,7 +3049,7 @@ function keepForm(){["ns_n","ns_m","ns_h"].forEach(function(i){var e=document.ge
 function restoreForm(){["ns_n","ns_m","ns_h"].forEach(function(i){var e=document.getElementById(i);if(e&&form[i])e.value=form[i]})}
 
 function snapObj(){var n=new Date(),at=fmt(todayStr())+" "+("0"+n.getHours()).slice(-2)+":"+("0"+n.getMinutes()).slice(-2);
-  return{at:at,cfg:cfg,students:students,logs:logs.map(function(l){return{sid:l.sid,date:l.date,rep:l.rep,time:l.time,rc:l.rc,mk:l.mk,rd:l.rd,rrep:l.rrep,rtime:l.rtime,rno:l.rno,rrc:l.rrc,rrd:l.rrd,nt:l.nt}}),encs:encs,results:results,wd:wds}}
+  return{at:at,cfg:cfg,students:students,logs:logs.map(function(l){return{sid:l.sid,date:l.date,rep:l.rep,time:l.time,rc:l.rc,mk:l.mk,rd:l.rd,rrep:l.rrep,rtime:l.rtime,rno:l.rno,rrc:l.rrc,rrd:l.rrd,rdl:l.rdl,nt:l.nt}}),encs:encs,results:results,wd:wds}}
 function snapKey(o){var c=Object.assign({},o);delete c.at;return JSON.stringify(c)}
 function schedulePub(){if(!EDITOR||!artCap||!TPL)return;clearTimeout(pubTimer);pubTimer=setTimeout(doPub,2500)}document.addEventListener("visibilitychange",function(){if(document.hidden&&EDITOR&&pubTimer){clearTimeout(pubTimer);pubTimer=null;doPub()}});
 async function doPub(){pubTimer=null;if(dirty){schedulePub();return}var o=snapObj(),k=snapKey(o);if(k===lastSnap)return;
