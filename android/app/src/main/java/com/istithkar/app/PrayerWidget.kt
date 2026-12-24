@@ -34,9 +34,8 @@ class PrayerWidget : AppWidgetProvider() {
             for (e in ev) { if (e.second <= now) prev = e else { nxt = e; break } }
             var mode = "to"; var k = nxt!!.first; var at = nxt.second; var t = nxt.second
             if (prev != null) {
-                val iq = p.iqAt(prev.first, prev.second)
-                if (iq > 0 && p.iqOn(prev.first) && now < prev.second + iq * 60000L) { mode = "iq"; k = prev.first; at = prev.second; t = prev.second + iq * 60000L }
-                else if (now < prev.second + 2700000L) /* 12 Dec owner: «مضى على أذان» 45 دقيقة */ { mode = "since"; k = prev.first; at = prev.second; t = prev.second }
+                /* 24 Dec owner («المعتبر عندنا مضى وقت… على طول يكتب مضى من الأذان»): لا «بقي على إقامة»؛ من الأذان يعدّ «مضى على أذان» 45 دقيقة. تنبيه الإقامة باقٍ */
+                if (now < prev.second + 2700000L) /* 12 Dec owner: «مضى على أذان» 45 دقيقة */ { mode = "since"; k = prev.first; at = prev.second; t = prev.second }
             }
             /* 15 Dec owner («بعد العشاء… بقي على منتصف الليل ثم بقي على الثلث الأخير»): بعد انتهاء «مضى على أذان العشاء» يعدّ إلى منتصف الليل ثم الثلث الأخير ثم الفجر */
             var stNight = 0L
