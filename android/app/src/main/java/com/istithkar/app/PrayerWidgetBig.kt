@@ -73,8 +73,11 @@ class PrayerWidgetBig : AppWidgetProvider() {
             val wt = try { Weather.text(c, p.wlat, p.wlng) } catch (e: Exception) { "" }
             rv.setTextViewText(R.id.b_tmp, wt); rv.setViewVisibility(R.id.b_tmp, if (wt.isNotEmpty()) android.view.View.VISIBLE else android.view.View.GONE)
             /* 24 Dec owner: تصميم استذكار — التاريخ الهجري كبير وتحته اليوم والميلادي */
-            rv.setTextViewText(R.id.b_d3, hs2)
-            rv.setTextViewText(R.id.b_d2, DAYS[cal.get(Calendar.DAY_OF_WEEK) - 1] + " · " + ar("${cal.get(Calendar.DAY_OF_MONTH)}\u2009/\u2009${cal.get(Calendar.MONTH) + 1}\u2009/\u2009${cal.get(Calendar.YEAR)}"))
+            /* 24 Dec owner («الخميس و15 رجب لازم يصير واضحات مرة، والميلادي تحته»): اسم اليوم ويوم الشهر الهجري بخط كبير */
+            val HM = arrayOf("محرم", "صفر", "ربيع الأول", "ربيع الآخر", "جمادى الأولى", "جمادى الآخرة", "رجب", "شعبان", "رمضان", "شوال", "ذو القعدة", "ذو الحجة")
+            val dayName = DAYS[cal.get(Calendar.DAY_OF_WEEK) - 1]
+            rv.setTextViewText(R.id.b_d3, if (h != null && h[1] in 1..12) dayName + " " + ar("${h[2]}") + " " + HM[h[1] - 1] else dayName)
+            rv.setTextViewText(R.id.b_d2, ar("${cal.get(Calendar.DAY_OF_MONTH)}\u2009/\u2009${cal.get(Calendar.MONTH) + 1}\u2009/\u2009${cal.get(Calendar.YEAR)} م"))
             val T = Theme.of(p)
             Theme.apply(rv, T, R.id.w_bgi, R.id.w_bdi, intArrayOf(R.id.b_extra), intArrayOf(), R.id.b_pb, R.drawable.wbig_bg)
             val green = 0xFF123B2A.toInt(); val yellow = 0xFFF2C94C.toInt(); val white = 0xFFFFFFFF.toInt()
