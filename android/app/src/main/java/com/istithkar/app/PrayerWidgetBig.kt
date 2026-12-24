@@ -52,6 +52,23 @@ class PrayerWidgetBig : AppWidgetProvider() {
             return b
         }
 
+        /* نصف الليل والثلث الأخير في صورة واحدة، والمعدود إليه بخلفية غامقة */
+        private fun night(c: Context, half: String, third: String, key: String, dark: Int, accent: Int): Bitmap {
+            if (key != "h" && key != "t") return txt(c, "$half   ·   $third", dark)
+            val parts = listOf(txt(c, half, if (key == "h") accent else dark), txt(c, third, if (key == "t") accent else dark))
+            val pad = 18; val gap = 46; val h = parts.maxOf { it.height }
+            val o = Bitmap.createBitmap(parts.sumOf { it.width } + pad * 4 + gap, h, Bitmap.Config.ARGB_8888)
+            val cv = Canvas(o); val bg = Paint(Paint.ANTI_ALIAS_FLAG); bg.color = dark
+            var right = o.width.toFloat()
+            parts.forEachIndexed { i, b ->
+                val left = right - b.width - pad * 2
+                if (key == (if (i == 0) "h" else "t")) cv.drawRoundRect(left, 0f, right, h.toFloat(), 20f, 20f, bg)
+                cv.drawBitmap(b, left + pad, 0f, null)
+                right = left - gap
+            }
+            return o
+        }
+
         /* fitEnd يُنزل الصورة العريضة لأسفل المربع؛ تُزاد ارتفاعاً بفراغ متساوٍ حتى تتوسّط مع العدّاد */
         private fun mid(b: Bitmap, ratio: Float): Bitmap {
             val h = Math.ceil((b.width / ratio).toDouble()).toInt()
@@ -129,7 +146,7 @@ class PrayerWidgetBig : AppWidgetProvider() {
             if (wt.isNotEmpty()) rv.setImageViewBitmap(R.id.b_tmp, txt(c, wt, dark))
             rv.setImageViewBitmap(R.id.b_chr, txt(c, cnt, accent, 160f))
             if (Build.VERSION.SDK_INT >= 31) try { rv.setColorStateList(R.id.b_pb, "setProgressTintList", ColorStateList.valueOf(accent)) } catch (e: Throwable) {}
-            val hl = if (k == "h" || k == "t") "f" else if (mode != "to") k else nxt.first
+            val hl = if (k == "h" || k == "t") "" else if (mode != "to") k else nxt.first
             for (j in 0 until 6) {
                 val key = KEYS[j]; val on = key == hl
                 /* 24 Dec owner («ابنه»): وقت الصلاة القادمة ملتصق بالمستطيل الذي فوقه، والبقية متلاصقة */
@@ -140,7 +157,8 @@ class PrayerWidgetBig : AppWidgetProvider() {
             }
             /* نصف الليل والثلث الأخير: بين مغرب الليلة وفجر الغد */
             val mg = if (now < d1["f"]!!) d0["m"]!! else d1["m"]!!; val fj = if (now < d1["f"]!!) d1["f"]!! else d2["f"]!!; val n = fj - mg
-            rv.setImageViewBitmap(R.id.b_night, txt(c, "نصف الليل ${hm(mg + n / 2)}   ·   الثلث الأخير ${hm(fj - n / 3)}", dark))
+            /* 24 Dec owner («ابنه»): ما يعدّ إليه الشريط (نصف الليل أو الثلث الأخير) هو المظلَّل */
+            rv.setImageViewBitmap(R.id.b_night, night(c, "نصف الليل ${hm(mg + n / 2)}", "الثلث الأخير ${hm(fj - n / 3)}", k, dark, accent))
             /* 11 Dec owner («ماذا تعرض الأداة؟»): ما يختاره في المزيد */
             val wg = p.wg; fun on(k: String) = wg.optInt(k, 1) == 1
             val G = android.view.View.GONE; val Vv = android.view.View.VISIBLE
