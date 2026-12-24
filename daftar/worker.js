@@ -262,7 +262,7 @@ async function dbOp(env, u, o) {
     const ce = await env.DB.prepare("SELECT data FROM docs WHERE col=? AND id=?").bind(d.col, d.id).first();
     if (ce) { let ex = {}; try { ex = JSON.parse(ce.data) || {}; } catch (e) { } for (const k of CL_KEYS) { if (ex[k] != null && (o.data[k] == null || Math.abs((+o.data[k] || 0) - (+ex[k] || 0)) > 0.005)) throw new Error("permission_denied"); } }
   }
-  if (op === "set") { if (!isObj(o.data)) throw new Error("invalid_argument"); const at0 = await writeDoc(env, d.col, d.id, o.data); if (d.col === "slq" && !u.owner) { try { await slqAutoOk(env, d.id, o.data); } catch (e) { } } if (d.col === "slq") { try { await carPair(env, o.data); } catch (e) { } } if (/^months\/\d{4}-\d{2}\/closings$/.test(d.col)) { try { await shRecHeal(env, o.data, d.id, u); } catch (e) { } } return { at: at0 }; }
+  if (op === "set") { if (!isObj(o.data)) throw new Error("invalid_argument"); const lt = await lateInvTo(env, d.col, d.id, o.data); if (lt) o.data.closingId = lt.id; const at0 = await writeDoc(env, d.col, d.id, o.data); if (lt) await lateInvApply(env, lt, o.data, d.id, u); if (d.col === "slq" && !u.owner) { try { await slqAutoOk(env, d.id, o.data); } catch (e) { } } if (d.col === "slq") { try { await carPair(env, o.data); } catch (e) { } } if (/^months\/\d{4}-\d{2}\/closings$/.test(d.col)) { try { await shRecHeal(env, o.data, d.id, u); } catch (e) { } } return { at: at0 }; }
   if (op === "update") {
     const r = await env.DB.prepare("SELECT data FROM docs WHERE col=? AND id=?").bind(d.col, d.id).first();
     if (!r || !isObj(o.data)) throw new Error("invalid_argument");
@@ -1664,6 +1664,51 @@ async function posPickHtml(env, kn, kv, btn) {
     + '<div style="font-size:14px;color:#555;margin-top:10px;text-align:center">' + (kn === "lid" ? "أو اتركه، والموقع ينتظر في شاشة التوصيل" : "أو اتركه، والتحويل ينتظر في شاشة نقاط البيع") + '</div></div><script>' + js + '</script>';
 }
 
+/* 24 Dec («أي خطأ صحّح»): a drawer payment entered on a LATER day than its own date, for a shift of that date the same cashier already closed, belongs to THAT closing (it is the cash he paid that day) — not to the one open now, where it showed as a big surplus while the earlier closing kept a matching shortage. The doc is tied to that closing as it is saved, so every screen sees it already linked. */
+async function lateInvTo(env, col, id, data) {
+  try {
+    if (col !== "ledger" || !isObj(data) || data.closingId || !data.drawer || !data.cashier || !data.shift) return null;
+    const dt = String(data.date || ""); if (!/^\d{4}-\d{2}-\d{2}$/.test(dt) || dt >= posDay(Date.now())) return null;
+    if (await env.DB.prepare("SELECT 1 x FROM docs WHERE col='ledger' AND id=?").bind(id).first()) return null;
+    const ccol = "months/" + dt.slice(0, 7) + "/closings";
+    const E = await env.DB.prepare("SELECT id FROM docs WHERE col=? AND json_extract(data,'$.cashier')=? AND json_extract(data,'$.shift')=? AND json_extract(data,'$.date')=? AND json_extract(data,'$.incl')=1 ORDER BY at DESC LIMIT 1").bind(ccol, data.cashier, data.shift, dt).first();
+    return E ? { col: ccol, id: E.id, dt } : null;
+  } catch (e) { return null; }
+}
+async function lateInvApply(env, lt, data, id, u) {
+  try {
+    const row = await env.DB.prepare("SELECT data FROM docs WHERE col=? AND id=?").bind(lt.col, lt.id).first(); if (!row) return;
+    const ex = JSON.parse(row.data) || {}; if (!Array.isArray(ex.linkIds)) ex.linkIds = []; if (!ex.linkIds.includes(id)) ex.linkIds.push(id);
+    const cash = data.type === "payment" && (!data.pay || data.pay === "نقد"), amt = cash ? posR2(+data.amount || 0) : 0;
+    if (cash) {
+      ex.invoices = posR2((+ex.invoices || 0) + amt); ex.invoiceCount = (+ex.invoiceCount || 0) + 1;
+      ex.cashDiff = posR2((+ex.cashDiff || 0) + amt); ex.diff = posR2(ex.cashDiff + (+ex.cardDiff || 0));
+      const li = ex.lateInv || { n: 0, sum: 0 }; li.n++; li.sum = posR2(li.sum + amt); ex.lateInv = li;
+      ex.fixNote = "أُضيفت لهذه الموازنة " + li.n + " فاتورة نقدية سُجّلت بعد الإقفال (" + li.sum + ")";
+      if (ex.needReason && Math.abs(ex.diff) <= 3) ex.needReason = null;
+    }
+    if (data.pair) { try { const ps = (await env.DB.prepare("SELECT id FROM docs WHERE col='ledger' AND json_extract(data,'$.pair')=? AND id<>? AND (json_extract(data,'$.closingId') IS NULL OR json_extract(data,'$.closingId')='')").bind(data.pair, id).all()).results || []; for (const q of ps) { await env.DB.prepare("UPDATE docs SET data=json_set(data,'$.closingId',?), v=v+1 WHERE col='ledger' AND id=?").bind(lt.id, q.id).run(); if (!ex.linkIds.includes(q.id)) ex.linkIds.push(q.id); } } catch (e) { } }
+    await writeDoc(env, lt.col, lt.id, ex);
+    if (cash) { const at = Date.now(); await writeDoc(env, "posvoid", ("li" + String(id).slice(0, 12) + at.toString(36)).slice(0, 40), { kind: "pay", lines: [["", "فاتورة مورد " + amt + " بتاريخ " + lt.dt + " سُجّلت متأخرة ← أُضيفت لموازنة " + lt.dt + " (" + (data.cashier || "") + ")", amt, 1]], amt, n: 1, u: data.cashier || "", by: (u && u.email) || "", br: data.shift === "توصيل" ? "del" : "shop", day: posDay(at), t: new Date(at + 3 * 3600e3).toISOString().slice(11, 16), at, seen: false }); }
+  } catch (e) { }
+}
+async function lateInvSweep(env, who, u) {
+  const out = []; try {
+    const today = posDay(Date.now());
+    const rs = (await env.DB.prepare("SELECT id, data FROM docs WHERE col='ledger' AND json_extract(data,'$.drawer')=1 AND (?1='' OR json_extract(data,'$.cashier')=?1) AND (json_extract(data,'$.closingId') IS NULL OR json_extract(data,'$.closingId')='') AND json_extract(data,'$.date')<?2 AND json_extract(data,'$.date')>='2026-12-24' ORDER BY at LIMIT 200").bind(String(who || ""), today).all()).results || [];
+    for (const r of rs) {
+      let d = {}; try { d = JSON.parse(r.data) || {}; } catch (e) { continue; }
+      if (!d.cashier || !d.shift) continue; const dt = String(d.date || "");
+      const E = await env.DB.prepare("SELECT id FROM docs WHERE col=? AND json_extract(data,'$.cashier')=? AND json_extract(data,'$.shift')=? AND json_extract(data,'$.date')=? AND json_extract(data,'$.incl')=1 ORDER BY at DESC LIMIT 1").bind("months/" + dt.slice(0, 7) + "/closings", d.cashier, d.shift, dt).first();
+      if (!E) continue;
+      const lt = { col: "months/" + dt.slice(0, 7) + "/closings", id: E.id, dt };
+      const cl = await env.DB.prepare("UPDATE docs SET data=json_set(data,'$.closingId',?), v=v+1 WHERE col='ledger' AND id=? AND (json_extract(data,'$.closingId') IS NULL OR json_extract(data,'$.closingId')='') RETURNING id").bind(E.id, r.id).first();
+      if (!cl) continue;
+      d.closingId = E.id; await lateInvApply(env, lt, d, r.id, u); out.push({ id: r.id, cid: E.id });
+    }
+  } catch (e) { }
+  return out;
+}
 async function shRecHeal(env, c, cid, u) {
   const sid = c && c.pos && c.pos.shift; if (!sid) return;
   const w = await env.DB.prepare("SELECT data FROM docs WHERE col='posshift' AND id=?").bind(String(sid)).first(); if (!w) return;
@@ -2777,7 +2822,7 @@ async function zRelayWatch(env) {
   } catch (e) { }
 }
 export default {
-  async scheduled(ev, env, ctx) { await init(env); ctx.waitUntil(zRelayWatch(env)); /* owner 1 Dec: Smart Life auto-pull stopped (the ledger/POS is used now) */ ctx.waitUntil(ppTick(env)); ctx.waitUntil(gemSelf(env)); ctx.waitUntil(gwTick(env)); ctx.waitUntil(oldCopy(env)); },
+  async scheduled(ev, env, ctx) { await init(env); ctx.waitUntil(zRelayWatch(env)); /* owner 1 Dec: Smart Life auto-pull stopped (the ledger/POS is used now) */ ctx.waitUntil(ppTick(env)); ctx.waitUntil(gemSelf(env)); ctx.waitUntil(gwTick(env)); ctx.waitUntil(oldCopy(env)); ctx.waitUntil(lateInvSweep(env, "", null)); },
   async fetch(req, env, ctx) {
     if (req.method === "OPTIONS") return new Response(null, { headers: cors });
     const u = new URL(req.url), p = u.pathname, q = u.searchParams;
@@ -3147,6 +3192,11 @@ export default {
         return json({ ok: true, users: r });
       }
       /* owner 1 Dec («ابنه»): the cashier recounts the cash he left, only while his cash difference is a DEFICIT, within 12 hours of the closing; a surplus/balanced result is locked. Every count is kept in the closing and an alert goes to the owner. */
+      if (p === "/api/late/sync" && req.method === "POST") {
+        if (!me) return json({ ok: false }, 401);
+        const o = await req.json().catch(() => ({}));
+        return json({ ok: true, list: await lateInvSweep(env, me.owner ? String(o.who || "") : String(o.who || ""), me) });
+      }
       if (p === "/api/recount" && req.method === "POST") {
         if (!me) return json({ ok: false }, 401);
         if (me.owner && !me.viewAs) return json({ ok: false, err: "owner" }, 403);

@@ -82,7 +82,7 @@ function resHTML(){var c=SR.res.c,k=closingCalc(c),d=r2(k.diff),big=Math.abs(d)>
   h+=R('عهدة الكاشير اللي بعدك',fmt(c.leave!=null?c.leave:c.counted));
   h+=SR.res.sent?'<div class="srSq" style="background:#E1F5EE;color:#085041;cursor:default">✓ انرسلت. خلصت 👍</div><button class="btn sm ghost" type="button" data-srdone="1" style="margin-top:6px">تم</button>':'<button class="srPur" type="button" data-srimg="1" style="background:#1f9d55;margin-top:8px">أرسل للقروب «موازنة» (صورة ومعها الرسالة)</button>';
   return h}
-async function save(){var L=mine(),x=L.find(function(y){return y.id===SR.open});if(!x)return;var v=vals(x);SR.err='';
+async function save(){var L=mine(),x=L.find(function(y){return y.id===SR.open});if(!x)return;try{var sj=await (await fetch('/api/late/sync',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({who:nm(x.u)})})).json();if(sj&&sj.ok&&sj.list)sj.list.forEach(function(z){S.ledger.forEach(function(l){if(l.id===z.id)l.closingId=z.cid})})}catch(e){}var v=vals(x);SR.err='';
   var lv=v.left;if(v.hv&&v.left==null){var lt=toNum(($('srLeft')||{}).value);if(String(($('srLeft')||{}).value||'').trim()===''||!(lt>=0)){SR.err='عدّ النقد المتروك في الدرج بالفئات، وإذا ما تركت شيء اضغط «ما تركت شيء في الدرج».';el0();return}lv=lt;if(!SR.to&&toH(v)){SR.err='اختر لمن سلّمت العهدة.';el0();return}}
   var took=null,cash;if(lv!=null){took=0;cash=lv}else{var cv=toNum(($('srCash')||{}).value);if(!(cv>=0)||String(($('srCash')||{}).value).trim()===''){SR.err='اكتب النقد اللي في الدرج.';el0();return}cash=cv}   if(!(SR.ps||[]).length){SR.err='صوّر إيصال موازنة المدى.';el0();return}var G=agg();
   if(G.busy){SR.err='انتظر لين أقرأ الإيصال.';el0();return}
