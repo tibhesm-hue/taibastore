@@ -41,6 +41,15 @@ class PrayerWidgetBig : AppWidgetProvider() {
             return b
         }
 
+        /* fitEnd يُنزل الصورة العريضة لأسفل المربع؛ تُزاد ارتفاعاً بفراغ متساوٍ حتى تتوسّط مع العدّاد */
+        private fun mid(b: Bitmap, ratio: Float): Bitmap {
+            val h = Math.ceil((b.width / ratio).toDouble()).toInt()
+            if (h <= b.height) return b
+            val o = Bitmap.createBitmap(b.width, h, Bitmap.Config.ARGB_8888)
+            Canvas(o).drawBitmap(b, 0f, (h - b.height) / 2f, null)
+            return o
+        }
+
         /* 12 Dec owner («حط أكثر من مقاس»): عريضة 5×2 مثل المتوسطة، وطويلة 4×5 مثل الكبيرة، وشريط 4×1 بالعدّاد فقط */
         fun refresh(c: Context) { draw(c, PrayerWidgetBig::class.java, false); draw(c, PrayerWidgetMid::class.java, true); draw(c, PrayerWidgetWide::class.java, true); draw(c, PrayerWidgetTall::class.java, false); draw(c, PrayerWidgetStrip::class.java, true, true) }
         fun draw(c: Context, cls: Class<*>, mid: Boolean, strip: Boolean = false) {
@@ -72,7 +81,7 @@ class PrayerWidgetBig : AppWidgetProvider() {
                 if (now < hh) { k = "h"; t = hh; stNight = prev.second + 2700000L } else if (now < th) { k = "t"; t = th; stNight = hh }
             }
             val nm = { key: String -> if (key == "d" && fri) "الجمعة" else Events.NM[key]!! }
-            rv.setImageViewBitmap(R.id.b_label, txt(c, (if (mode == "iq") "بقي على إقامة " else if (mode == "since") "مضى على أذان " else if (k == "h" || k == "t") "بقي على " else "بقي على أذان ") + nm(k), -1))
+            rv.setImageViewBitmap(R.id.b_label, mid(txt(c, (if (mode == "iq") "بقي على إقامة " else if (mode == "since") "مضى على أذان " else if (k == "h" || k == "t") "بقي على " else "بقي على أذان ") + nm(k), -1), 2.4f))
             rv.setChronometerCountDown(R.id.b_chr, mode != "since")
             rv.setChronometer(R.id.b_chr, if (mode == "since") SystemClock.elapsedRealtime() - (now - t) else SystemClock.elapsedRealtime() + (t - now), null, true)
             val h = try { Hj.today() } catch (e: Exception) { null }
