@@ -132,7 +132,9 @@ class PrayerWidgetBig : AppWidgetProvider() {
             val hl = if (k == "h" || k == "t") "f" else if (mode != "to") k else nxt.first
             for (j in 0 until 6) {
                 val key = KEYS[j]; val on = key == hl
-                rv.setInt(HV[j], "setColorFilter", if (on) dark else 0)
+                /* 24 Dec owner («ابنه»): وقت الصلاة القادمة ملتصق بالمستطيل الذي فوقه، والبقية متلاصقة */
+                rv.setImageViewResource(HV[j], if (on) R.drawable.wcell_on else R.drawable.wcell_off)
+                rv.setInt(HV[j], "setColorFilter", if (on && !T.gold) dark else 0)
                 val col = if (on) accent else dark
                 rv.setImageViewBitmap(NV[j], txt(c, nm(key), col)); rv.setImageViewBitmap(TV[j], txt(c, hm(d1[key]!!), col))
             }
