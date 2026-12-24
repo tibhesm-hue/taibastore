@@ -215,7 +215,9 @@ class MainActivity : Activity() {
 
     override fun onPause() { super.onPause(); Push.visible = false }
     override fun onDestroy() { if (cur === this) cur = null; CallService.off(this); super.onDestroy() }
-    override fun onResume() { super.onResume(); Push.visible = true; Push.cancelCall(this); Scheduler.schedule(this); PrayerWidget.refresh(this); Updater.check(this) }
+    override fun onResume() { super.onResume(); Push.visible = true; Push.cancelCall(this); Scheduler.schedule(this); PrayerWidget.refresh(this); Updater.check(this)
+        /* 24 Dec owner: الموقع يتحدّث من نفسه عند فتح التطبيق إن كان سمح به، والصفحة تعتمده وتعيد رسم «صلاتي» إن كانت مفتوحة */
+        try { LocNow.auto(applicationContext) { try { web.evaluateJavascript("try{var P=window.ITQPR;if(P){P.appSync();if(document.querySelector('[data-pr]'))P.draw()}}catch(e){}", null) } catch (e: Exception) {} } } catch (e: Exception) {} }
     @Deprecated("back") override fun onBackPressed() { if (web.canGoBack()) web.goBack() else super.onBackPressed() }
 
     /* 11 Dec owner («الأزرار ما راحت»): داخل المصحف تختفي أزرار الجوال (الرجوع والرئيسية) وشريط الحالة، وتظهر مؤقتاً إذا سحب من الحافة */
