@@ -52,13 +52,13 @@ class PrayerWidgetBig : AppWidgetProvider() {
             return b
         }
 
-        /* الاسم يميناً والوقت أكبر يساراً في صورة واحدة */
-        private fun pair(c: Context, name: String, time: String, color: Int): Bitmap {
-            val a = txt(c, name, color, 52f); val b = txt(c, time, color, 76f); val gap = 22
-            val o = Bitmap.createBitmap(a.width + gap + b.width, maxOf(a.height, b.height), Bitmap.Config.ARGB_8888)
+        /* الاسم فوق وقيمته تحته بخط أكبر، في صورة واحدة بلا فراغ */
+        private fun stack(c: Context, name: String, value: String, color: Int): Bitmap {
+            val a = txt(c, name, color, 54f); val b = txt(c, value, color, 74f); val cut = 14
+            val o = Bitmap.createBitmap(maxOf(a.width, b.width), a.height + b.height - cut, Bitmap.Config.ARGB_8888)
             val cv = Canvas(o)
-            cv.drawBitmap(b, 0f, (o.height - b.height) / 2f, null)
-            cv.drawBitmap(a, (b.width + gap).toFloat(), (o.height - a.height) / 2f, null)
+            cv.drawBitmap(a, (o.width - a.width) / 2f, 0f, null)
+            cv.drawBitmap(b, (o.width - b.width) / 2f, (a.height - cut).toFloat(), null)
             return o
         }
 
@@ -134,7 +134,7 @@ class PrayerWidgetBig : AppWidgetProvider() {
             rv.setInt(R.id.b_hbg, "setColorFilter", if (T.gold) 0 else T.l)
             rv.setInt(R.id.b_cbg, "setColorFilter", if (T.gold) 0 else T.d)
             rv.setImageViewBitmap(R.id.b_d3, txt(c, hDate, dark)); rv.setImageViewBitmap(R.id.b_d2, txt(c, gDate, dark))
-            if (place.isNotEmpty()) rv.setImageViewBitmap(R.id.b_d1, txt(c, if (wt.isNotEmpty()) "$place · ${wt.substringBefore(' ')}" else place, dark))
+            if (place.isNotEmpty()) rv.setImageViewBitmap(R.id.b_d1, txt(c, place, dark))
             rv.setImageViewBitmap(R.id.b_chr, txt(c, cnt, accent, 160f))
             if (Build.VERSION.SDK_INT >= 31) try { rv.setColorStateList(R.id.b_pb, "setProgressTintList", ColorStateList.valueOf(accent)) } catch (e: Throwable) {}
             val hl = if (k == "h" || k == "t") "" else if (mode != "to") k else nxt.first
@@ -152,15 +152,19 @@ class PrayerWidgetBig : AppWidgetProvider() {
             listOf(Triple(R.id.b_night, "h", "منتصف الليل" to hm(mg + n / 2)), Triple(R.id.b_third, "t", "الثلث الأخير" to hm(fj - n / 3))).forEach { (id, key, v) ->
                 val sel = k == key
                 rv.setInt(id, "setBackgroundResource", if (sel) R.drawable.wbox_d else R.drawable.wbox_w)
-                rv.setImageViewBitmap(id, pair(c, v.first, v.second, if (sel) accent else dark))
+                rv.setImageViewBitmap(id, stack(c, v.first, v.second, if (sel) accent else dark))
             }
+            if (wt.isNotEmpty()) rv.setImageViewBitmap(R.id.b_tmp, stack(c, wt.substringAfter(' ', "الطقس"), wt.substringBefore(' '), dark))
             /* 11 Dec owner («ماذا تعرض الأداة؟»): ما يختاره في المزيد */
             val wg = p.wg; fun on(k: String) = wg.optInt(k, 1) == 1
             val G = android.view.View.GONE; val Vv = android.view.View.VISIBLE
             rv.setViewVisibility(R.id.b_cd, if (on("c")) Vv else G)
             rv.setViewVisibility(R.id.b_dt, if (on("d") && !strip) Vv else G)
             rv.setViewVisibility(R.id.b_row, if (on("t") && !strip) Vv else G)
-            rv.setViewVisibility(R.id.b_nt, if (!strip && on("n")) Vv else G)
+            rv.setViewVisibility(R.id.b_nt, if (!strip && (on("n") || (on("w") && p.ws.isNotBlank()) || (on("d") && wt.isNotEmpty()))) Vv else G)
+            rv.setViewVisibility(R.id.b_night, if (on("n")) Vv else G)
+            rv.setViewVisibility(R.id.b_third, if (on("n")) Vv else G)
+            rv.setViewVisibility(R.id.b_tmp, if (on("d") && wt.isNotEmpty()) Vv else G)
             /* 11 Dec owner («خط تحت… ينقص كم باقي على الأذان»): شريط يقصر كلما قرب الأذان */
             val st0 = if (mode == "iq") (t - p.iqMin(k) * 60000L) else if (stNight > 0L) stNight else (prev?.second ?: (t - 6 * 3600000L))
             val fr = if (mode == "since") (1.0 - (now - t).toDouble() / 2700000.0).coerceIn(0.0, 1.0) else if (t > st0) ((t - now).toDouble() / (t - st0)).coerceIn(0.0, 1.0) else 0.0
@@ -175,10 +179,10 @@ class PrayerWidgetBig : AppWidgetProvider() {
             val stale = p.wsd.isNotBlank() && p.wsd != dayNow
             val done = !stale && p.ws.startsWith("✅")
             val status = if (done) "تمّ ✓" else if (!stale && p.ws.contains("وِردان")) "بقي وِردان" else if (!stale && p.ws.contains("أوراد")) p.ws.removePrefix("📖 ").removeSuffix(" اليوم").replace("بقي عليك", "بقي") else "لم يُقرأ بعد"
-            val sc = if (done) 0xFF1E8E4E.toInt() else 0xFFC0392B.toInt()
-            rv.setImageViewBitmap(R.id.b_wl, txt(c, "وِرد اليوم", dark)); rv.setImageViewBitmap(R.id.b_ws, txt(c, status, sc))
-            rv.setInt(R.id.b_dot, "setColorFilter", sc)
-            rv.setViewVisibility(R.id.b_wrd, if (on("w") && p.ws.isNotBlank() && !strip) Vv else G)
+            /* 25 Dec owner: الوِرد مربع في صف الليل: أخضر تمّ، أحمر لا */
+            rv.setInt(R.id.b_wv, "setBackgroundResource", if (done) R.drawable.wbox_g else R.drawable.wbox_r)
+            rv.setImageViewBitmap(R.id.b_wv, stack(c, "وِرد اليوم", if (done) "✓ تمّ" else "✕ $status", -1))
+            rv.setViewVisibility(R.id.b_wv, if (on("w") && p.ws.isNotBlank()) Vv else G)
             m.updateAppWidget(ids, rv)
         }
     }
