@@ -36,7 +36,7 @@ class CallService : Service() {
     private fun stop() { try { wl?.release() } catch (e: Throwable) {}; wl = null; if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE) else @Suppress("DEPRECATION") stopForeground(true); stopSelf() }
     override fun onDestroy() { try { wl?.release() } catch (e: Throwable) {}; wl = null; super.onDestroy() }
     companion object {
-        fun on(c: Context, nm: String) { try { val i = Intent(c, CallService::class.java).putExtra("nm", nm); if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i) else c.startService(i) } catch (e: Throwable) {} }
+        fun on(c: Context, nm: String) { if (BuildConfig.STORE) return; try { val i = Intent(c, CallService::class.java).putExtra("nm", nm); if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i) else c.startService(i) } catch (e: Throwable) {} }
         fun off(c: Context) { try { c.stopService(Intent(c, CallService::class.java)) } catch (e: Throwable) {} }
     }
 }

@@ -2,4 +2,9 @@
 <!-- 16 Dec: نسخة المتجر فقط — بلا صلاحية تثبيت الحزم (Google Play تمنع التحديث الذاتي؛ المتجر هو الذي يحدّث) -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
   <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove"/>
+  <!-- 24 Dec owner «بلا خلفية الآن»: أول إصدار في المتجر بلا خدمة ميكروفون في الخلفية (تحتاج فيديو لمراجعة Google)، وبلا USE_EXACT_ALARM (مقصورة على تطبيقات المنبه والتقويم)؛ التنبيه الدقيق يأذن به المستخدم -->
+  <uses-permission android:name="android.permission.USE_EXACT_ALARM" tools:node="remove"/>
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove"/>
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" tools:node="remove"/>
+  <application><service android:name=".CallService" tools:node="remove"/></application>
 </manifest>
