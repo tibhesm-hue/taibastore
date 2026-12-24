@@ -62,7 +62,7 @@ select,input[type=text],input[type=number]{width:100%;padding:9px;border:1px sol
 .tg button{padding:10px;border:1px solid #cfcbc0;border-radius:8px;background:#fff;font-size:15px;font-family:inherit;cursor:pointer}
 .tg button.on{background:#7A5810;color:#fff;border-color:#7A5810}
 </style><style>/* 17 Dec owner («بعض الأيقونات كأنها ما تنضغط، بس مربع بدون ضغط… خلها اللي يشوف واضح أنها تنضغط»): لكل مربع يُضغط ظل سفلي يُبرزه، وينخفض لحظة الضغط */.btn{box-shadow:0 2px 0 rgba(120,90,20,.30);transition:transform .06s,box-shadow .06s;-webkit-tap-highlight-color:transparent}.btn.sec{box-shadow:0 2px 0 rgba(60,50,20,.20)}.btn:active{transform:translateY(2px);box-shadow:0 0 0 rgba(0,0,0,0)}.btn[disabled]{box-shadow:none}</style><style>/* 10 Dec owner («أبي الأيقونات لونها نفس كذا»): كل الأزرار بشكل أزرار قائمة المصحف — ذهبي فاتح وحدّ ذهبي وخط بني غامق — يسري على صفحة الطالب داخل الإطار وشاشة الإدخال كما في البرنامج */.btn:not(.sec):not([style*="background"]),.btn[style*="background:#8A6414"],.btn[style*="background:#6B4A0E"],.btn[style*="background:#6E4E0C"],.btn[style*="background:#7A5810"],.btn[style*="background:#9A7218"],.btn[style*="background:#A8802F"],.btn[style*="background:#534AB7"],.btn[style*="background:#185FA5"],.btn[style*="background:#3C3489"],.btn[style*="background:#1d7a4a"],.btn[style*="background:#1f5f4a"],.btn[style*="background:#0F6E56"]{background:linear-gradient(#F6E2A6,#E2BE68)!important;color:#3B2A08!important;border:1.5px solid #A8802F!important}</style>
-<style>a.lb{display:block;text-align:center;background:#F1EFE8;color:#2C2C2A!important;border-radius:12px;padding:12px 10px;text-decoration:none!important;font-weight:600;font-size:16px!important}a.lbs{display:inline-block;background:#F1EFE8;color:#2C2C2A!important;border-radius:10px;padding:5px 12px;text-decoration:none!important;font-weight:600;line-height:1.5}a.rd{background:#FCEBEB!important;color:#A32D2D!important;border:1.5px solid #F09595}a.gw{background:rgba(255,255,255,.2)!important;color:#fff!important}</style><style id="nolinks">/* owner 22 Nov: no underlined text links; every link looks like a small button */a:not(.btn):not(.lb):not(.lbs):not([style*="text-decoration:none"]):not([style*="text-decoration: none"]):not([data-tjslot]){display:inline-block;text-decoration:none!important;background:#F1EFE8;border:1px solid #DDD9CE;border-radius:10px;padding:6px 12px;margin:3px 2px;font-size:14px;line-height:1.5}</style></head>
+<style>a.lb{display:block;text-align:center;background:#F1EFE8;color:#2C2C2A!important;border-radius:12px;padding:12px 10px;text-decoration:none!important;font-weight:600;font-size:16px!important}a.lbs{display:inline-block;background:#F1EFE8;color:#2C2C2A!important;border-radius:10px;padding:5px 12px;text-decoration:none!important;font-weight:600;line-height:1.5}a.rd{background:#FCEBEB!important;color:#A32D2D!important;border:1.5px solid #F09595}a.gw{background:rgba(255,255,255,.2)!important;color:#fff!important}</style><style id="nolinks">/* owner 22 Nov: no underlined text links; every link looks like a small button */a:not(.btn):not(.lb):not(.lbs):not([style*="text-decoration:none"]):not([style*="text-decoration: none"]):not([data-tjslot]){display:inline-block;text-decoration:none!important;background:#F1EFE8;border:1px solid #DDD9CE;border-radius:10px;padding:6px 12px;margin:3px 2px;font-size:14px;line-height:1.5}</style><style id="istfont">/* 24 Dec owner («وخل البرنامج كله نفس الخط»): خط نسخ واحد للبرنامج؛ خطوط المصحف لا تتغير */@font-face{font-family:'IST';src:url(fonts/naskh-400.woff2) format('woff2');font-weight:100 500;font-display:swap}@font-face{font-family:'IST';src:url(fonts/naskh-700.woff2) format('woff2');font-weight:600 900;font-display:swap}@font-face{font-family:'ElMessiri';src:url(fonts/naskh-700.woff2) format('woff2');font-weight:600;font-display:swap}body{font-family:'IST',system-ui,sans-serif!important}button,input,select,textarea{font-family:inherit}</style></head>
 <body>
 <div class="wrap" data-own="1">
 <h1>استذكار</h1>
@@ -273,12 +273,12 @@ function cardDraw(text,sec,emo){var F=sec==="f",W=1080,P=70,L=text.split("\n"),c
   if(/^\*/.test(L[1]||"")){sub=L[1].replace(/\*/g,"");body=L.slice(2)}else{sub="استذكار، "+DAYN[dow(todayStr())]+" "+fmt(todayStr());body=L.slice(1)}
   var rows=[],bodyH=0;body.forEach(function(l){if(!l.trim()){if(rows.length){rows.push({gap:1});bodyH+=24}return}var b=/^\*/.test(l);rows.push({t:l.replace(/\*/g,""),b:b});bodyH+=b?74:62});
   var top=390,boxH=bodyH+80,h=top+boxH+110;cv.width=W;cv.height=h;c.fillStyle=C.bg;c.fillRect(0,0,W,h);c.direction="rtl";c.textAlign="center";
-  c.font="150px sans-serif";c.fillText(emo||"🏆",W/2,180);
-  c.fillStyle=C.H||C.hd;c.font="bold 60px sans-serif";c.fillText(title,W/2,275);
-  c.fillStyle=C.S||C.tx;c.font="36px sans-serif";c.fillText(sub,W/2,335);
+  c.font="150px IST,sans-serif";c.fillText(emo||"🏆",W/2,180);
+  c.fillStyle=C.H||C.hd;c.font="bold 60px IST,sans-serif";c.fillText(title,W/2,275);
+  c.fillStyle=C.S||C.tx;c.font="36px IST,sans-serif";c.fillText(sub,W/2,335);
   c.fillStyle="#ffffff";c.beginPath();if(c.roundRect)c.roundRect(P,top,W-2*P,boxH,34);else c.rect(P,top,W-2*P,boxH);c.fill();
   c.textAlign="right";var y=top+70;rows.forEach(function(r){if(r.gap){y+=24;return}c.fillStyle=r.b?C.hd:C.tx;c.font=(r.b?"bold 44px":"40px")+" sans-serif";var t=r.t;while(c.measureText(t).width>W-2*P-80&&t.length>4)t=t.slice(0,-2);c.fillText(t,W-P-40,y);y+=r.b?74:62});
-  c.textAlign="center";c.fillStyle=C.S||C.hd;c.font="30px sans-serif";c.fillText("استذكار · أُنشئت "+hm(Date.now()),W/2,h-45);return cv}
+  c.textAlign="center";c.fillStyle=C.S||C.hd;c.font="30px IST,sans-serif";c.fillText("استذكار · أُنشئت "+hm(Date.now()),W/2,h-45);return cv}
 document.addEventListener("click",function(ev){var g=ev.target.closest&&ev.target.closest('a[href*="taibastore/itqan/rec/?v="]');if(g)g.setAttribute("href",g.getAttribute("href").replace(/\?v=\d+/,"?v="+Date.now()))},true);
 document.addEventListener("click",function(ev){var a=ev.target.closest&&ev.target.closest("a[data-card]");if(!a)return;ev.preventDefault();ev.stopPropagation();
   var href=a.getAttribute("href"),txt=decodeURIComponent(href.split("text=")[1]||""),cv=cardDraw(txt,a.getAttribute("data-card"),a.getAttribute("data-emo")),ws=a.getAttribute("data-ws2"),o=document.createElement("div");
@@ -570,7 +570,7 @@ function khatms(stu){var lv=lvOf(stu);if(!lv||!(+lv.parts>0))return [];var A=qa(
   L.forEach(function(l,i){var les=nthLesson(stu,lv,i);if(!les)return;les.r.forEach(function(x){if(x.a2===A[x.s-1].length&&!seen[x.s]){seen[x.s]=1;out.push({s:x.s,d:l.date})}})});return out}
 function drawKhatm(st,su,d){
   var F=secOf(st)==="f",W=1080,H=1350,cv=document.createElement("canvas");cv.width=W;cv.height=H;var c=cv.getContext("2d");
-  var FN='"Segoe UI",Tahoma,"Noto Naskh Arabic","Noto Sans Arabic",Arial,sans-serif';
+  var FN='IST,"Segoe UI",Tahoma,"Noto Naskh Arabic","Noto Sans Arabic",Arial,sans-serif';
   function T(t,x,y,sz,col,wt){c.font=(wt||"400")+" "+sz+"px "+FN;c.fillStyle=col;c.textAlign="center";c.direction="rtl";c.fillText(t,x,y)}
   c.fillStyle="#F4FAF7";c.fillRect(0,0,W,H);
   c.strokeStyle="#0F6E56";c.lineWidth=10;rrect(c,40,40,W-80,H-80,30);c.stroke();
@@ -591,7 +591,7 @@ function drawHonor(sec,ws){
   var F=sec==="f",L=students.filter(function(x){return secOf(x)===sec&&activeOn(x,ws)}).map(function(x){return{x:x,p:weekPts(x.id,ws)}});
   var full=L.filter(function(o){return o.p>=30}),top=full.length?full:L.filter(function(o){return o.p>0}).sort(function(a,b){return b.p-a.p}).slice(0,3);
   var W=1080,H=520+Math.max(1,top.length)*110,cv=document.createElement("canvas");cv.width=W;cv.height=H;var c=cv.getContext("2d");
-  var FN='"Segoe UI",Tahoma,"Noto Naskh Arabic","Noto Sans Arabic",Arial,sans-serif';
+  var FN='IST,"Segoe UI",Tahoma,"Noto Naskh Arabic","Noto Sans Arabic",Arial,sans-serif';
   function T(t,x,y,sz,col,wt,al){c.font=(wt||"400")+" "+sz+"px "+FN;c.fillStyle=col;c.textAlign=al||"center";c.direction="rtl";c.fillText(t,x,y)}
   c.fillStyle="#F6F5F1";c.fillRect(0,0,W,H);
   c.fillStyle="#3C3489";c.fillRect(0,0,W,250);
@@ -1887,7 +1887,7 @@ function drawReport(sec,d){
   var B=L.slice().sort(function(a,b){return b.st.earned-a.st.earned});
   var W=1080,P=56,rowH=92,H=330+170+90+L.length*rowH+90+B.length*70+90+130;
   var cv=document.createElement("canvas");cv.width=W;cv.height=H;var c=cv.getContext("2d");
-  var FN='"Segoe UI",Tahoma,"Noto Naskh Arabic","Noto Sans Arabic",Arial,sans-serif';
+  var FN='IST,"Segoe UI",Tahoma,"Noto Naskh Arabic","Noto Sans Arabic",Arial,sans-serif';
   function T(t,x,y,sz,col,wt,al){c.font=(wt||"400")+" "+sz+"px "+FN;c.fillStyle=col;c.textAlign=al||"right";c.direction="rtl";c.fillText(t,x,y)}
   c.fillStyle="#F6F5F1";c.fillRect(0,0,W,H);
   c.fillStyle="#8A6414";c.fillRect(0,0,W,300);
@@ -1946,7 +1946,7 @@ function drawWeekly(sec,ws,upto){
   L.sort(function(a,b){return b.e-a.e||(a.x.name||"").localeCompare(b.x.name||"","ar")});
   var full=L.filter(function(o){return o.ok===5}),W=1080,P=56,rowH=96,H=320+170+80+L.length*rowH+100+(full.length?140:0)+150;
   var cv=document.createElement("canvas");cv.width=W;cv.height=H;var c=cv.getContext("2d");
-  var FN='"Segoe UI",Tahoma,"Noto Naskh Arabic","Noto Sans Arabic",Arial,sans-serif';
+  var FN='IST,"Segoe UI",Tahoma,"Noto Naskh Arabic","Noto Sans Arabic",Arial,sans-serif';
   function T(t,x,y,sz,col,wt,al){c.font=(wt||"400")+" "+sz+"px "+FN;c.fillStyle=col;c.textAlign=al||"right";c.direction="rtl";c.fillText(t,x,y)}
   c.fillStyle="#F6F5F1";c.fillRect(0,0,W,H);c.fillStyle="#3C3489";c.fillRect(0,0,W,290);
   T("استذكار",W/2,105,62,"#FFFFFF","700","center");
@@ -1973,7 +1973,7 @@ function drawWeekly(sec,ws,upto){
 }
 function drawCert(st,prize,rank,cyc,sec){
   var F=sec==="f",W=1080,H=1350,cv=document.createElement("canvas");cv.width=W;cv.height=H;var c=cv.getContext("2d");
-  var FN='"Segoe UI",Tahoma,"Noto Naskh Arabic","Noto Sans Arabic",Arial,sans-serif';
+  var FN='IST,"Segoe UI",Tahoma,"Noto Naskh Arabic","Noto Sans Arabic",Arial,sans-serif';
   function T(t,x,y,sz,col,wt){c.font=(wt||"400")+" "+sz+"px "+FN;c.fillStyle=col;c.textAlign="center";c.direction="rtl";c.fillText(t,x,y)}
   c.fillStyle="#FBF8F0";c.fillRect(0,0,W,H);
   c.strokeStyle="#BA7517";c.lineWidth=10;rrect(c,40,40,W-80,H-80,30);c.stroke();
