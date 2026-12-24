@@ -7,6 +7,10 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Typeface
 import android.os.Build
 import android.os.SystemClock
 import android.widget.RemoteViews
@@ -26,6 +30,17 @@ class PrayerWidgetBig : AppWidgetProvider() {
         fun ar(s: String): String = s.map { if (it in '0'..'9') ('٠' + (it - '0')) else it }.joinToString("")
         private fun hm(ms: Long): String { val x = Calendar.getInstance(); x.timeInMillis = ms; return ar("${x.get(Calendar.HOUR).let { if (it == 0) 12 else it }}:${String.format(java.util.Locale.US, "%02d", x.get(Calendar.MINUTE))}") }
 
+        /* 24 Dec owner («اذا غيرت ما تغير كامل»): أندرويد لا يحمّل خط التطبيق داخل أدوات الشاشة الرئيسية، فتُرسم النصوص صوراً بخط النسخ (العدّاد المتحرك وحده بخط الجوال) */
+        private var face: Typeface? = null
+        private fun txt(c: Context, s: String, color: Int): Bitmap {
+            val f = face ?: (if (Build.VERSION.SDK_INT >= 26) c.resources.getFont(R.font.naskh_bold) else Typeface.DEFAULT_BOLD).also { face = it }
+            val pt = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG); pt.typeface = f; pt.textSize = 60f; pt.color = color
+            val fm = pt.fontMetrics
+            val b = Bitmap.createBitmap(Math.ceil(pt.measureText(s).toDouble()).toInt() + 8, Math.ceil((fm.descent - fm.ascent).toDouble()).toInt(), Bitmap.Config.ARGB_8888)
+            Canvas(b).drawText(s, 4f, -fm.ascent, pt)
+            return b
+        }
+
         /* 12 Dec owner («حط أكثر من مقاس»): عريضة 5×2 مثل المتوسطة، وطويلة 4×5 مثل الكبيرة، وشريط 4×1 بالعدّاد فقط */
         fun refresh(c: Context) { draw(c, PrayerWidgetBig::class.java, false); draw(c, PrayerWidgetMid::class.java, true); draw(c, PrayerWidgetWide::class.java, true); draw(c, PrayerWidgetTall::class.java, false); draw(c, PrayerWidgetStrip::class.java, true, true) }
         fun draw(c: Context, cls: Class<*>, mid: Boolean, strip: Boolean = false) {
@@ -35,7 +50,7 @@ class PrayerWidgetBig : AppWidgetProvider() {
             val rv = RemoteViews(c.packageName, R.layout.widget_prayer_big)
             rv.setOnClickPendingIntent(R.id.root, PendingIntent.getActivity(c, 2, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
             val p = Prefs.load(c)
-            if (p == null) { rv.setTextViewText(R.id.b_label, "افتح استذكار لتحديد موقعك"); m.updateAppWidget(ids, rv); return }
+            if (p == null) { rv.setImageViewBitmap(R.id.b_label, txt(c, "افتح استذكار لتحديد موقعك", -1)); m.updateAppWidget(ids, rv); return }
             val now = System.currentTimeMillis(); val tz = p.tz
             val cal = Calendar.getInstance(); val fri = cal.get(Calendar.DAY_OF_WEEK) == Calendar.FRIDAY
             val d0 = PrayerCalc.dayTimes(now - Events.DAY, tz, p.wlat, p.wlng)
@@ -57,7 +72,7 @@ class PrayerWidgetBig : AppWidgetProvider() {
                 if (now < hh) { k = "h"; t = hh; stNight = prev.second + 2700000L } else if (now < th) { k = "t"; t = th; stNight = hh }
             }
             val nm = { key: String -> if (key == "d" && fri) "الجمعة" else Events.NM[key]!! }
-            rv.setTextViewText(R.id.b_label, (if (mode == "iq") "بقي على إقامة " else if (mode == "since") "مضى على أذان " else if (k == "h" || k == "t") "بقي على " else "بقي على أذان ") + nm(k))
+            rv.setImageViewBitmap(R.id.b_label, txt(c, (if (mode == "iq") "بقي على إقامة " else if (mode == "since") "مضى على أذان " else if (k == "h" || k == "t") "بقي على " else "بقي على أذان ") + nm(k), -1))
             rv.setChronometerCountDown(R.id.b_chr, mode != "since")
             rv.setChronometer(R.id.b_chr, if (mode == "since") SystemClock.elapsedRealtime() - (now - t) else SystemClock.elapsedRealtime() + (t - now), null, true)
             val h = try { Hj.today() } catch (e: Exception) { null }
@@ -65,41 +80,41 @@ class PrayerWidgetBig : AppWidgetProvider() {
             val place = p.wpl.ifBlank { "" }
             /* أرقام عربية موحّدة في الأداة كلها */
             val hs2 = if (h != null) ar("${h[2]}\u2009/\u2009${h[1]}\u2009/\u2009${h[0]} هـ") else ""
-            rv.setTextViewText(R.id.b_d1, if (place.isNotEmpty()) "📍 $place" else "")
             rv.setViewVisibility(R.id.b_city, if (place.isNotEmpty()) android.view.View.VISIBLE else android.view.View.GONE)
             /* 20 Dec owner: لمسة المدينة تعيد الأداة لموقعه الحقيقي؛ والحرارة فوق المدينة */
             /* 24 Dec owner: لمسة المدينة تحدّث الموقع الحقيقي في مكانها (LocTap) بلا فتح البرنامج */
             rv.setOnClickPendingIntent(R.id.b_city, PendingIntent.getActivity(c, 4, Intent(c, LocTap::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
             val wt = try { Weather.text(c, p.wlat, p.wlng) } catch (e: Exception) { "" }
-            rv.setTextViewText(R.id.b_tmp, wt); rv.setViewVisibility(R.id.b_tmp, if (wt.isNotEmpty()) android.view.View.VISIBLE else android.view.View.GONE)
+            rv.setViewVisibility(R.id.b_tmp, if (wt.isNotEmpty()) android.view.View.VISIBLE else android.view.View.GONE)
             /* 24 Dec owner: تصميم استذكار — التاريخ الهجري كبير وتحته اليوم والميلادي */
             /* 24 Dec owner («الخميس و15 رجب لازم يصير واضحات مرة، والميلادي تحته»): اسم اليوم ويوم الشهر الهجري بخط كبير */
             val HM = arrayOf("محرم", "صفر", "ربيع الأول", "ربيع الآخر", "جمادى الأولى", "جمادى الآخرة", "رجب", "شعبان", "رمضان", "شوال", "ذو القعدة", "ذو الحجة")
             val dayName = DAYS[cal.get(Calendar.DAY_OF_WEEK) - 1]
-            rv.setTextViewText(R.id.b_d3, if (h != null && h[1] in 1..12) dayName + " " + ar("${h[2]}") + " " + HM[h[1] - 1] else dayName)
-            rv.setTextViewText(R.id.b_d2, ar("${cal.get(Calendar.DAY_OF_MONTH)}\u2009/\u2009${cal.get(Calendar.MONTH) + 1}\u2009/\u2009${cal.get(Calendar.YEAR)} م"))
+            val hDate = if (h != null && h[1] in 1..12) dayName + " " + ar("${h[2]}") + " " + HM[h[1] - 1] else dayName
+            val gDate = ar("${cal.get(Calendar.DAY_OF_MONTH)}\u2009/\u2009${cal.get(Calendar.MONTH) + 1}\u2009/\u2009${cal.get(Calendar.YEAR)} م")
             val T = Theme.of(p)
-            Theme.apply(rv, T, R.id.w_bgi, R.id.w_bdi, intArrayOf(R.id.b_extra), intArrayOf(), R.id.b_pb, R.drawable.wbig_bg)
+            Theme.apply(rv, T, R.id.w_bgi, R.id.w_bdi, intArrayOf(), intArrayOf(), R.id.b_pb, R.drawable.wbig_bg)
             val green = 0xFF05180E.toInt() /* 24 Dec owner («خلّ الخط أوضح»): حبر أغمق وأثقل خط */; val yellow = 0xFFF2C94C.toInt(); val white = 0xFFFFFFFF.toInt()
             val dark = if (T.gold) green else T.d
             val accent = if (T.gold) yellow else white
             /* لون البرنامج المختار يبقى: الرأس بفاتحه والبطاقة بغامقه */
             rv.setInt(R.id.b_hbg, "setColorFilter", if (T.gold) 0 else T.l)
             rv.setInt(R.id.b_cbg, "setColorFilter", if (T.gold) 0 else T.d)
-            for (id in intArrayOf(R.id.b_d2, R.id.b_d3, R.id.b_d1, R.id.b_tmp, R.id.b_night, R.id.b_wl, R.id.b_extra)) rv.setTextColor(id, dark)
-            rv.setTextColor(R.id.b_label, white); rv.setTextColor(R.id.b_chr, accent)
+            rv.setImageViewBitmap(R.id.b_d3, txt(c, hDate, dark)); rv.setImageViewBitmap(R.id.b_d2, txt(c, gDate, dark))
+            if (place.isNotEmpty()) rv.setImageViewBitmap(R.id.b_d1, txt(c, place, dark))
+            if (wt.isNotEmpty()) rv.setImageViewBitmap(R.id.b_tmp, txt(c, wt, dark))
+            rv.setTextColor(R.id.b_chr, accent)
             if (Build.VERSION.SDK_INT >= 31) try { rv.setColorStateList(R.id.b_pb, "setProgressTintList", ColorStateList.valueOf(accent)) } catch (e: Throwable) {}
-            val hl = if (k == "h" || k == "t") "" else if (mode != "to") k else nxt.first
+            val hl = if (k == "h" || k == "t") "f" else if (mode != "to") k else nxt.first
             for (j in 0 until 6) {
                 val key = KEYS[j]; val on = key == hl
-                rv.setTextViewText(NV[j], nm(key)); rv.setTextViewText(TV[j], hm(d1[key]!!))
                 rv.setInt(HV[j], "setColorFilter", if (on) dark else 0)
                 val col = if (on) accent else dark
-                rv.setTextColor(NV[j], col); rv.setTextColor(TV[j], col)
+                rv.setImageViewBitmap(NV[j], txt(c, nm(key), col)); rv.setImageViewBitmap(TV[j], txt(c, hm(d1[key]!!), col))
             }
             /* نصف الليل والثلث الأخير: بين مغرب الليلة وفجر الغد */
             val mg = if (now < d1["f"]!!) d0["m"]!! else d1["m"]!!; val fj = if (now < d1["f"]!!) d1["f"]!! else d2["f"]!!; val n = fj - mg
-            rv.setTextViewText(R.id.b_night, "نصف الليل ${hm(mg + n / 2)}   ·   الثلث الأخير ${hm(fj - n / 3)}")
+            rv.setImageViewBitmap(R.id.b_night, txt(c, "نصف الليل ${hm(mg + n / 2)}   ·   الثلث الأخير ${hm(fj - n / 3)}", dark))
             /* 11 Dec owner («ماذا تعرض الأداة؟»): ما يختاره في المزيد */
             val wg = p.wg; fun on(k: String) = wg.optInt(k, 1) == 1
             val G = android.view.View.GONE; val Vv = android.view.View.VISIBLE
@@ -116,7 +131,7 @@ class PrayerWidgetBig : AppWidgetProvider() {
             rv.setViewVisibility(R.id.b_pb, if (on("c") && on("p")) Vv else G)
             val ex = ArrayList<String>()
             if (on("z")) { if (now >= d1["f"]!! && now < d1["d"]!!) ex.add("📿 وقت أذكار الصباح") else if (now >= d1["a"]!! && now < d1["i"]!!) ex.add("📿 وقت أذكار المساء") }
-            rv.setTextViewText(R.id.b_extra, ex.joinToString("   ·   "))
+            if (ex.isNotEmpty()) rv.setImageViewBitmap(R.id.b_extra, txt(c, ex.joinToString("   ·   "), dark))
             rv.setViewVisibility(R.id.b_extra, if (ex.isEmpty() || strip) G else Vv)
             /* 24 Dec owner («سطر التنبيهات ورد ولا ما ورد»): سطر الوِرد. ما أرسلته الصفحة أمس لا يُعرض على أنه تمّ اليوم */
             val dayNow = "${cal.get(Calendar.YEAR)}-${cal.get(Calendar.MONTH) + 1}-${cal.get(Calendar.DAY_OF_MONTH)}"
@@ -124,8 +139,8 @@ class PrayerWidgetBig : AppWidgetProvider() {
             val done = !stale && p.ws.startsWith("✅")
             val status = if (done) "تمّ ✓" else if (!stale && p.ws.contains("وِردان")) "بقي وِردان" else if (!stale && p.ws.contains("أوراد")) p.ws.removePrefix("📖 ").removeSuffix(" اليوم").replace("بقي عليك", "بقي") else "لم يُقرأ بعد"
             val sc = if (done) 0xFF1E8E4E.toInt() else 0xFFC0392B.toInt()
-            rv.setTextViewText(R.id.b_wl, "وِرد اليوم"); rv.setTextViewText(R.id.b_ws, status)
-            rv.setTextColor(R.id.b_ws, sc); rv.setInt(R.id.b_dot, "setColorFilter", sc)
+            rv.setImageViewBitmap(R.id.b_wl, txt(c, "وِرد اليوم", dark)); rv.setImageViewBitmap(R.id.b_ws, txt(c, status, sc))
+            rv.setInt(R.id.b_dot, "setColorFilter", sc)
             rv.setViewVisibility(R.id.b_wrd, if (on("w") && p.ws.isNotBlank() && !strip) Vv else G)
             m.updateAppWidget(ids, rv)
         }
