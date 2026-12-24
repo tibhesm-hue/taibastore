@@ -40,6 +40,8 @@ class MainActivity : Activity() {
         @JavascriptInterface fun ortLoad(id: String, req: String) { Ort.load(this@MainActivity, req, { p -> runOnUiThread { try { web.evaluateJavascript("window.__ortProg&&__ortProg(" + org.json.JSONObject.quote(p) + ")", null) } catch (e: Throwable) {} } }) { ortCb(id, it) } }
         @JavascriptInterface fun ortRun(id: String, req: String) { Ort.run(req) { ortCb(id, it) } }
         @JavascriptInterface fun ortRelease(h: Int) { Ort.release(h) }
+        /* 24 Dec owner: الصفحة تأخذ الموقع الذي حدّثته الأداة فيتطابق الاثنان */
+        @JavascriptInterface fun nloc(): String = try { getSharedPreferences("prayer", 0).getString("nl", "") ?: "" } catch (e: Exception) { "" }
         @JavascriptInterface fun sync(json: String) { Prefs.save(this@MainActivity, json); Scheduler.schedule(this@MainActivity); PrayerWidget.refresh(this@MainActivity) }
         @JavascriptInterface fun openSound() { runOnUiThread { startActivity((if (Build.VERSION.SDK_INT >= 26) Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS) else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + packageName))).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)) } }
         /* 12 Dec owner: الشاشة تبقى مضاءة ما دام المصحف ظاهراً */

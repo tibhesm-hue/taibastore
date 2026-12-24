@@ -31,7 +31,10 @@ class Prefs(val lat: Double, val lng: Double, val place: String, val on: JSONObj
             return try {
                 val j = JSONObject(s)
                 if (!j.has("lat") || j.isNull("lat")) return null
-                Prefs(j.getDouble("lat"), j.getDouble("lng"), j.optString("pl", ""), j.optJSONObject("on") ?: JSONObject(), j.optJSONObject("qn") ?: JSONObject(), j.optJSONObject("iq") ?: JSONObject(), j.optJSONObject("pre") ?: JSONObject(), j.optJSONObject("of") ?: JSONObject(), j.optJSONObject("fr") ?: JSONObject(), j.optJSONObject("sl") ?: JSONObject(), j.optJSONObject("wg") ?: JSONObject(), j.optString("ws", ""), j.optJSONObject("th") ?: JSONObject(), j.optJSONArray("wd") ?: org.json.JSONArray(), j.optJSONObject("vl"), c.getSharedPreferences(F, 0).getLong("wreal", 0L))
+                /* 24 Dec owner: موقع أخذته الأداة بلمسة المدينة (nl) يُعتمد ما دام أحدث من موقع الصفحة (lt) */
+                var la = j.getDouble("lat"); var ln = j.getDouble("lng"); var pl = j.optString("pl", "")
+                try { val ns = c.getSharedPreferences(F, 0).getString("nl", null); if (ns != null) { val n = JSONObject(ns); if (n.has("lat") && n.optLong("at", 0L) > j.optLong("lt", 0L)) { la = n.getDouble("lat"); ln = n.getDouble("lng"); val np = n.optString("pl", ""); if (np.isNotBlank()) pl = np } } } catch (e: Exception) {}
+                Prefs(la, ln, pl, j.optJSONObject("on") ?: JSONObject(), j.optJSONObject("qn") ?: JSONObject(), j.optJSONObject("iq") ?: JSONObject(), j.optJSONObject("pre") ?: JSONObject(), j.optJSONObject("of") ?: JSONObject(), j.optJSONObject("fr") ?: JSONObject(), j.optJSONObject("sl") ?: JSONObject(), j.optJSONObject("wg") ?: JSONObject(), j.optString("ws", ""), j.optJSONObject("th") ?: JSONObject(), j.optJSONArray("wd") ?: org.json.JSONArray(), j.optJSONObject("vl"), c.getSharedPreferences(F, 0).getLong("wreal", 0L))
             } catch (e: Exception) { null }
         }
     }

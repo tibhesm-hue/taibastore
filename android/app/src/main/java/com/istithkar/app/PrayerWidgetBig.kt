@@ -70,7 +70,8 @@ class PrayerWidgetBig : AppWidgetProvider() {
             rv.setTextViewText(R.id.b_d1, if (place.isNotEmpty()) "📍 $place" else "")
             rv.setViewVisibility(R.id.b_d1, if (place.isNotEmpty()) android.view.View.VISIBLE else android.view.View.GONE)
             /* 20 Dec owner: لمسة المدينة تعيد الأداة لموقعه الحقيقي؛ والحرارة فوق المدينة */
-            rv.setOnClickPendingIntent(R.id.b_d1, PendingIntent.getBroadcast(c, 3, Intent(c, WCityTap::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+            /* 24 Dec owner: لمسة المدينة تحدّث الموقع الحقيقي في مكانها (LocTap) بلا فتح البرنامج */
+            rv.setOnClickPendingIntent(R.id.b_d1, PendingIntent.getActivity(c, 4, Intent(c, LocTap::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
             val wt = try { Weather.text(c, p.wlat, p.wlng) } catch (e: Exception) { "" }
             rv.setTextViewText(R.id.b_tmp, wt); rv.setViewVisibility(R.id.b_tmp, if (wt.isNotEmpty()) android.view.View.VISIBLE else android.view.View.GONE)
             rv.setTextViewText(R.id.b_d2, DAYS[cal.get(Calendar.DAY_OF_WEEK) - 1])
