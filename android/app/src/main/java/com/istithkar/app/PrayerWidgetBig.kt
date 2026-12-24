@@ -80,7 +80,7 @@ class PrayerWidgetBig : AppWidgetProvider() {
             rv.setTextViewText(R.id.b_d2, ar("${cal.get(Calendar.DAY_OF_MONTH)}\u2009/\u2009${cal.get(Calendar.MONTH) + 1}\u2009/\u2009${cal.get(Calendar.YEAR)} م"))
             val T = Theme.of(p)
             Theme.apply(rv, T, R.id.w_bgi, R.id.w_bdi, intArrayOf(R.id.b_extra), intArrayOf(), R.id.b_pb, R.drawable.wbig_bg)
-            val green = 0xFF123B2A.toInt(); val yellow = 0xFFF2C94C.toInt(); val white = 0xFFFFFFFF.toInt()
+            val green = 0xFF05180E.toInt() /* 24 Dec owner («خلّ الخط أوضح»): حبر أغمق وأثقل خط */; val yellow = 0xFFF2C94C.toInt(); val white = 0xFFFFFFFF.toInt()
             val dark = if (T.gold) green else T.d
             val accent = if (T.gold) yellow else white
             /* لون البرنامج المختار يبقى: الرأس بفاتحه والبطاقة بغامقه */
