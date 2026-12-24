@@ -113,7 +113,8 @@ class MainActivity : Activity() {
         App.init(this)
         try { com.google.firebase.messaging.FirebaseMessaging.getInstance().token.addOnSuccessListener { t -> if (!t.isNullOrEmpty()) Push.saveTok(this, t) } } catch (e: Throwable) {}
         val need = ArrayList<String>()
-        for (p in listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.RECORD_AUDIO)) if (checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) need.add(p)
+        /* 24 Dec owner («نعم»): الموقع لا يُطلب عند فتح التطبيق، بل حين تحتاجه شاشة «صلاتي» (onGeolocationPermissionsShowPrompt) */
+        for (p in listOf(Manifest.permission.RECORD_AUDIO)) if (checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) need.add(p)
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) need.add(Manifest.permission.POST_NOTIFICATIONS)
         if (need.isNotEmpty()) ActivityCompat.requestPermissions(this, need.toTypedArray(), 1)
         web = WebView(this)
@@ -135,7 +136,11 @@ class MainActivity : Activity() {
                 /* 20 Dec owner («تعذّر تشغيل الميكروفون» في التسميع المباشر): كان يعطي الصفحة الإذن ولو كان إذن الميكروفون في الجوال غير مفعّل؛ الآن يطلبه من الجوال أولاً */
                 if (r.resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE) && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { micReq = r; ActivityCompat.requestPermissions(this@MainActivity, arrayOf(Manifest.permission.RECORD_AUDIO), 7) }
                 else r.grant(r.resources) } }
-            override fun onGeolocationPermissionsShowPrompt(o: String, cb: GeolocationPermissions.Callback) { cb.invoke(o, true, false) }
+            override fun onGeolocationPermissionsShowPrompt(o: String, cb: GeolocationPermissions.Callback) { runOnUiThread {
+                if (!o.startsWith("https://tibhesm-hue.github.io")) cb.invoke(o, false, false)
+                else if (hasLoc()) cb.invoke(o, true, false)
+                else { val first = geoCbs.isEmpty(); geoCbs.add(Pair(o, cb))
+                    if (first) ActivityCompat.requestPermissions(this@MainActivity, arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 8) } } }
             /* 19 Dec owner (المشبك في المحادثة): بدون هذا لا يفتح أي زر «اختيار ملف» داخل التطبيق */
             override fun onShowFileChooser(w: WebView, cb: ValueCallback<Array<Uri>>, p: FileChooserParams): Boolean {
                 fileCb?.onReceiveValue(null); fileCb = cb
@@ -152,6 +157,8 @@ class MainActivity : Activity() {
     private var fileCb: ValueCallback<Array<Uri>>? = null
     private var pendingGo: String? = null
     private var micReq: PermissionRequest? = null
+    private val geoCbs = ArrayList<Pair<String, GeolocationPermissions.Callback>>()
+    private fun hasLoc() = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED || checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
     private fun goJs(go: String) {
         val s = go.replace(Regex("[^a-zA-Z0-9:_-]"), "")
         try { web.evaluateJavascript("(function f(n){if(window.itqGo)itqGo('$s');else if(n<60)setTimeout(function(){f(n+1)},250)})(0)", null) } catch (e: Exception) {}
@@ -200,7 +207,7 @@ class MainActivity : Activity() {
                 /* رفضه سابقاً نهائياً: يفتح صفحة أذونات استذكار ليفعّل الميكروفون */
                 if (!shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)) try { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + packageName))) } catch (e: Exception) {} }
             return }
-        if (perms.indices.any { (perms[it] == Manifest.permission.ACCESS_FINE_LOCATION || perms[it] == Manifest.permission.ACCESS_COARSE_LOCATION) && res[it] == PackageManager.PERMISSION_GRANTED }) web.reload()
+        if (code == 8) { val ok = hasLoc(); val l = ArrayList(geoCbs); geoCbs.clear(); l.forEach { it.second.invoke(it.first, ok, false) }; return }
         askExact()
     }
 
