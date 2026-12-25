@@ -150,6 +150,7 @@ class MainActivity : Activity() {
             }
         }
         pendingGo = intent?.getStringExtra("go")
+        intent?.removeExtra("go") /* لا يتكرر الفتح على الذكر نفسه إذا أعاد النظام إنشاء الشاشة */
         web.loadUrl(URL)
         if (need.isEmpty()) askExact()
         Scheduler.schedule(this)

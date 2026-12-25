@@ -196,6 +196,8 @@ class PrayerWidgetBig : AppWidgetProvider() {
             if (on("z")) { if (now >= d1["f"]!! && now < d1["d"]!!) ex.add("📿 وقت أذكار الصباح") else if (now >= d1["a"]!! && now < d1["i"]!!) ex.add("📿 وقت أذكار المساء") }
             if (ex.isNotEmpty()) rv.setImageViewBitmap(R.id.b_extra, txt(c, ex.joinToString("   ·   "), dark))
             rv.setViewVisibility(R.id.b_extra, if (ex.isEmpty() || strip) G else Vv)
+            /* 25 Dec owner: لمس سطر الأذكار وحده يفتح أذكار وقته؛ بقية الأداة تفتح التطبيق كما كان */
+            if (ex.isNotEmpty()) rv.setOnClickPendingIntent(R.id.b_extra, PendingIntent.getActivity(c, 51, Intent(c, MainActivity::class.java).putExtra("go", if (now < d1["d"]!!) "az:s" else "az:e"), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
             /* 24 Dec owner («سطر التنبيهات ورد ولا ما ورد»): سطر الوِرد. ما أرسلته الصفحة أمس لا يُعرض على أنه تمّ اليوم */
             val dayNow = "${cal.get(Calendar.YEAR)}-${cal.get(Calendar.MONTH) + 1}-${cal.get(Calendar.DAY_OF_MONTH)}"
             val stale = p.wsd.isNotBlank() && p.wsd != dayNow
