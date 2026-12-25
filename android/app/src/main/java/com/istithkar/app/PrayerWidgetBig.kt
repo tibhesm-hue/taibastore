@@ -52,28 +52,54 @@ class PrayerWidgetBig : AppWidgetProvider() {
             return b
         }
 
-        /* 25 Dec owner («خط… تدرج الوان… بدون الشرطة»): خط متصل من اليمين؛ «بقي» يقصر ويبقى أحمره، و«مضى» يطول من الأخضر إلى الأحمر */
-        private fun line(fr: Float, since: Boolean): Bitmap {
-            val w = 1000f; val h = 28f; val r = h / 2
-            val o = Bitmap.createBitmap(w.toInt(), h.toInt(), Bitmap.Config.ARGB_8888); val cv = Canvas(o)
-            val p = Paint(Paint.ANTI_ALIAS_FLAG)
-            p.color = 0x33FFFFFF; cv.drawRoundRect(0f, 0f, w, h, r, r, p)
-            if (fr <= 0f) return o
-            val c = intArrayOf(0xFFFF4632.toInt(), 0xFFFF8C2D.toInt(), 0xFFF2C94C.toInt(), 0xFF8CCD5F.toInt(), 0xFF32BE7D.toInt())
-            p.color = -1
-            p.shader = android.graphics.LinearGradient(w, 0f, 0f, 0f, if (since) c.reversedArray() else c, null, android.graphics.Shader.TileMode.CLAMP)
-            cv.drawRoundRect(w - maxOf(h, w * fr), 0f, w, h, r, r, p)
+        /* 25 Dec owner («يصير لونين ويتناقص»، «بقي لا تصغرها»): قطعة من الشريط تبدأ عند a وتنتهي عند b من عرضه؛
+           ما قبل done ذهبي وكتابته غامقة، وما بعده غامق وكتابته فاتحة */
+        private class Band(val aspect: Float, val done: Float, val gold: Int, val dark: Int, val light: Int)
+        private fun font(c: Context): Typeface = face ?: (if (Build.VERSION.SDK_INT >= 26) c.resources.getFont(R.font.naskh_bold) else Typeface.DEFAULT_BOLD).also { face = it }
+        private fun piece(bd: Band, a: Float, b: Float, text: String, pt: Paint, x: (Float) -> Float, y: Float): Bitmap {
+            val w = Math.round(100f * bd.aspect * (b - a)).coerceAtLeast(10)
+            val o = Bitmap.createBitmap(w, 100, Bitmap.Config.ARGB_8888); val cv = Canvas(o)
+            val cut = w * ((bd.done - a) / (b - a)).coerceIn(0f, 1f)
+            val at = x(w.toFloat())
+            val bg = Paint()
+            for (left in booleanArrayOf(true, false)) {
+                cv.save()
+                if (left) cv.clipRect(0f, 0f, cut, 100f) else cv.clipRect(cut, 0f, w.toFloat(), 100f)
+                bg.color = if (left) bd.gold else bd.dark; cv.drawRect(0f, 0f, w.toFloat(), 100f, bg)
+                pt.color = if (left) bd.dark else bd.light; cv.drawText(text, at, y, pt)
+                cv.restore()
+            }
             return o
         }
+        private const val CUT_H = 0.24f
+        private const val CUT_S = 0.39f
 
-        /* 25 Dec owner («لا مع الثواني»): أرقام 0-9 بالثواني؛ عدّاد أندرويد يكتب بلغة الجوال، فنرسم الأرقام ونقلّب صور الثواني */
-        private fun num(c: Context, s: String, color: Int): Bitmap {
-            val f = face ?: (if (Build.VERSION.SDK_INT >= 26) c.resources.getFont(R.font.naskh_bold) else Typeface.DEFAULT_BOLD).also { face = it }
-            val pt = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG); pt.typeface = f; pt.textSize = 100f; pt.color = color
-            val r = android.graphics.Rect(); pt.getTextBounds("0123456789:", 0, 11, r)
-            val b = Bitmap.createBitmap(Math.ceil(pt.measureText(s).toDouble()).toInt() + 2, r.height() + 8, Bitmap.Config.ARGB_8888)
-            Canvas(b).drawText(s, 1f, 4f - r.top, pt)
-            return b
+        /* أرقام العدّاد: الساعات والدقائق ملاصقة للثواني، وكلها بحجم واحد */
+        private fun digits(c: Context, bd: Band, cnt: String): Pair<Paint, Float> {
+            val pt = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG); pt.typeface = font(c); pt.textSize = 100f
+            val r = android.graphics.Rect(); pt.getTextBounds("0123456789", 0, 10, r)
+            pt.textSize = 100f * 72f / r.height()
+            val wh = 100f * bd.aspect * CUT_H; val ws = 100f * bd.aspect * (CUT_S - CUT_H)
+            pt.textScaleX = minOf(1f, (wh - 14f) / pt.measureText(cnt), (ws - 4f) / pt.measureText(":00"))
+            pt.getTextBounds("0123456789", 0, 10, r)
+            return Pair(pt, 50f - (r.top + r.bottom) / 2f)
+        }
+
+        /* الاسم كبير دائماً: العبارة الطويلة تضيق أفقياً أولاً ثم تصغر */
+        private fun words(c: Context, bd: Band, a: Float, text: String): Bitmap {
+            val pt = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG); pt.typeface = font(c); pt.textSize = 62f
+            val room = 100f * bd.aspect * (1f - a) - 30f
+            pt.textScaleX = (room / pt.measureText(text)).coerceIn(0.78f, 1f)
+            val m = pt.measureText(text); if (m > room) pt.textSize = 62f * room / m
+            val fm = pt.fontMetrics
+            return piece(bd, a, 1f, text, pt, { w -> w - 16f - pt.measureText(text) }, 50f - (fm.ascent + fm.descent) / 2f)
+        }
+
+        /* نسبة عرض الشريط إلى ارتفاعه على هذا الجوال، حتى لا تنمطّ الحروف */
+        private fun aspect(m: AppWidgetManager, id: Int, weights: Float): Float {
+            val o = m.getAppWidgetOptions(id)
+            val w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH); val h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
+            return if (w <= 0 || h <= 6) 9f else (w / ((h - 6) * 2.7f / weights)).coerceIn(5f, 14f)
         }
 
         /* الاسم فوق وقيمته تحته بخط أكبر، في صورة واحدة بلا فراغ */
@@ -115,7 +141,7 @@ class PrayerWidgetBig : AppWidgetProvider() {
             val rv = RemoteViews(c.packageName, R.layout.widget_prayer_big)
             rv.setOnClickPendingIntent(R.id.root, PendingIntent.getActivity(c, 2, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
             val p = Prefs.load(c)
-            if (p == null) { rv.setImageViewBitmap(R.id.b_label, txt(c, "افتح استذكار لتحديد موقعك", 0xFF3B2A08.toInt())); m.updateAppWidget(ids, rv); return }
+            if (p == null) { rv.setImageViewBitmap(R.id.b_label, words(c, Band(9f, 0f, 0, 0xFF3A2B0E.toInt(), -1), 0f, "افتح استذكار لتحديد موقعك")); m.updateAppWidget(ids, rv); return }
             val now = System.currentTimeMillis(); val tz = p.tz
             val cal = Calendar.getInstance(); val fri = cal.get(Calendar.DAY_OF_WEEK) == Calendar.FRIDAY
             val d0 = PrayerCalc.dayTimes(now - Events.DAY, tz, p.wlat, p.wlng)
@@ -137,7 +163,7 @@ class PrayerWidgetBig : AppWidgetProvider() {
                 if (now < hh) { k = "h"; t = hh; stNight = prev.second + 2700000L } else if (now < th) { k = "t"; t = th; stNight = hh }
             }
             val nm = { key: String -> if (key == "d" && fri) "الجمعة" else Events.NM[key]!! }
-            rv.setImageViewBitmap(R.id.b_label, txt(c, (if (mode == "iq") "بقي على إقامة " else if (mode == "since") "مضى على أذان " else if (k == "h" || k == "t" || k == "s") "بقي على " else "بقي على أذان ") + nm(k), 0xFF3B2A08.toInt()))
+            val title = (if (mode == "iq") "بقي على إقامة " else if (mode == "since") "مضى على أذان " else if (k == "h" || k == "t" || k == "s") "بقي على " else "بقي على أذان ") + nm(k)
             /* الخط والنصوص تتحدّث كل دقيقة */
             val span = if (mode == "since") now - t else t - now
             /* المعروض ساعات:دقائق:ثوانٍ؛ التحديث عند تبدّل الدقيقة، والثواني تتقلّب بينهما */
@@ -168,17 +194,8 @@ class PrayerWidgetBig : AppWidgetProvider() {
             val accent = if (T.gold) yellow else white
             /* لون البرنامج المختار يبقى: الرأس بفاتحه والبطاقة بغامقه */
             rv.setInt(R.id.b_hbg, "setColorFilter", if (T.gold) 0 else T.l)
-            rv.setInt(R.id.b_cbg, "setColorFilter", if (T.gold) 0 else T.d)
             rv.setImageViewBitmap(R.id.b_d3, txt(c, hDate, dark)); rv.setImageViewBitmap(R.id.b_d2, txt(c, gDate, dark))
             if (place.isNotEmpty()) rv.setImageViewBitmap(R.id.b_d1, txt(c, place, dark))
-            rv.setImageViewBitmap(R.id.b_chr, num(c, cnt, accent))
-            val up = mode == "since"
-            for (i in 0 until 60) {
-                val id = c.resources.getIdentifier("s$i", "id", c.packageName)
-                rv.setImageViewBitmap(id, num(c, String.format(java.util.Locale.US, ":%02d", if (up) i else 59 - i), accent))
-            }
-            val ss = (secs % 60).toInt()
-            rv.setDisplayedChild(R.id.b_sec, if (up) ss else 59 - ss)
             val hl = if (k == "h" || k == "t") "" else if (mode != "to") k else nxt.first
             for (j in 0 until 6) {
                 val key = KEYS[j]; val on = key == hl
@@ -216,8 +233,24 @@ class PrayerWidgetBig : AppWidgetProvider() {
             /* 11 Dec owner («خط تحت… ينقص كم باقي على الأذان»): شريط يقصر كلما قرب الأذان */
             val st0 = if (mode == "iq") (t - p.iqMin(k) * 60000L) else if (stNight > 0L) stNight else (prev?.second ?: (t - 6 * 3600000L))
             val fr = if (mode == "since") ((now - t).toDouble() / 2700000.0).coerceIn(0.0, 1.0) else if (t > st0) ((t - now).toDouble() / (t - st0)).coerceIn(0.0, 1.0) else 0.0
-            rv.setImageViewBitmap(R.id.b_pb, line(fr.toFloat(), mode == "since"))
-            rv.setViewVisibility(R.id.b_pb, if (on("c") && on("p")) Vv else G)
+            /* الشريط: الذهبي يزحف مكان الغامق بقدر ما مضى */
+            var weights = 2.7f
+            if (on("d") && !strip) weights += 3f
+            if (on("t") && !strip) weights += 3.1f
+            if (!strip && (on("n") || (on("w") && p.ws.isNotBlank()))) weights += 1.8f
+            val passed = if (!on("p")) 0f else if (mode == "since") fr.toFloat() else (1.0 - fr).toFloat()
+            val bd = Band(aspect(m, ids[0], weights), passed, if (T.gold) 0xFFE2B446.toInt() else T.l, dark, if (T.gold) 0xFFFFF0BE.toInt() else white)
+            val (dp, dy) = digits(c, bd, cnt)
+            rv.setImageViewBitmap(R.id.b_chr, piece(bd, 0f, CUT_H, cnt, dp, { w -> w - dp.measureText(cnt) }, dy))
+            val up = mode == "since"
+            for (i in 0 until 60) {
+                val id = c.resources.getIdentifier("s$i", "id", c.packageName)
+                val tx = String.format(java.util.Locale.US, ":%02d", if (up) i else 59 - i)
+                rv.setImageViewBitmap(id, piece(bd, CUT_H, CUT_S, tx, dp, { _ -> 0f }, dy))
+            }
+            val ss = (secs % 60).toInt()
+            rv.setDisplayedChild(R.id.b_sec, if (up) ss else 59 - ss)
+            rv.setImageViewBitmap(R.id.b_label, words(c, bd, CUT_S, title))
             val ex = ArrayList<String>()
             if (on("z")) { if (now >= d1["f"]!! && now < d1["d"]!!) ex.add("📿 وقت أذكار الصباح") else if (now >= d1["a"]!! && now < d1["i"]!!) ex.add("📿 وقت أذكار المساء") }
             if (ex.isNotEmpty()) rv.setImageViewBitmap(R.id.b_extra, txt(c, ex.joinToString("   ·   "), dark))
