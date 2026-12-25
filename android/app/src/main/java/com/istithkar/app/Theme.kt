@@ -22,7 +22,7 @@ object Theme {
             rv.setImageViewResource(bg, orig); rv.setInt(bg, "setColorFilter", 0)
             rv.setViewVisibility(bd, android.view.View.GONE)
         }
-        if (Build.VERSION.SDK_INT >= 31) try { rv.setColorStateList(pb, "setProgressTintList", ColorStateList.valueOf(t.m)) } catch (e: Throwable) {}
+        if (pb != 0 && Build.VERSION.SDK_INT >= 31) try { rv.setColorStateList(pb, "setProgressTintList", ColorStateList.valueOf(t.m)) } catch (e: Throwable) {}
         for (id in texts) rv.setTextColor(id, t.d)
         for (id in soft) rv.setTextColor(id, t.d)
     }

@@ -52,6 +52,20 @@ class PrayerWidgetBig : AppWidgetProvider() {
             return b
         }
 
+        /* 25 Dec owner («خط… تدرج الوان… بدون الشرطة»): خط متصل من اليمين؛ «بقي» يقصر ويبقى أحمره، و«مضى» يطول من الأخضر إلى الأحمر */
+        private fun line(fr: Float, since: Boolean): Bitmap {
+            val w = 1000f; val h = 28f; val r = h / 2
+            val o = Bitmap.createBitmap(w.toInt(), h.toInt(), Bitmap.Config.ARGB_8888); val cv = Canvas(o)
+            val p = Paint(Paint.ANTI_ALIAS_FLAG)
+            p.color = 0x33FFFFFF; cv.drawRoundRect(0f, 0f, w, h, r, r, p)
+            if (fr <= 0f) return o
+            val c = intArrayOf(0xFFFF4632.toInt(), 0xFFFF8C2D.toInt(), 0xFFF2C94C.toInt(), 0xFF8CCD5F.toInt(), 0xFF32BE7D.toInt())
+            p.color = -1
+            p.shader = android.graphics.LinearGradient(w, 0f, 0f, 0f, if (since) c.reversedArray() else c, null, android.graphics.Shader.TileMode.CLAMP)
+            cv.drawRoundRect(w - maxOf(h, w * fr), 0f, w, h, r, r, p)
+            return o
+        }
+
         /* الاسم فوق وقيمته تحته بخط أكبر، في صورة واحدة بلا فراغ */
         private fun stack(c: Context, name: String, value: String, color: Int): Bitmap {
             val a = txt(c, name, color, 54f); val b = txt(c, value, color, 74f); val cut = 14
@@ -125,10 +139,8 @@ class PrayerWidgetBig : AppWidgetProvider() {
             }
             val nm = { key: String -> if (key == "d" && fri) "الجمعة" else Events.NM[key]!! }
             rv.setImageViewBitmap(R.id.b_label, mid(txt(c, (if (mode == "iq") "بقي على إقامة " else if (mode == "since") "مضى على أذان " else if (k == "h" || k == "t" || k == "s") "بقي على " else "بقي على أذان ") + nm(k), -1), 2.4f))
-            /* 24 Dec owner («الرقم ما تعدل»): عدّاد أندرويد المتحرك يكتب بأرقام لغة الجوال؛ فصار يُرسم ساعات:دقائق ويتحدّث كل دقيقة */
+            /* الخط والنصوص تتحدّث كل دقيقة */
             val span = if (mode == "since") now - t else t - now
-            val mins = if (mode == "since") span / 60000L else (span + 59999L) / 60000L
-            val cnt = "${mins / 60}:${String.format(java.util.Locale.US, "%02d", mins % 60)}"
             val wait = if (mode == "since") 60000L - span % 60000L else (span % 60000L).let { if (it == 0L) 60000L else it }
             tick(c, now + wait + 200L)
             val h = try { Hj.today() } catch (e: Exception) { null }
@@ -148,7 +160,7 @@ class PrayerWidgetBig : AppWidgetProvider() {
             val hDate = if (h != null && h[1] in 1..12) dayName + " " + ar("${h[2]}") + " " + HM[h[1] - 1] else dayName
             val gDate = ar("${cal.get(Calendar.DAY_OF_MONTH)}\u2009/\u2009${cal.get(Calendar.MONTH) + 1}\u2009/\u2009${cal.get(Calendar.YEAR)} م")
             val T = Theme.of(p)
-            Theme.apply(rv, T, R.id.w_bgi, R.id.w_bdi, intArrayOf(), intArrayOf(), R.id.b_pb, R.drawable.wbig_bg)
+            Theme.apply(rv, T, R.id.w_bgi, R.id.w_bdi, intArrayOf(), intArrayOf(), 0, R.drawable.wbig_bg)
             val green = 0xFF3B2A08.toInt() /* 24 Dec owner («خلّ الخط أوضح»): حبر أغمق وأثقل خط */; val yellow = 0xFFF6DC8E.toInt(); val white = 0xFFFFFFFF.toInt()
             val dark = if (T.gold) green else T.d
             val accent = if (T.gold) yellow else white
@@ -157,8 +169,12 @@ class PrayerWidgetBig : AppWidgetProvider() {
             rv.setInt(R.id.b_cbg, "setColorFilter", if (T.gold) 0 else T.d)
             rv.setImageViewBitmap(R.id.b_d3, txt(c, hDate, dark)); rv.setImageViewBitmap(R.id.b_d2, txt(c, gDate, dark))
             if (place.isNotEmpty()) rv.setImageViewBitmap(R.id.b_d1, txt(c, place, dark))
-            rv.setImageViewBitmap(R.id.b_chr, txt(c, cnt, accent, 160f))
-            if (Build.VERSION.SDK_INT >= 31) try { rv.setColorStateList(R.id.b_pb, "setProgressTintList", ColorStateList.valueOf(accent)) } catch (e: Throwable) {}
+            /* 25 Dec owner («ابنه وحط الثواني»): عدّاد أندرويد يتحرك بالثواني من نفسه (أرقامه بلغة الجوال) */
+            val el = android.os.SystemClock.elapsedRealtime()
+            rv.setChronometerCountDown(R.id.b_chr, mode != "since")
+            rv.setChronometer(R.id.b_chr, if (mode == "since") el - (now - t) else el + (t - now), null, true)
+            rv.setTextColor(R.id.b_chr, accent)
+            rv.setViewVisibility(R.id.b_chr, android.view.View.VISIBLE)
             val hl = if (k == "h" || k == "t") "" else if (mode != "to") k else nxt.first
             for (j in 0 until 6) {
                 val key = KEYS[j]; val on = key == hl
@@ -191,8 +207,8 @@ class PrayerWidgetBig : AppWidgetProvider() {
             rv.setViewVisibility(R.id.b_tmp, if (on("d") && wt.isNotEmpty()) Vv else G)
             /* 11 Dec owner («خط تحت… ينقص كم باقي على الأذان»): شريط يقصر كلما قرب الأذان */
             val st0 = if (mode == "iq") (t - p.iqMin(k) * 60000L) else if (stNight > 0L) stNight else (prev?.second ?: (t - 6 * 3600000L))
-            val fr = if (mode == "since") (1.0 - (now - t).toDouble() / 2700000.0).coerceIn(0.0, 1.0) else if (t > st0) ((t - now).toDouble() / (t - st0)).coerceIn(0.0, 1.0) else 0.0
-            rv.setProgressBar(R.id.b_pb, 1000, (fr * 1000).toInt(), false)
+            val fr = if (mode == "since") ((now - t).toDouble() / 2700000.0).coerceIn(0.0, 1.0) else if (t > st0) ((t - now).toDouble() / (t - st0)).coerceIn(0.0, 1.0) else 0.0
+            rv.setImageViewBitmap(R.id.b_pb, line(fr.toFloat(), mode == "since"))
             rv.setViewVisibility(R.id.b_pb, if (on("c") && on("p")) Vv else G)
             val ex = ArrayList<String>()
             if (on("z")) { if (now >= d1["f"]!! && now < d1["d"]!!) ex.add("📿 وقت أذكار الصباح") else if (now >= d1["a"]!! && now < d1["i"]!!) ex.add("📿 وقت أذكار المساء") }
