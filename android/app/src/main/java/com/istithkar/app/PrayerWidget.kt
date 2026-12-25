@@ -29,13 +29,13 @@ class PrayerWidget : AppWidgetProvider() {
             val d0 = PrayerCalc.dayTimes(now - Events.DAY, tz, p.wlat, p.wlng)
             val d1 = PrayerCalc.dayTimes(now, tz, p.wlat, p.wlng)
             val d2 = PrayerCalc.dayTimes(now + Events.DAY, tz, p.wlat, p.wlng)
-            val ev = listOf("i" to d0["i"]!!, "f" to d1["f"]!!, "d" to d1["d"]!!, "a" to d1["a"]!!, "m" to d1["m"]!!, "i" to d1["i"]!!, "f" to d2["f"]!!)
+            val ev = listOf("i" to d0["i"]!!, "f" to d1["f"]!!, "s" to d1["s"]!!, "d" to d1["d"]!!, "a" to d1["a"]!!, "m" to d1["m"]!!, "i" to d1["i"]!!, "f" to d2["f"]!!)
             var prev: Pair<String, Long>? = null; var nxt: Pair<String, Long>? = null
             for (e in ev) { if (e.second <= now) prev = e else { nxt = e; break } }
             var mode = "to"; var k = nxt!!.first; var at = nxt.second; var t = nxt.second
             if (prev != null) {
                 /* 24 Dec owner («المعتبر عندنا مضى وقت… على طول يكتب مضى من الأذان»): لا «بقي على إقامة»؛ من الأذان يعدّ «مضى على أذان» 45 دقيقة. تنبيه الإقامة باقٍ */
-                if (now < prev.second + 2700000L) /* 12 Dec owner: «مضى على أذان» 45 دقيقة */ { mode = "since"; k = prev.first; at = prev.second; t = prev.second }
+                if (prev.first != "s" && now < prev.second + 2700000L) /* 25 Dec owner («وراك طمرت الشروق»): الشروق ليس أذاناً */ /* 12 Dec owner: «مضى على أذان» 45 دقيقة */ { mode = "since"; k = prev.first; at = prev.second; t = prev.second }
             }
             /* 15 Dec owner («بعد العشاء… بقي على منتصف الليل ثم بقي على الثلث الأخير»): بعد انتهاء «مضى على أذان العشاء» يعدّ إلى منتصف الليل ثم الثلث الأخير ثم الفجر */
             var stNight = 0L
@@ -45,7 +45,7 @@ class PrayerWidget : AppWidgetProvider() {
                 if (now < hh) { k = "h"; at = hh; t = hh; stNight = prev.second + 2700000L } else if (now < th) { k = "t"; at = th; t = th; stNight = hh }
             }
             val n = if (k == "d" && p.isFri(at)) "الجمعة" else Events.NM[k]!!
-            rv.setTextViewText(R.id.w_label, (if (mode == "iq") "بقي على إقامة " else if (mode == "since") "مضى على أذان " else if (k == "h" || k == "t") "بقي على " else "بقي على أذان ") + n)
+            rv.setTextViewText(R.id.w_label, (if (mode == "iq") "بقي على إقامة " else if (mode == "since") "مضى على أذان " else if (k == "h" || k == "t" || k == "s") "بقي على " else "بقي على أذان ") + n)
             val base = if (mode == "since") SystemClock.elapsedRealtime() - (now - t) else SystemClock.elapsedRealtime() + (t - now)
             rv.setChronometerCountDown(R.id.w_chr, mode != "since")
             rv.setChronometer(R.id.w_chr, base, null, true)

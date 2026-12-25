@@ -108,13 +108,13 @@ class PrayerWidgetBig : AppWidgetProvider() {
             val d0 = PrayerCalc.dayTimes(now - Events.DAY, tz, p.wlat, p.wlng)
             val d1 = PrayerCalc.dayTimes(now, tz, p.wlat, p.wlng)
             val d2 = PrayerCalc.dayTimes(now + Events.DAY, tz, p.wlat, p.wlng)
-            val ev = listOf("i" to d0["i"]!!, "f" to d1["f"]!!, "d" to d1["d"]!!, "a" to d1["a"]!!, "m" to d1["m"]!!, "i" to d1["i"]!!, "f" to d2["f"]!!)
+            val ev = listOf("i" to d0["i"]!!, "f" to d1["f"]!!, "s" to d1["s"]!!, "d" to d1["d"]!!, "a" to d1["a"]!!, "m" to d1["m"]!!, "i" to d1["i"]!!, "f" to d2["f"]!!)
             var prev: Pair<String, Long>? = null; var nxt: Pair<String, Long>? = null
             for (e in ev) { if (e.second <= now) prev = e else { nxt = e; break } }
             var mode = "to"; var k = nxt!!.first; var t = nxt.second
             if (prev != null) {
                 /* 24 Dec owner («المعتبر عندنا مضى وقت… على طول يكتب مضى من الأذان»): لا «بقي على إقامة»؛ من الأذان يعدّ «مضى على أذان» 45 دقيقة. تنبيه الإقامة باقٍ */
-                if (now < prev.second + 2700000L) { mode = "since"; k = prev.first; t = prev.second }
+                if (prev.first != "s" && now < prev.second + 2700000L) /* 25 Dec owner («وراك طمرت الشروق»): الشروق ليس أذاناً */ { mode = "since"; k = prev.first; t = prev.second }
             }
             /* 15 Dec owner: بعد «مضى على أذان العشاء» يعدّ إلى منتصف الليل ثم الثلث الأخير ثم الفجر */
             var stNight = 0L
@@ -124,7 +124,7 @@ class PrayerWidgetBig : AppWidgetProvider() {
                 if (now < hh) { k = "h"; t = hh; stNight = prev.second + 2700000L } else if (now < th) { k = "t"; t = th; stNight = hh }
             }
             val nm = { key: String -> if (key == "d" && fri) "الجمعة" else Events.NM[key]!! }
-            rv.setImageViewBitmap(R.id.b_label, mid(txt(c, (if (mode == "iq") "بقي على إقامة " else if (mode == "since") "مضى على أذان " else if (k == "h" || k == "t") "بقي على " else "بقي على أذان ") + nm(k), -1), 2.4f))
+            rv.setImageViewBitmap(R.id.b_label, mid(txt(c, (if (mode == "iq") "بقي على إقامة " else if (mode == "since") "مضى على أذان " else if (k == "h" || k == "t" || k == "s") "بقي على " else "بقي على أذان ") + nm(k), -1), 2.4f))
             /* 24 Dec owner («الرقم ما تعدل»): عدّاد أندرويد المتحرك يكتب بأرقام لغة الجوال؛ فصار يُرسم ساعات:دقائق ويتحدّث كل دقيقة */
             val span = if (mode == "since") now - t else t - now
             val mins = if (mode == "since") span / 60000L else (span + 59999L) / 60000L
