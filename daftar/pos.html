@@ -161,7 +161,7 @@ tr.last td{background:#f0fdf4}
  <div class="left">
   <div id="ajTop" style="display:none;background:#fef3c7;border:2px solid #d97706;color:#92400e;border-radius:12px;padding:12px;text-align:center;font-size:24px;font-weight:700"></div>
   <div class="search">
-   <div class="box"><i class="ti ti-scan"></i><input id="q" autocomplete="off" placeholder="الباركود أو اسم الصنف" autofocus></div>
+   <div class="box"><i class="ti ti-scan"></i><input id="q" autocomplete="off" placeholder="الباركود أو رقم الصنف" autofocus></div>
    <button class="cam" id="camBtn"><i class="ti ti-camera"></i><span>قراءة بالكاميرا</span></button><button class="cam" id="prcBtn" type="button" style="background:#fff;color:#0F6E56;border:2px solid #0F6E56;font-weight:700"><i class="ti ti-tag"></i><span>عرض سعر</span></button>
    <div class="drop" id="drop"></div>
   </div>
@@ -286,11 +286,11 @@ function byCode(t){t=String(t||"").trim();return BY.get(t)||(/^\d+$/.test(t)?BYZ
 function search(t){
  t=t.trim();if(!t)return[];
  if(/^\d+$/.test(t)){const ex=BY.get(t);const L=ex?[ex]:[];/* owner 24 Nov: part of the barcode finds it anywhere (like Smart Life): starts with, then ends with, then contains */for(const f of [c=>c.startsWith(t),c=>c.endsWith(t),c=>c.includes(t)]){for(const x of CAT){if(L.length>=8)break;if(!L.includes(x)&&f(x.c))L.push(x)}}return L}
- const w=norm(t).split(" ");const L=[];for(const x of CAT){if(w.every(a=>x.k.includes(a)||x.c.includes(a))){L.push(x);if(L.length>=8)break}}return L;
+ /* owner 25 Dec: selling is by the number (barcode) only — typing a name finds nothing */ return [];
 }
 function showDrop(){const d=$("drop");const t=$("q").value.trim();if(!t){d.classList.remove("show");return}
  hits=search(t);HQ=t;sel=hits.length?0:-1;
- d.innerHTML=hits.length?hits.map((x,i)=>`<div data-i="${i}" class="${i===sel?"h":""}"><span>${esc(x.n)} <span class="c">${esc(x.c)}</span></span><b>${f2(x.p)}</b></div>`).join(""):`<div class="e">لا يوجد صنف بهذا الباركود أو الاسم</div>`;
+ d.innerHTML=hits.length?hits.map((x,i)=>`<div data-i="${i}" class="${i===sel?"h":""}"><span>${esc(x.n)} <span class="c">${esc(x.c)}</span></span><b>${f2(x.p)}</b></div>`).join(""):`<div class="e">${/^\d+$/.test(t)?"لا يوجد صنف بهذا الرقم":"البيع بالرقم فقط، اكتب الباركود أو امسحه"}</div>`;
  d.classList.add("show")}
 function hl(){[...$("drop").children].forEach((e,i)=>e.classList.toggle("h",i===sel))}
 /* scanner: a hand scanner types the whole code in a few ms; then the item goes straight into the cart with no list and no Enter */
