@@ -79,7 +79,7 @@ class PrayerWidgetBig : AppWidgetProvider() {
             cv.drawRoundRect(x0, y, x1, y + 14f, 7f, 7f, p)
             p.shader = null
             val mx = x1 - (x1 - x0) * (t / 48f).coerceIn(0.06f, 0.94f)
-            p.color = 0xFF05180E.toInt(); cv.drawRoundRect(mx - 10f, y - 9f, mx + 10f, y + 23f, 10f, 10f, p)
+            p.color = 0xFF3B2A08.toInt(); cv.drawRoundRect(mx - 10f, y - 9f, mx + 10f, y + 23f, 10f, 10f, p)
             p.color = -1; cv.drawRoundRect(mx - 5f, y - 4f, mx + 5f, y + 18f, 5f, 5f, p)
             return o
         }
@@ -149,7 +149,7 @@ class PrayerWidgetBig : AppWidgetProvider() {
             val gDate = ar("${cal.get(Calendar.DAY_OF_MONTH)}\u2009/\u2009${cal.get(Calendar.MONTH) + 1}\u2009/\u2009${cal.get(Calendar.YEAR)} م")
             val T = Theme.of(p)
             Theme.apply(rv, T, R.id.w_bgi, R.id.w_bdi, intArrayOf(), intArrayOf(), R.id.b_pb, R.drawable.wbig_bg)
-            val green = 0xFF05180E.toInt() /* 24 Dec owner («خلّ الخط أوضح»): حبر أغمق وأثقل خط */; val yellow = 0xFFF2C94C.toInt(); val white = 0xFFFFFFFF.toInt()
+            val green = 0xFF3B2A08.toInt() /* 24 Dec owner («خلّ الخط أوضح»): حبر أغمق وأثقل خط */; val yellow = 0xFFF6DC8E.toInt(); val white = 0xFFFFFFFF.toInt()
             val dark = if (T.gold) green else T.d
             val accent = if (T.gold) yellow else white
             /* لون البرنامج المختار يبقى: الرأس بفاتحه والبطاقة بغامقه */
@@ -174,6 +174,8 @@ class PrayerWidgetBig : AppWidgetProvider() {
             listOf(Triple(R.id.b_night, "h", "منتصف الليل" to hm(mg + n / 2)), Triple(R.id.b_third, "t", "الثلث الأخير" to hm(fj - n / 3))).forEach { (id, key, v) ->
                 val sel = k == key
                 rv.setInt(id, "setBackgroundResource", if (sel) R.drawable.wbox_d else R.drawable.wbox_w)
+                /* 25 Dec owner («لون الايموج ما يوافق لون المختار»): المربع المحدد يأخذ غامق اللون المختار */
+                if (Build.VERSION.SDK_INT >= 31) try { rv.setColorStateList(id, "setBackgroundTintList", if (sel) ColorStateList.valueOf(dark) else null) } catch (e: Throwable) {}
                 rv.setImageViewBitmap(id, stack(c, v.first, v.second, if (sel) accent else dark))
             }
             if (wt.isNotEmpty()) rv.setImageViewBitmap(R.id.b_tmp, gauge(c, wt, now < d1["s"]!! || now >= d1["m"]!!))
