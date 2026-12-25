@@ -106,15 +106,6 @@ class PrayerWidgetBig : AppWidgetProvider() {
             return o
         }
 
-        /* fitEnd يُنزل الصورة العريضة لأسفل المربع؛ تُزاد ارتفاعاً بفراغ متساوٍ حتى تتوسّط مع العدّاد */
-        private fun mid(b: Bitmap, ratio: Float): Bitmap {
-            val h = Math.ceil((b.width / ratio).toDouble()).toInt()
-            if (h <= b.height) return b
-            val o = Bitmap.createBitmap(b.width, h, Bitmap.Config.ARGB_8888)
-            Canvas(o).drawBitmap(b, 0f, (h - b.height) / 2f, null)
-            return o
-        }
-
         /* 12 Dec owner («حط أكثر من مقاس»): عريضة 5×2 مثل المتوسطة، وطويلة 4×5 مثل الكبيرة، وشريط 4×1 بالعدّاد فقط */
         fun refresh(c: Context) { draw(c, PrayerWidgetBig::class.java, false); draw(c, PrayerWidgetMid::class.java, true); draw(c, PrayerWidgetWide::class.java, true); draw(c, PrayerWidgetTall::class.java, false); draw(c, PrayerWidgetStrip::class.java, true, true) }
         fun draw(c: Context, cls: Class<*>, mid: Boolean, strip: Boolean = false) {
@@ -124,7 +115,7 @@ class PrayerWidgetBig : AppWidgetProvider() {
             val rv = RemoteViews(c.packageName, R.layout.widget_prayer_big)
             rv.setOnClickPendingIntent(R.id.root, PendingIntent.getActivity(c, 2, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
             val p = Prefs.load(c)
-            if (p == null) { rv.setImageViewBitmap(R.id.b_label, txt(c, "افتح استذكار لتحديد موقعك", -1)); m.updateAppWidget(ids, rv); return }
+            if (p == null) { rv.setImageViewBitmap(R.id.b_label, txt(c, "افتح استذكار لتحديد موقعك", 0xFF3B2A08.toInt())); m.updateAppWidget(ids, rv); return }
             val now = System.currentTimeMillis(); val tz = p.tz
             val cal = Calendar.getInstance(); val fri = cal.get(Calendar.DAY_OF_WEEK) == Calendar.FRIDAY
             val d0 = PrayerCalc.dayTimes(now - Events.DAY, tz, p.wlat, p.wlng)
@@ -146,7 +137,7 @@ class PrayerWidgetBig : AppWidgetProvider() {
                 if (now < hh) { k = "h"; t = hh; stNight = prev.second + 2700000L } else if (now < th) { k = "t"; t = th; stNight = hh }
             }
             val nm = { key: String -> if (key == "d" && fri) "الجمعة" else Events.NM[key]!! }
-            rv.setImageViewBitmap(R.id.b_label, mid(txt(c, (if (mode == "iq") "بقي على إقامة " else if (mode == "since") "مضى على أذان " else if (k == "h" || k == "t" || k == "s") "بقي على " else "بقي على أذان ") + nm(k), -1), 2.4f))
+            rv.setImageViewBitmap(R.id.b_label, txt(c, (if (mode == "iq") "بقي على إقامة " else if (mode == "since") "مضى على أذان " else if (k == "h" || k == "t" || k == "s") "بقي على " else "بقي على أذان ") + nm(k), 0xFF3B2A08.toInt()))
             /* الخط والنصوص تتحدّث كل دقيقة */
             val span = if (mode == "since") now - t else t - now
             /* المعروض ساعات:دقائق:ثوانٍ؛ التحديث عند تبدّل الدقيقة، والثواني تتقلّب بينهما */
