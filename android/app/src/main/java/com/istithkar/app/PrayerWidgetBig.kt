@@ -86,26 +86,13 @@ class PrayerWidgetBig : AppWidgetProvider() {
             return o
         }
 
-        /* 25 Dec owner («ابنه»): الحرارة: أيقونة ورقم بلون حسب البرودة والحرارة، وتحته كبسولة مقياس أنحف */
+        /* 25 Dec owner («خلها مثل الكبسولة خلفية ملونة على حسب البرد»، «نعم»): الحرارة أيقونة ورقم أبيض، ولون الكبسولة حسب الدرجة */
         private fun gauge(c: Context, wt: String, night: Boolean): Bitmap {
             val v = wt.substringBefore(' ').map { if (it in '\u0660'..'\u0669') ('0' + (it - '\u0660')) else it }.joinToString("")
             val d = wt.substringAfter(' ', "")
             val t = v.filter { it.isDigit() || it == '-' }.toIntOrNull() ?: 0
-            val col = (if (t <= 10) 0xFF1E5AA8 else if (t <= 18) 0xFF2F86C4 else if (t <= 28) 0xFF22804F else if (t <= 38) 0xFFD9731F else 0xFFB12C1E).toInt()
             val e = if (d.contains("عاصفة")) "⛈️" else if (d.contains("مطر") || d.contains("رذاذ")) "🌧️" else if (d.contains("ثلج")) "❄️" else if (d.contains("ضباب")) "🌫️" else if (d.contains("غائم")) "⛅" else if (night) "🌙" else "☀️"
-            val a = txt(c, "$e $v", col, 72f)
-            val w = maxOf(a.width, 180); val h = a.height + 38
-            val o = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); val cv = Canvas(o)
-            cv.drawBitmap(a, (w - a.width) / 2f, 0f, null)
-            val x0 = w * 0.08f; val x1 = w * 0.92f; val y = a.height + 12f
-            val p = Paint(Paint.ANTI_ALIAS_FLAG)
-            p.shader = android.graphics.LinearGradient(x1, 0f, x0, 0f, intArrayOf(0xFF1E5AA8.toInt(), 0xFF45B57A.toInt(), 0xFFF2C94C.toInt(), 0xFFE8862E.toInt(), 0xFFC0392B.toInt()), null, android.graphics.Shader.TileMode.CLAMP)
-            cv.drawRoundRect(x0, y, x1, y + 14f, 7f, 7f, p)
-            p.shader = null
-            val mx = x1 - (x1 - x0) * (t / 48f).coerceIn(0.06f, 0.94f)
-            p.color = 0xFF3B2A08.toInt(); cv.drawRoundRect(mx - 10f, y - 9f, mx + 10f, y + 23f, 10f, 10f, p)
-            p.color = -1; cv.drawRoundRect(mx - 5f, y - 4f, mx + 5f, y + 18f, 5f, 5f, p)
-            return o
+            return txt(c, "$e $v", -1, 72f)
         }
 
         /* سطر تنبيه «زادي»: الوقت واسم البند يميناً و«افتح» يساراً */
@@ -220,7 +207,11 @@ class PrayerWidgetBig : AppWidgetProvider() {
                 if (Build.VERSION.SDK_INT >= 31) try { rv.setColorStateList(id, "setBackgroundTintList", if (sel) ColorStateList.valueOf(dark) else null) } catch (e: Throwable) {}
                 rv.setImageViewBitmap(id, stack(c, v.first, v.second, if (sel) accent else dark))
             }
-            if (wt.isNotEmpty()) rv.setImageViewBitmap(R.id.b_tmp, gauge(c, wt, now < d1["s"]!! || now >= d1["m"]!!))
+            if (wt.isNotEmpty()) {
+                rv.setImageViewBitmap(R.id.b_tmp, gauge(c, wt, now < d1["s"]!! || now >= d1["m"]!!))
+                val deg = wt.substringBefore(' ').mapNotNull { if (it in '\u0660'..'\u0669') '0' + (it - '\u0660') else if (it.isDigit() || it == '-') it else null }.joinToString("").toIntOrNull() ?: 0
+                rv.setInt(R.id.b_tmp, "setBackgroundResource", if (deg <= 10) R.drawable.wpill_t0 else if (deg <= 18) R.drawable.wpill_t1 else if (deg <= 28) R.drawable.wpill_t2 else if (deg <= 38) R.drawable.wpill_t3 else R.drawable.wpill_t4)
+            }
             /* 11 Dec owner («ماذا تعرض الأداة؟»): ما يختاره في المزيد */
             val wg = p.wg; fun on(k: String) = wg.optInt(k, 1) == 1
             val G = android.view.View.GONE; val Vv = android.view.View.VISIBLE
