@@ -1325,6 +1325,22 @@ document.addEventListener('click',function(e){try{var t=e.target;if(!t||!t.close
     ["  custHint();\n  $('custNewBox').hidden=!S.owner;\n}", "  custHint();\n  $('custNewBox').hidden=!S.owner;\n  try{ppRender()}catch(e){}\n}\nasync function ppRender(){if(!S.owner)return;const j=await window.ppLoad();const old=$('ppBox');if(old)old.remove();if(!j||!j.list||!j.list.length)return;const q=($('custSearch').value||'').trim();const L=j.list.filter(o=>!q||o.n.includes(q));if(!L.length)return;const fm=x=>(x<0?'-':'')+fmt(Math.abs(x));const h='<li id=\"ppBox\" style=\"display:block\"><b>💳 المقدّمون (رصيدهم عندنا)</b>'+L.map(o=>'<div style=\"border-top:1px solid var(--line);margin-top:6px;padding-top:6px\"><div style=\"display:flex;justify-content:space-between\"><b>'+esc(o.n)+'</b><b>'+fmt(o.bal)+' ريال</b></div>'+(o.mv.length?o.mv.slice(0,8).map(m=>'<div class=\"small\" style=\"display:flex;justify-content:space-between\"><span>'+esc(m.k+(m.no?' '+m.no:'')+' · '+String(m.d).split('-').reverse().join('/'))+'</span><span>'+(m.a>0?'+':'')+fm(m.a)+'</span></div>').join(''):'<div class=\"small\">لا حركات</div>')+'</div>').join('')+'</li>';$('custList').insertAdjacentHTML('afterbegin',h)}"]
   ];
   for (const [x, y] of PPA) { if (html.split(x).length !== 2) APPMISS.push("pp:" + x.slice(0, 60)); else html = html.replace(x, () => y); } }
+  /* owner 25 Dec («ابنه ولا يحتاج يجي عندي»): a «تعديل التاريخ» button on every line of صلاحية المنتجات, for the cashier and the owner — day / month / year, saved at once; the old date stays on the record (expWas) and nothing is sent to the owner */
+  { const XE = [
+    ["(x.removed?'':'<button class=\"btn sm\" type=\"button\" data-xrm=\"'+esc(x.id)+'\">✓ سُحب/بيع</button>')+", "(x.removed?'':'<button class=\"btn sm\" type=\"button\" data-xrm=\"'+esc(x.id)+'\">✓ سُحب/بيع</button>')+(x.removed?'':'<button class=\"btn sm ghost\" type=\"button\" data-xed=\"'+esc(x.id)+'\">تعديل التاريخ</button>')+"],
+    ["+'</li>'}).join(''):'<li class=\"empty\">'+(S.xf==='soon'", "+(S.xEd===x.id?xEdHTML(x):'')+'</li>'}).join(''):'<li class=\"empty\">'+(S.xf==='soon'"],
+    ["function xAlertOnce(){", `function xEdHTML(x){const v=S.xEdV||{},inp=(k,p,w)=>'<input data-xedf="'+k+'" inputmode="numeric" maxlength="'+(k==='y'?4:2)+'" placeholder="'+p+'" value="'+esc(v[k]||'')+'" style="width:'+w+'px;height:40px;text-align:center;font-size:16px;border:2px solid var(--brand,#1d4d3a);border-radius:8px">';return '<div style="flex-basis:100%;display:flex;gap:6px;align-items:center;margin-top:8px"><span class="small muted">التاريخ الصحيح:</span>'+inp('d','يوم',54)+inp('m','شهر',54)+inp('y','سنة',76)+'<button class="btn sm" type="button" data-xedsave="'+esc(x.id)+'">حفظ</button><button class="btn sm ghost" type="button" data-xedx="1">إلغاء</button></div>'}
+document.addEventListener('input',e=>{const f=e.target&&e.target.closest&&e.target.closest('[data-xedf]');if(!f)return;S.xEdV=S.xEdV||{};S.xEdV[f.dataset.xedf]=f.value.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\\D/g,'')});
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-xed]');if(b){S.xEd=b.dataset.xed;S.xEdV={d:'',m:'',y:''};renderExpiry();return}
+  if(e.target.closest('[data-xedx]')){S.xEd=null;renderExpiry();return}
+  const sv=e.target.closest('[data-xedsave]');if(!sv)return;
+  const id=sv.dataset.xedsave,x=S.expiry.find(z=>z.id===id),v=S.xEdV||{},d=+v.d,m=+v.m,y=+v.y;
+  if(!x)return;if(!(y>=2020&&y<=2045&&m>=1&&m<=12&&d>=1&&d<=31)||new Date(y,m-1,d).getMonth()!==m-1){toast('اكتب التاريخ صح: يوم وشهر وسنة');return}
+  const iso=y+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0');if(iso===x.exp){S.xEd=null;renderExpiry();return}
+  sv.disabled=true;try{await S.db.doc('expiry/'+id).update({exp:iso,expWas:x.expWas||x.exp,expAt:Date.now(),expBy:(()=>{try{return curCashier()}catch(e){return ''}})()||S.myName||''});S.xEd=null;toast('✓ تعدّل التاريخ')}catch(err){sv.disabled=false;toast(writeErr(err))}});
+function xAlertOnce(){`]
+  ];
+  for (const [x, y] of XE) { if (html.split(x).length !== 2) APPMISS.push("xe:" + x.slice(0, 60)); else html = html.replace(x, () => y); } }
   return html;
 }
 function appServe(html) {
