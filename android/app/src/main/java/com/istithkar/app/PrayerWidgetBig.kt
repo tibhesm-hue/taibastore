@@ -173,7 +173,7 @@ class PrayerWidgetBig : AppWidgetProvider() {
             /* أرقام عربية موحّدة في الأداة كلها */
             val hs2 = if (h != null) ar("${h[2]}\u2009/\u2009${h[1]}\u2009/\u2009${h[0]} هـ") else ""
             rv.setViewVisibility(R.id.b_city, if (place.isNotEmpty()) android.view.View.VISIBLE else android.view.View.GONE)
-            /* 20 Dec owner: لمسة المدينة تعيد الأداة لموقعه الحقيقي؛ و25 Dec («ابنه»): الحرارة كبسولة فوق المدينة لا مربع في الصف السفلي */
+            /* 20 Dec owner: لمسة المدينة تعيد الأداة لموقعه الحقيقي؛ و25 Dec («ابنه»): الحرارة كبسولة تحت المدينة لا مربع في الصف السفلي */
             /* 24 Dec owner: لمسة المدينة تحدّث الموقع الحقيقي في مكانها (LocTap) بلا فتح البرنامج */
             rv.setOnClickPendingIntent(R.id.b_city, PendingIntent.getActivity(c, 4, Intent(c, LocTap::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
             val wt = try { Weather.text(c, p.wlat, p.wlng) } catch (e: Exception) { "" }
