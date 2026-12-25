@@ -102,6 +102,33 @@ class PrayerWidgetBig : AppWidgetProvider() {
             return if (w <= 0 || h <= 6) 9f else (w / ((h - 6) * 2.7f / weights)).coerceIn(5f, 14f)
         }
 
+        /* 25 Dec owner («نعم»): في «مضى» خانة الصلاة بلونين مثل الشريط: الذهبي من اليسار بقدر ما مضى، والكتابة تنعكس عنده */
+        private fun twoCell(c: Context, wDp: Float, hDp: Float, done: Float, gold: Int, dark: Int, light: Int, name: String, time: String): Bitmap {
+            val k = 3f
+            val w = Math.round(wDp * k).coerceAtLeast(30); val h = Math.round(hDp * k).coerceAtLeast(30)
+            val o = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); val cv = Canvas(o)
+            val shape = android.graphics.Path(); val r = 12f * k
+            shape.addRoundRect(android.graphics.RectF(0f, 0f, w.toFloat(), h.toFloat()), floatArrayOf(0f, 0f, 0f, 0f, r, r, r, r), android.graphics.Path.Direction.CW)
+            cv.clipPath(shape)
+            val cut = w * done.coerceIn(0f, 1f)
+            val top = 2f * k; val room = h - 3f * k
+            val bg = Paint(); val bp = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+            fun fit(b: Bitmap, y: Float, bh: Float) {
+                val sc = minOf(w / b.width.toFloat(), bh / b.height)
+                val dw = b.width * sc; val dh = b.height * sc; val x0 = (w - dw) / 2f; val y0 = y + (bh - dh) / 2f
+                cv.drawBitmap(b, null, android.graphics.RectF(x0, y0, x0 + dw, y0 + dh), bp)
+            }
+            for (left in booleanArrayOf(true, false)) {
+                cv.save()
+                if (left) cv.clipRect(0f, 0f, cut, h.toFloat()) else cv.clipRect(cut, 0f, w.toFloat(), h.toFloat())
+                bg.color = if (left) gold else dark; cv.drawRect(0f, 0f, w.toFloat(), h.toFloat(), bg)
+                val col = if (left) dark else light
+                fit(txt(c, name, col), top, room / 2.2f); fit(txt(c, time, col), top + room / 2.2f, room * 1.2f / 2.2f)
+                cv.restore()
+            }
+            return o
+        }
+
         /* الاسم فوق وقيمته تحته بخط أكبر، في صورة واحدة بلا فراغ */
         private fun stack(c: Context, name: String, value: String, color: Int): Bitmap {
             val a = txt(c, name, color, 54f); val b = txt(c, value, color, 74f); val cut = 14
@@ -251,6 +278,20 @@ class PrayerWidgetBig : AppWidgetProvider() {
             val ss = (secs % 60).toInt()
             rv.setDisplayedChild(R.id.b_sec, if (up) ss else 59 - ss)
             rv.setImageViewBitmap(R.id.b_label, words(c, bd, CUT_S, title))
+            /* خانة الصلاة التي يُعدّ منها «مضى» */
+            val two = if (mode == "since" && on("p")) KEYS.indexOf(hl) else -1
+            for (j in 0 until 6) {
+                val inner = if (j == two) android.view.View.INVISIBLE else Vv
+                rv.setViewVisibility(NV[j], inner); rv.setViewVisibility(TV[j], inner)
+            }
+            if (two >= 0) {
+                val o = m.getAppWidgetOptions(ids[0])
+                val ww = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH); val wh = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
+                val cw = if (ww > 0) ww / 6f else 58f
+                val ch = if (wh > 6) (wh - 6) * 3.1f / weights else 44f
+                rv.setInt(HV[two], "setColorFilter", 0)
+                rv.setImageViewBitmap(HV[two], twoCell(c, cw, ch, passed, bd.gold, dark, accent, nm(hl), hm(d1[hl]!!)))
+            }
             val ex = ArrayList<String>()
             if (on("z")) { if (now >= d1["f"]!! && now < d1["d"]!!) ex.add("📿 وقت أذكار الصباح") else if (now >= d1["a"]!! && now < d1["i"]!!) ex.add("📿 وقت أذكار المساء") }
             if (ex.isNotEmpty()) rv.setImageViewBitmap(R.id.b_extra, txt(c, ex.joinToString("   ·   "), dark))
