@@ -66,6 +66,16 @@ class PrayerWidgetBig : AppWidgetProvider() {
             return o
         }
 
+        /* 25 Dec owner («لا مع الثواني»): أرقام 0-9 بالثواني؛ عدّاد أندرويد يكتب بلغة الجوال، فنرسم الأرقام ونقلّب صور الثواني */
+        private fun num(c: Context, s: String, color: Int): Bitmap {
+            val f = face ?: (if (Build.VERSION.SDK_INT >= 26) c.resources.getFont(R.font.naskh_bold) else Typeface.DEFAULT_BOLD).also { face = it }
+            val pt = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG); pt.typeface = f; pt.textSize = 100f; pt.color = color
+            val r = android.graphics.Rect(); pt.getTextBounds("0123456789:", 0, 11, r)
+            val b = Bitmap.createBitmap(Math.ceil(pt.measureText(s).toDouble()).toInt() + 2, r.height() + 8, Bitmap.Config.ARGB_8888)
+            Canvas(b).drawText(s, 1f, 4f - r.top, pt)
+            return b
+        }
+
         /* الاسم فوق وقيمته تحته بخط أكبر، في صورة واحدة بلا فراغ */
         private fun stack(c: Context, name: String, value: String, color: Int): Bitmap {
             val a = txt(c, name, color, 54f); val b = txt(c, value, color, 74f); val cut = 14
@@ -141,9 +151,9 @@ class PrayerWidgetBig : AppWidgetProvider() {
             rv.setImageViewBitmap(R.id.b_label, mid(txt(c, (if (mode == "iq") "بقي على إقامة " else if (mode == "since") "مضى على أذان " else if (k == "h" || k == "t" || k == "s") "بقي على " else "بقي على أذان ") + nm(k), -1), 2.4f))
             /* الخط والنصوص تتحدّث كل دقيقة */
             val span = if (mode == "since") now - t else t - now
-            /* 25 Dec owner («خلها انجليزي»): عدّاد أندرويد المتحرك يكتب بأرقام لغة الجوال؛ فيُرسم ساعات:دقائق بأرقام 0-9 */
-            val mins = if (mode == "since") span / 60000L else (span + 59999L) / 60000L
-            val cnt = "${mins / 60}:${String.format(java.util.Locale.US, "%02d", mins % 60)}"
+            /* المعروض ساعات:دقائق:ثوانٍ؛ التحديث عند تبدّل الدقيقة، والثواني تتقلّب بينهما */
+            val secs = maxOf(0L, span / 1000L)
+            val cnt = "${secs / 3600}:${String.format(java.util.Locale.US, "%02d", secs / 60 % 60)}"
             val wait = if (mode == "since") 60000L - span % 60000L else (span % 60000L).let { if (it == 0L) 60000L else it }
             tick(c, now + wait + 200L)
             val h = try { Hj.today() } catch (e: Exception) { null }
@@ -172,7 +182,14 @@ class PrayerWidgetBig : AppWidgetProvider() {
             rv.setInt(R.id.b_cbg, "setColorFilter", if (T.gold) 0 else T.d)
             rv.setImageViewBitmap(R.id.b_d3, txt(c, hDate, dark)); rv.setImageViewBitmap(R.id.b_d2, txt(c, gDate, dark))
             if (place.isNotEmpty()) rv.setImageViewBitmap(R.id.b_d1, txt(c, place, dark))
-            rv.setImageViewBitmap(R.id.b_chr, txt(c, cnt, accent, 160f))
+            rv.setImageViewBitmap(R.id.b_chr, num(c, cnt, accent))
+            val up = mode == "since"
+            for (i in 0 until 60) {
+                val id = c.resources.getIdentifier("s$i", "id", c.packageName)
+                rv.setImageViewBitmap(id, num(c, String.format(java.util.Locale.US, ":%02d", if (up) i else 59 - i), accent))
+            }
+            val ss = (secs % 60).toInt()
+            rv.setDisplayedChild(R.id.b_sec, if (up) ss else 59 - ss)
             val hl = if (k == "h" || k == "t") "" else if (mode != "to") k else nxt.first
             for (j in 0 until 6) {
                 val key = KEYS[j]; val on = key == hl
