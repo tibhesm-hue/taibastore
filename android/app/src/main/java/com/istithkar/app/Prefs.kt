@@ -5,7 +5,7 @@ import org.json.JSONObject
 import java.util.TimeZone
 
 /** إعدادات الصلاة القادمة من الصفحة (تُحفظ هنا لتعمل التنبيهات والتطبيق مغلق). */
-class Prefs(val lat: Double, val lng: Double, val place: String, val on: JSONObject, val qn: JSONObject, val iq: JSONObject, val pre: JSONObject, val off: JSONObject, val fr: JSONObject = JSONObject(), val sl: JSONObject = JSONObject(), val wg: JSONObject = JSONObject(), val ws: String = "", val th: JSONObject = JSONObject(), val wd: org.json.JSONArray = org.json.JSONArray(), val vl: JSONObject? = null, val wr: Long = 0L, val wsd: String = "") {
+class Prefs(val lat: Double, val lng: Double, val place: String, val on: JSONObject, val qn: JSONObject, val iq: JSONObject, val pre: JSONObject, val off: JSONObject, val fr: JSONObject = JSONObject(), val sl: JSONObject = JSONObject(), val wg: JSONObject = JSONObject(), val ws: String = "", val th: JSONObject = JSONObject(), val wd: org.json.JSONArray = org.json.JSONArray(), val vl: JSONObject? = null, val wr: Long = 0L, val wsd: String = "", val zr: org.json.JSONArray = org.json.JSONArray()) {
     /* 20 Dec owner: الأداة تتبع المدينة التي اختارها في استذكار (vl)، والتنبيهات تبقى على الموقع الحقيقي؛ ولمسة المدينة في الأداة تعيدها لموقعه (wr) حتى يختار مدينة أخرى */
     private val uv: Boolean get() = vl != null && vl.has("lat") && vl.optLong("at", 0L) > wr
     val wlat: Double get() = if (uv) vl!!.optDouble("lat", lat) else lat
@@ -34,7 +34,7 @@ class Prefs(val lat: Double, val lng: Double, val place: String, val on: JSONObj
                 /* 24 Dec owner: موقع أخذته الأداة بلمسة المدينة (nl) يُعتمد ما دام أحدث من موقع الصفحة (lt) */
                 var la = j.getDouble("lat"); var ln = j.getDouble("lng"); var pl = j.optString("pl", "")
                 try { val ns = c.getSharedPreferences(F, 0).getString("nl", null); if (ns != null) { val n = JSONObject(ns); if (n.has("lat") && n.optLong("at", 0L) > j.optLong("lt", 0L)) { la = n.getDouble("lat"); ln = n.getDouble("lng"); val np = n.optString("pl", ""); if (np.isNotBlank()) pl = np } } } catch (e: Exception) {}
-                Prefs(la, ln, pl, j.optJSONObject("on") ?: JSONObject(), j.optJSONObject("qn") ?: JSONObject(), j.optJSONObject("iq") ?: JSONObject(), j.optJSONObject("pre") ?: JSONObject(), j.optJSONObject("of") ?: JSONObject(), j.optJSONObject("fr") ?: JSONObject(), j.optJSONObject("sl") ?: JSONObject(), j.optJSONObject("wg") ?: JSONObject(), j.optString("ws", ""), j.optJSONObject("th") ?: JSONObject(), j.optJSONArray("wd") ?: org.json.JSONArray(), j.optJSONObject("vl"), c.getSharedPreferences(F, 0).getLong("wreal", 0L), j.optString("wsd", ""))
+                Prefs(la, ln, pl, j.optJSONObject("on") ?: JSONObject(), j.optJSONObject("qn") ?: JSONObject(), j.optJSONObject("iq") ?: JSONObject(), j.optJSONObject("pre") ?: JSONObject(), j.optJSONObject("of") ?: JSONObject(), j.optJSONObject("fr") ?: JSONObject(), j.optJSONObject("sl") ?: JSONObject(), j.optJSONObject("wg") ?: JSONObject(), j.optString("ws", ""), j.optJSONObject("th") ?: JSONObject(), j.optJSONArray("wd") ?: org.json.JSONArray(), j.optJSONObject("vl"), c.getSharedPreferences(F, 0).getLong("wreal", 0L), j.optString("wsd", ""), j.optJSONArray("zr") ?: org.json.JSONArray())
             } catch (e: Exception) { null }
         }
     }

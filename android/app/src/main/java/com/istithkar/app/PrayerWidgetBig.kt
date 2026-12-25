@@ -108,6 +108,17 @@ class PrayerWidgetBig : AppWidgetProvider() {
             return o
         }
 
+        /* سطر تنبيه «زادي»: الوقت واسم البند يميناً و«افتح» يساراً */
+        private fun remind(c: Context, time: String, name: String, open: String, color: Int): Bitmap {
+            val a = txt(c, "⏰ $time", color, 56f); val b = txt(c, if (name.length > 28) name.take(27) + "…" else name, color, 56f); val g = txt(c, open, color, 48f)
+            val w = maxOf(1000, a.width + b.width + g.width + 90); val h = maxOf(a.height, b.height)
+            val o = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); val cv = Canvas(o)
+            cv.drawBitmap(a, (w - a.width - 20).toFloat(), 0f, null)
+            cv.drawBitmap(b, (w - a.width - b.width - 40).toFloat(), 0f, null)
+            cv.drawBitmap(g, 20f, (h - g.height) / 2f, null)
+            return o
+        }
+
         /* fitEnd يُنزل الصورة العريضة لأسفل المربع؛ تُزاد ارتفاعاً بفراغ متساوٍ حتى تتوسّط مع العدّاد */
         private fun mid(b: Bitmap, ratio: Float): Bitmap {
             val h = Math.ceil((b.width / ratio).toDouble()).toInt()
@@ -240,6 +251,19 @@ class PrayerWidgetBig : AppWidgetProvider() {
             rv.setInt(R.id.b_wv, "setBackgroundResource", if (done) R.drawable.wbox_g else R.drawable.wbox_r)
             rv.setImageViewBitmap(R.id.b_wv, stack(c, "وِرد اليوم", if (done) "✓ تمّ" else "✕ $status", -1))
             rv.setViewVisibility(R.id.b_wv, if (on("w") && p.ws.isNotBlank()) Vv else G)
+            /* 25 Dec owner («تطلع تحت… تنبيهين… وإذا ضغط عليها يروح لنفس الذكر»): سطر لكل بند جاء وقته من «زادي» ولم يتمّ؛ «تمّ» أمس لا يُحسب اليوم */
+            val nowM = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+            val due = (0 until p.zr.length()).mapNotNull { p.zr.optJSONObject(it) }.filter { it.optInt("m", 1440) <= nowM && !(it.optBoolean("ok") && !stale) }.sortedBy { it.optInt("m") }
+            listOf(R.id.b_z0, R.id.b_z1, R.id.b_z2).forEachIndexed { i, id ->
+                val o = if (strip) null else due.getOrNull(i)
+                rv.setViewVisibility(id, if (o == null) G else Vv)
+                if (o != null) {
+                    val mm = o.optInt("m"); val hh = mm / 60
+                    val tm = "${if (hh % 12 == 0) 12 else hh % 12}:${String.format(java.util.Locale.US, "%02d", mm % 60)}"
+                    rv.setImageViewBitmap(id, remind(c, tm, o.optString("t"), if (i == 2 && due.size > 3) "+${due.size - 3}" else "افتح ←", dark))
+                    rv.setOnClickPendingIntent(id, PendingIntent.getActivity(c, 60 + i, Intent(c, MainActivity::class.java).putExtra("go", o.optString("go")), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+                }
+            }
             m.updateAppWidget(ids, rv)
         }
     }
