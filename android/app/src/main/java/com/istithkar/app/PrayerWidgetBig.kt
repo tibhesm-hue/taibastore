@@ -110,6 +110,13 @@ class PrayerWidgetBig : AppWidgetProvider() {
             return piece(bd, a, 1f, text, pt, right, 50f - (fm.ascent + fm.descent) / 2f)
         }
 
+        /* نسبة عرض الشريط إلى ارتفاعه على هذا الجوال، حتى لا تنمطّ الحروف */
+        private fun aspect(m: AppWidgetManager, id: Int, weights: Float): Float {
+            val o = m.getAppWidgetOptions(id)
+            val w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH); val h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
+            return if (w <= 0 || h <= 6) 9f else (w / ((h - 6) * 2.7f / weights)).coerceIn(2f, 16f)
+        }
+
         /* 25 Dec owner («نعم»): في «مضى» خانة الصلاة بلونين مثل الشريط: الذهبي من اليسار بقدر ما مضى، والكتابة تنعكس عنده */
         private fun twoCell(c: Context, wDp: Float, hDp: Float, done: Float, gold: Int, dark: Int, light: Int, name: String, time: String): Bitmap {
             val k = 3f
