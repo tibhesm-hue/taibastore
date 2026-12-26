@@ -56,23 +56,23 @@ class PrayerWidgetBig : AppWidgetProvider() {
            ما قبل done ذهبي وكتابته غامقة، وما بعده غامق وكتابته فاتحة */
         private class Band(val aspect: Float, val done: Float, val gold: Int, val dark: Int, val light: Int)
         private fun font(c: Context): Typeface = face ?: (if (Build.VERSION.SDK_INT >= 26) c.resources.getFont(R.font.naskh_bold) else Typeface.DEFAULT_BOLD).also { face = it }
-        private fun piece(bd: Band, a: Float, b: Float, text: String, pt: Paint, x: (Float) -> Float, y: Float): Bitmap {
+        private fun piece(bd: Band, a: Float, b: Float, text: String, pt: Paint, x: (Float, String) -> Float, y: Float, text2: String? = null, y2: Float = 0f): Bitmap {
             val w = Math.round(100f * bd.aspect * (b - a)).coerceAtLeast(10)
             val o = Bitmap.createBitmap(w, 100, Bitmap.Config.ARGB_8888); val cv = Canvas(o)
             val cut = w * ((bd.done - a) / (b - a)).coerceIn(0f, 1f)
-            val at = x(w.toFloat())
             val bg = Paint()
             for (left in booleanArrayOf(true, false)) {
                 cv.save()
                 if (left) cv.clipRect(0f, 0f, cut, 100f) else cv.clipRect(cut, 0f, w.toFloat(), 100f)
                 bg.color = if (left) bd.gold else bd.dark; cv.drawRect(0f, 0f, w.toFloat(), 100f, bg)
-                pt.color = if (left) bd.dark else bd.light; cv.drawText(text, at, y, pt)
+                pt.color = if (left) bd.dark else bd.light; cv.drawText(text, x(w.toFloat(), text), y, pt)
+                if (text2 != null) cv.drawText(text2, x(w.toFloat(), text2), y2, pt)
                 cv.restore()
             }
             return o
         }
-        private const val CUT_H = 0.24f
-        private const val CUT_S = 0.39f
+        private const val CUT_H = 0.30f
+        private const val CUT_S = 0.48f
 
         /* أرقام العدّاد: الساعات والدقائق ملاصقة للثواني، وكلها بحجم واحد */
         private fun digits(c: Context, bd: Band, cnt: String): Pair<Paint, Float> {
@@ -80,26 +80,34 @@ class PrayerWidgetBig : AppWidgetProvider() {
             val r = android.graphics.Rect(); pt.getTextBounds("0123456789", 0, 10, r)
             pt.textSize = 100f * 72f / r.height()
             val wh = 100f * bd.aspect * CUT_H; val ws = 100f * bd.aspect * (CUT_S - CUT_H)
-            pt.textScaleX = minOf(1f, (wh - 14f) / pt.measureText(cnt), (ws - 4f) / pt.measureText(":00"))
+            /* 26 Dec owner («إذا كبرت طلع الرقم منمط… يصير متناسق»): يصغر الحجم كله، ولا يُضغط عرضه وحده */
+            pt.textSize *= minOf(1f, (wh - 10f) / pt.measureText(cnt), (ws - 4f) / pt.measureText(":00"))
             pt.getTextBounds("0123456789", 0, 10, r)
             return Pair(pt, 50f - (r.top + r.bottom) / 2f)
         }
 
-        /* الاسم كبير دائماً: العبارة الطويلة تضيق أفقياً أولاً ثم تصغر */
+        /* 26 Dec owner («إذا كبر ما يجي منمط»): الحروف بنسبتها الأصلية دائماً؛ إن ضاق العرض وزادت الأداة طولاً انقسمت العبارة سطرين */
         private fun words(c: Context, bd: Band, a: Float, text: String): Bitmap {
             val pt = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG); pt.typeface = font(c); pt.textSize = 62f
-            val room = 100f * bd.aspect * (1f - a) - 30f
-            pt.textScaleX = (room / pt.measureText(text)).coerceIn(0.78f, 1f)
-            val m = pt.measureText(text); if (m > room) pt.textSize = 62f * room / m
-            val fm = pt.fontMetrics
-            return piece(bd, a, 1f, text, pt, { w -> w - 16f - pt.measureText(text) }, 50f - (fm.ascent + fm.descent) / 2f)
-        }
-
-        /* نسبة عرض الشريط إلى ارتفاعه على هذا الجوال، حتى لا تنمطّ الحروف */
-        private fun aspect(m: AppWidgetManager, id: Int, weights: Float): Float {
-            val o = m.getAppWidgetOptions(id)
-            val w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH); val h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
-            return if (w <= 0 || h <= 6) 9f else (w / ((h - 6) * 2.7f / weights)).coerceIn(5f, 14f)
+            val room = 100f * bd.aspect * (1f - a) - 16f
+            val right = { w: Float, s: String -> w - 8f - pt.measureText(s) }
+            val one = minOf(62f, 62f * room / pt.measureText(text))
+            val w = text.split(' ')
+            if (one < 40f && w.size > 1) {
+                var l1 = text; var l2 = ""; var best = Float.MAX_VALUE
+                for (i in 1 until w.size) {
+                    val x = w.subList(0, i).joinToString(" "); val y = w.subList(i, w.size).joinToString(" ")
+                    val m = maxOf(pt.measureText(x), pt.measureText(y))
+                    if (m < best) { best = m; l1 = x; l2 = y }
+                }
+                val two = minOf(36f, 62f * room / best)
+                if (two > one) {
+                    pt.textSize = two; val fm = pt.fontMetrics; val mid = -(fm.ascent + fm.descent) / 2f
+                    return piece(bd, a, 1f, l1, pt, right, 28f + mid, l2, 72f + mid)
+                }
+            }
+            pt.textSize = one; val fm = pt.fontMetrics
+            return piece(bd, a, 1f, text, pt, right, 50f - (fm.ascent + fm.descent) / 2f)
         }
 
         /* 25 Dec owner («نعم»): في «مضى» خانة الصلاة بلونين مثل الشريط: الذهبي من اليسار بقدر ما مضى، والكتابة تنعكس عنده */
@@ -262,18 +270,25 @@ class PrayerWidgetBig : AppWidgetProvider() {
             val fr = if (mode == "since") ((now - t).toDouble() / 2700000.0).coerceIn(0.0, 1.0) else if (t > st0) ((t - now).toDouble() / (t - st0)).coerceIn(0.0, 1.0) else 0.0
             /* الشريط: الذهبي يزحف مكان الغامق بقدر ما مضى */
             var weights = 2.7f
+            /* سطر الأذكار وسطور «زادي» تأخذ من الارتفاع أيضاً فتُحسب */
+            if (!strip && on("z") && ((now >= d1["f"]!! && now < d1["d"]!!) || (now >= d1["a"]!! && now < d1["i"]!!))) weights += 0.9f
+            if (!strip) {
+                val nm0 = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+                val st = p.wsd.isNotBlank() && p.wsd != "${cal.get(Calendar.YEAR)}-${cal.get(Calendar.MONTH) + 1}-${cal.get(Calendar.DAY_OF_MONTH)}"
+                weights += minOf(3, (0 until p.zr.length()).mapNotNull { p.zr.optJSONObject(it) }.count { it.optInt("m", 1440) <= nm0 && !(it.optBoolean("ok") && !st) }).toFloat()
+            }
             if (on("d") && !strip) weights += 3f
             if (on("t") && !strip) weights += 3.1f
             if (!strip && (on("n") || (on("w") && p.ws.isNotBlank()))) weights += 1.8f
             val passed = if (!on("p")) 0f else if (mode == "since") fr.toFloat() else (1.0 - fr).toFloat()
             val bd = Band(aspect(m, ids[0], weights), passed, if (T.gold) 0xFFE2B446.toInt() else T.l, dark, if (T.gold) 0xFFFFF0BE.toInt() else white)
             val (dp, dy) = digits(c, bd, cnt)
-            rv.setImageViewBitmap(R.id.b_chr, piece(bd, 0f, CUT_H, cnt, dp, { w -> w - dp.measureText(cnt) }, dy))
+            rv.setImageViewBitmap(R.id.b_chr, piece(bd, 0f, CUT_H, cnt, dp, { w, t -> w - dp.measureText(t) }, dy))
             val up = mode == "since"
             for (i in 0 until 60) {
                 val id = c.resources.getIdentifier("s$i", "id", c.packageName)
                 val tx = String.format(java.util.Locale.US, ":%02d", if (up) i else 59 - i)
-                rv.setImageViewBitmap(id, piece(bd, CUT_H, CUT_S, tx, dp, { _ -> 0f }, dy))
+                rv.setImageViewBitmap(id, piece(bd, CUT_H, CUT_S, tx, dp, { _, _ -> 0f }, dy))
             }
             val ss = (secs % 60).toInt()
             rv.setDisplayedChild(R.id.b_sec, if (up) ss else 59 - ss)
