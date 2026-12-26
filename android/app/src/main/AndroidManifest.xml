@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <uses-permission android:name="android.permission.INTERNET"/>
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
   <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
   <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
   <uses-permission android:name="android.permission.RECORD_AUDIO"/>
@@ -25,6 +26,7 @@
     <receiver android:name=".AlarmReceiver" android:exported="false"/>
     <receiver android:name=".WCityTap" android:exported="false"/>
     <activity android:name=".LocTap" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:noHistory="true" android:taskAffinity="" android:launchMode="singleInstance"/>
+    <service android:name=".UploadJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE"/>
     <service android:name=".CallService" android:exported="false" android:foregroundServiceType="microphone"/>
     <service android:name=".Fcm" android:exported="false"><intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT"/></intent-filter></service>
     <receiver android:name=".BootReceiver" android:exported="true"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/><action android:name="android.intent.action.MY_PACKAGE_REPLACED"/><action android:name="android.intent.action.TIMEZONE_CHANGED"/></intent-filter></receiver>

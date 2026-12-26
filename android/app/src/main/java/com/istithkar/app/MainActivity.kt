@@ -33,6 +33,12 @@ class MainActivity : Activity() {
         /* 20 Dec owner: زر «سماعة» في المكالمة يبدّل مخرج الصوت بين سماعة الأذن ومكبّر الصوت */
         @JavascriptInterface fun spk(on: Boolean) { runOnUiThread { Spk.set(this@MainActivity, on) } }
         @JavascriptInterface fun ortOk(): Boolean = true
+        /* 26 Dec owner («اضفه حتى بالبرنامج»): إرسال التسجيلات من الخلفية (Upq.kt) */
+        @JavascriptInterface fun upBegin(k: String): Boolean = Upq.begin(this@MainActivity, k)
+        @JavascriptInterface fun upAdd(k: String, b64: String): Boolean = Upq.add(this@MainActivity, k, b64)
+        @JavascriptInterface fun upCommit(k: String, url: String): Boolean = Upq.commit(this@MainActivity, k, url)
+        @JavascriptInterface fun upDrop(k: String) { Upq.drop(this@MainActivity, k) }
+        @JavascriptInterface fun upDone(): String = Upq.done(this@MainActivity)
         @JavascriptInterface fun ortMulti(): Boolean = true
         @JavascriptInterface fun wx(lat: Double, lng: Double): String = try { Weather.text(this@MainActivity, lat, lng) } catch (e: Exception) { "" }
         @JavascriptInterface fun appVer(): Long = Updater.cur(this@MainActivity)
@@ -154,6 +160,7 @@ class MainActivity : Activity() {
         web.loadUrl(URL)
         if (need.isEmpty()) askExact()
         Scheduler.schedule(this)
+        if (Upq.pending(this).isNotEmpty()) Upq.schedule(this)
     }
 
     /* 12 Dec owner («إذا ضغطه يروح للتطبيق على طول للتنبيه نفسه»): التنبيه الهادئ يفتح الورد أو الذكر نفسه */
