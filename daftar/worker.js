@@ -169,8 +169,9 @@ async function slqAutoOk(env, id, d) {
   if (!items.length) return;
   const c = await posCat(env), now = Date.now();
   const nr = await env.DB.prepare("SELECT data FROM docs WHERE col='posnm' AND id='main'").first(); let no = { m: {} }; try { if (nr) no = JSON.parse(nr.data); } catch (e) { } no.m = no.m || {}; no.p = no.p || {}; no.n = no.n || {}; no.pb = no.pb || {}; no.c = no.c || {}; no.cb = no.cb || {};
-  let ch = 0;
+  let ch = 0; const ofL = [];
   for (const it of items) {
+    if (it.offer && !it.add) ofL.push([String(it.code), it.offer.rm ? null : it.offer.price]);
     if (it.add || it.photoOnly || it.offerOnly) continue;
     const code = String(it.code), w = c.by.get(code), pr = +it.newPrice; if (!w || !(pr > 0 && pr <= 5000)) continue;
     if (pr !== +w[2]) { if (no.p[code] === undefined || +w[2] !== +no.p[code]) { if (no.n[code]) delete no.pb[code]; else no.pb[code] = +w[2]; } no.p[code] = pr; if (no.n[code]) no.n[code][2] = no.n[code][6] = pr; ch++; }
@@ -179,6 +180,7 @@ async function slqAutoOk(env, id, d) {
     if (it.newCost != null && it.newCost !== "") { const co = Math.round(+it.newCost * 10000) / 10000, bc = +w[3] || 0; if (co >= 0 && co <= 100000 && Math.abs(co - bc) > 0.0049) { if (no.c[code] === undefined || Math.abs(bc - (+no.c[code] || 0)) > 0.0049) { if (no.n[code]) delete no.cb[code]; else no.cb[code] = bc; } no.c[code] = co; if (no.n[code]) no.n[code][3] = co; ch++; } }
   }
   if (ch) { no.at = now; await writeDoc(env, "posnm", "main", no); POSCAT = null; }
+  try { await posOfSet(env, ofL); } catch (e) { }
   await writeDoc(env, "slqok", id, { items, at: now });
   await writeDoc(env, "slq", id, { ...d, status: "done", doneAt: now, approvedAt: now, approvedBy: "تلقائي", result: "✅ اعتُمد تلقائياً وطُبّق في نقاط البيع", res: items.map(it => ({ code: it.code, shop: "ok", del: "ok" })) });
   try { await slInvAutoClose(env, d.invId); } catch (e) { }
@@ -428,7 +430,7 @@ async function ppUpdate(env) {
   const n0 = D.items.length, good = x => x === "ok" || x === "already" || x === "exists";
   const find = nm => D.items.findIndex(x => ppNorm(x[0]) === ppNorm(nm));
   const num = v => (v == null || v === "" || isNaN(+v) ? null : +v);
-  let any = false; const out = [];
+  let any = false; const out = [], ofL = [];
   for (const r of rows) {
     const d0 = JSON.parse(r.data), c = { price: 0, photo: 0, add: 0, offer: 0, miss: 0, wait: 0 };
     const ok = await env.DB.prepare("SELECT data FROM docs WHERE col='slqok' AND id=?").bind(r.id).first();
@@ -458,10 +460,10 @@ async function ppUpdate(env) {
         }
         const nm = D.items[idx][0], inOffers = D.offers.some(x => ppNorm(x[0]) === ppNorm(nm));
         if (it.offer && it.offer.rm) {
-          D.offers = D.offers.filter(x => ppNorm(x[0]) !== ppNorm(nm)); c.offer++;
+          D.offers = D.offers.filter(x => ppNorm(x[0]) !== ppNorm(nm)); c.offer++; ofL.push([String(it.code), null]);
           if (price != null) D.items[idx][1] = price;
         } else if (offerP != null) {
-          D.offers = D.offers.filter(x => ppNorm(x[0]) !== ppNorm(nm)); D.offers.push([nm, offerP, offerP]); D.items[idx][1] = offerP; c.offer++;
+          D.offers = D.offers.filter(x => ppNorm(x[0]) !== ppNorm(nm)); D.offers.push([nm, offerP, offerP]); D.items[idx][1] = offerP; c.offer++; ofL.push([String(it.code), offerP]);
         } else if (price != null) {
           D.items[idx][1] = price;
           if (inOffers) D.offers = D.offers.map(x => (ppNorm(x[0]) === ppNorm(nm) ? [nm, price, price] : x));
@@ -482,6 +484,7 @@ async function ppUpdate(env) {
     await putAsset(env, "pp:index.html", new TextEncoder().encode(html).buffer, "text/html; charset=utf-8");
     await writeDoc(env, "pgoff", "main", { offers: D.offers, at: Date.now(), by: "server" });
   }
+  try { await posOfSet(env, ofL); } catch (e) { }
   for (const o of out) {
     if (o.wait) continue;
     const c = o.c;
@@ -1512,10 +1515,20 @@ const posDay = (t) => new Date((t || Date.now()) + 3 * 3600e3).toISOString().sli
 const posTime = (t) => new Date((t || Date.now()) + 3 * 3600e3).toISOString().slice(11, 19);
 const posR2 = x => Math.round(x * 100) / 100;
 let POSCAT = null;
+/* owner 26 Dec («إذا قرأ الباركود يطلع السعر القديم»): an item in «العروض» is SOLD at its offer price in the POS (posnm.of = code → offer price); leaving the offers brings the normal price back */
+async function posOfSet(env, list) {
+  if (!list || !list.length) return 0;
+  const nr = await env.DB.prepare("SELECT data FROM docs WHERE col='posnm' AND id='main'").first(); let no = { m: {} }; try { if (nr) no = JSON.parse(nr.data); } catch (e) { }
+  no.of = no.of || {}; let ch = 0;
+  for (const [code0, pr] of list) { const code = String(code0 || ""); if (!code) continue; const p = +pr; if (pr == null || !(p > 0 && p <= 5000)) { if (no.of[code] !== undefined) { delete no.of[code]; ch++; } } else if (+no.of[code] !== p) { no.of[code] = p; ch++; } }
+  if (ch) { no.at = Date.now(); await writeDoc(env, "posnm", "main", no); POSCAT = null; }
+  return ch;
+}
+function posSellP(c, w, B) { const cp = +w[B.pi] || +w[6] || 0, of = c.of ? +c.of[String(w[0])] : 0; return of > 0 && of < cp ? of : cp; }
 async function posCat(env) {
   const m = await env.DB.prepare("SELECT data FROM docs WHERE col='slcat' AND id='meta'").first();
   const nmr = await env.DB.prepare("SELECT data FROM docs WHERE col='posnm' AND id='main'").first();
-  let nmo = {}, nma = 0, npr = {}, nnw = {}, npb = {}, nco = {}, ncb = {}; try { if (nmr) { const o = JSON.parse(nmr.data); nmo = o.m || {}; nma = o.at || 0; npr = o.p || {}; nnw = o.n || {}; npb = o.pb || {}; nco = o.c || {}; ncb = o.cb || {}; } } catch (e) { }
+  let nmo = {}, nma = 0, npr = {}, nnw = {}, npb = {}, nco = {}, ncb = {}, nof = {}; try { if (nmr) { const o = JSON.parse(nmr.data); nof = o.of || {}; nmo = o.m || {}; nma = o.at || 0; npr = o.p || {}; nnw = o.n || {}; npb = o.pb || {}; nco = o.c || {}; ncb = o.cb || {}; } } catch (e) { }
   /* owner 24 Nov: a price change sent to Smart Life patches the slcat rows at once (daftar-jobs) — the newest row time is part of the key so the POS sees it straight away */
   const mx = await env.DB.prepare("SELECT MAX(at) a FROM docs WHERE col='slcat'").first();
   let carP = [], carAt = 0; try { const cr = await env.DB.prepare("SELECT data FROM docs WHERE col='stockq' AND id='car'").first(); if (cr) { const o = JSON.parse(cr.data); carP = o.pairs || []; carAt = o.at || 0; } } catch (e) { }
@@ -1533,7 +1546,7 @@ async function posCat(env) {
   for (const k of Object.keys(nco)) { const w = by.get(String(k)); if (w && +nco[k] >= 0 && (ncb[k] === undefined || Math.abs((+w[3] || 0) - (+ncb[k] || 0)) < 0.005)) { const w2 = w.slice(); w2[3] = +nco[k]; if (w2.length > 7) w2[7] = +nco[k]; by.set(String(k), w2); } }
   /* owner 9 Dec: «الجملة نفس اسم الحبة بس زايد ×5» — a wholesale barcode linked to a piece item has no name of its own: it is always the piece item's name + «×N», whatever anybody typed */
   for (const p of carP) { try { const wp = by.get(String(p.pc)), wc = by.get(String(p.cc)); if (!wp || !wc || !(+p.n > 1) || String(p.pc) === String(p.cc)) continue; const nm = (String(wp[1] || "").replace(/\s+/g, " ").trim() + " ×" + (+p.n)).slice(0, 90); if (nm !== wc[1]) { const w2 = wc.slice(); w2[1] = nm; by.set(String(p.cc), w2); } } catch (e) { } }
-  POSCAT = { at: mat, by }; return POSCAT;
+  POSCAT = { at: mat, by, of: nof }; return POSCAT;
 }
 /* owner 24 Nov: credit customers = the Smart Life sales-branch list (balance there) + POS «آجل» invoices (not in Smart Life) */
 /* owner 20 Dec: prepaid customers («يشحن رصيد») live inside the Daftar only (meta ppcust = names). Credit = the «شحن رصيد» receipts added to the drawer minus his POS «آجل» invoices; the server alone computes it */
@@ -1795,7 +1808,7 @@ async function posApi(env, req, me, p, q) {
   if (p === "/api/pos/cat") {
     const c = await posCat(env), rows = [];
     /* owner 24 Nov: an item that exists only in the delivery company has no shop price — use its delivery price */
-    for (const w of c.by.values()) rows.push([String(w[0]), String(w[1] || ""), +w[B.pi] || +w[6] || 0]);
+    for (const w of c.by.values()) rows.push([String(w[0]), String(w[1] || ""), posSellP(c, w, B)]);
     return json({ ok: true, at: c.at, br, rows });
   }
   if (p === "/api/pos/sale" && req.method === "POST") {
@@ -1816,7 +1829,7 @@ async function posApi(env, req, me, p, q) {
       const code = String(l[0] || ""), qty = Math.round((+l[1] || 0) * 1000) / 1000; if (!(qty > 0 && qty < 10000)) continue;
       const w = c.by.get(code); if (!w) return json({ ok: false, err: "item", code }, 400);
       /* 29 Nov: an invoice sold without internet (reserved number) keeps the price printed on its receipt even if the catalogue price changed before it was sent; the owner sees the mark prMis */
-      const cp = +w[B.pi] || +w[6] || 0, op = posR2(+l[2] || 0), pr = (rno && op > 0 && op <= 5000 && op !== cp) ? op : cp; if (pr !== cp) pmis = 1; const amt = posR2(pr * qty); total = posR2(total + amt);
+      const cp = posSellP(c, w, B), op = posR2(+l[2] || 0), pr = (rno && op > 0 && op <= 5000 && op !== cp) ? op : cp; if (pr !== cp) pmis = 1; const amt = posR2(pr * qty); total = posR2(total + amt);
       lines.push([code, String(w[1] || ""), pr, qty, amt, +w[3] || 0]);
     }
     if (!lines.length) return json({ ok: false, err: "empty" }, 400);
