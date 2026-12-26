@@ -1046,7 +1046,7 @@
   function nbTiles() {
     var cl = document.getElementById("sxCl"); if (!cl || !nbStaff()) return;
     var ref = cl.querySelector(".btn"); if (!ref) return;
-    [["lb", "الملصقات"], ["sl", "تعديل الأسعار"], ["jc", "الجرد"]].forEach(function (x) {
+    [["xw", "مستودع الإكسبير"], ["lb", "الملصقات"], ["sl", "تعديل الأسعار"], ["jc", "الجرد"]].forEach(function (x) {
       var e = cl.querySelector('[data-nbx="' + x[0] + '"]');
       if (x[0] === "sl" && !(typeof can === "function" && can("close"))) { if (e) e.remove(); return; }
       if (!e) { e = document.createElement("button"); e.type = "button"; e.className = ref.className.replace(/\b(on|cur|sel|f)\b/g, "").trim(); e.setAttribute("data-nbx", x[0]); e.setAttribute("data-sx3", "sxCl|nbx-" + x[0]); e.textContent = x[1]; cl.insertBefore(e, cl.firstChild); }
@@ -1055,7 +1055,7 @@
   document.addEventListener("click", function (e) {
     var b = e.target.closest && e.target.closest("[data-nbx]"); if (!b) return; e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
     var k = b.getAttribute("data-nbx");
-    try { if (k === "jc") { if (!JC.on) { jcOpen(); jcLoad(); } } else if (k === "lb") lbOpen(); else if (k === "sl") document.getElementById("slListBtn").click(); } catch (x) { }
+    try { if (k === "jc") { if (!JC.on) { jcOpen(); jcLoad(); } } else if (k === "lb") lbOpen(); else if (k === "sl") document.getElementById("slListBtn").click(); else if (k === "xw") { if (typeof xStoreGo === "function") xStoreGo(); } } catch (x) { }
   }, true);
   function nbMenu() {
     var M = document.getElementById("cwMenu"); if (!M) return;
