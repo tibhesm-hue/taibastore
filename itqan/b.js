@@ -1,3 +1,4 @@
+import {spWipe} from "./spt.js";
 export async function B(X){const {rootR,rpOK,RK,SUP,a,all,canG,ck,code,cpOf,ctxG,ctxO,dH,db,e,fixP,gn,json,mine,nl,nm,no,o,oc,one,pack,pj,pj2,pn,pp,rankG,rankO,run,sid,tn}=X;
 /* owner 27 Nov: a supervisor's halaqa/complex removal waits for the owner's approval */
 const drqMk=async(ck2,ch,n)=>{const L=await all("SELECT k,v FROM itmeta WHERE k LIKE 'drq|%'");if(!L.some(r=>{const q=pj(r.v);return q.k==="g"&&q.c===ch&&q.ck===ck2})){const id=Date.now().toString(36)+Math.random().toString(36).slice(2,7);const O=await one("SELECT n FROM ito WHERE o=?",oc);const bn=await one("SELECT d FROM itq WHERE e=?",e);let byn="";try{const D=JSON.parse(bn&&bn.d||"{}");byn=(D.t&&D.t.name)||(D.p&&D.p.name)||""}catch(z){}await run("INSERT OR REPLACE INTO itmeta (k,v) VALUES (?,?)","drq|"+id,JSON.stringify({k:"g",ck:ck2,c:ch,n,on:O?O.n:"",by:e,byn,at:Date.now()}))}return json({ok:true,pend:1})};
@@ -117,6 +118,7 @@ export async function accWipe(DB,AU,e,SUP){const A=async(q,...b)=>(await DB.prep
   for(const t of ["itchs","itcho","itcht","itchp","itchr","itgc","itrq","itwl","itx","itsess","itver"])await T(()=>R("DELETE FROM "+t+" WHERE e=?",e));
   await T(()=>R("DELETE FROM itcl WHERE fe=? OR te=?",e,e));await T(()=>R("DELETE FROM itmig WHERE old=? OR new=?",e,e));await T(()=>R("DELETE FROM itfirst WHERE k=?","s:"+e));
   await T(()=>R("UPDATE itlog SET e='',who='حساب محذوف' WHERE e=?",e));
+  /* 27 Dec: محادثة الدعم الفني وملفاتها */await T(()=>spWipe(DB,AU,e));
   /* مفاتيح itmeta التي فيها بريده قطعةً كاملة (لا جزءاً من بريد آخر)، واسم المستخدم المختصر */
   await T(async()=>{for(const r of await A("SELECT k FROM itmeta WHERE instr(k,?)>0",e)){if(r.k!==K&&String(r.k).split("|").includes(e))await R("DELETE FROM itmeta WHERE k=?",r.k)}});
   await T(()=>R("DELETE FROM itmeta WHERE k>='al|' AND k<'al}' AND v=?",e));
