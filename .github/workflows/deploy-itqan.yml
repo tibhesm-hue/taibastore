@@ -2,7 +2,7 @@ name: deploy-itqan-worker
 on:
   push:
     branches: [main]
-    paths: ["itqan/worker.js","itqan/b.js","itqan/push.js","itqan/spt.js","tools/deploy_itqan.mjs"]
+    paths: ["itqan/worker.js","itqan/b.js","itqan/push.js","itqan/spt.js","itqan/qtr.js","tools/deploy_itqan.mjs"]
   workflow_dispatch:
 jobs:
   deploy:
@@ -13,7 +13,7 @@ jobs:
         with:
           node-version: 22
       - name: syntax check (a broken server file is never deployed)
-        run: for f in worker b push spt; do cp itqan/$f.js /tmp/$f.mjs; node --check /tmp/$f.mjs; done
+        run: for f in worker b push spt qtr; do cp itqan/$f.js /tmp/$f.mjs; node --check /tmp/$f.mjs; done
       - run: node tools/deploy_itqan.mjs
         env:
           CF_TOKEN: ${{ secrets.CF_TOKEN }}

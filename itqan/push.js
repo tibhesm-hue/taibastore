@@ -1,3 +1,4 @@
+import {qtCron} from "./qtr.js";
 /* 10 Dec owner («نعم وخل التنبيه يختار من الجوال»): تنبيهات الصلاة من الخادم — الأذان والإقامة و«اقترب» تصل والجوال مقفل، بصوت التنبيه الذي يختاره المستخدم من إعدادات جواله (لا صوت خاص من البرنامج).
    الجهاز يسجّل اشتراكه وموقعه وإعداداته في جدول itpush، ومؤقّت كل دقيقة يحسب أوقات أم القرى ويرسل (Web Push مشفّر RFC 8291 + VAPID). مفتاح VAPID يُولَّد أول مرة ويُحفظ في D1. */
 const te=s=>new TextEncoder().encode(s);
@@ -53,7 +54,9 @@ export const PR={
       const cl=x=>{const r={};"fsdamiht".split("").forEach(k=>{if(x&&x[k]!=null&&isFinite(+x[k]))r[k]=+x[k]});return r},cp=x=>typeof x==="object"&&x?(()=>{const r=cl(x);Object.keys(r).forEach(k=>r[k]=Math.max(0,Math.min(30,r[k])));return r})():Math.max(0,Math.min(30,+x||0)),of0=cl(o.of),of1={};Object.keys(of0).forEach(k=>of1[k]=Math.max(-180,Math.min(180,of0[k])));/* 10 Dec owner («وِردي»): تنبيهات الأوراد: وقت ثابت بالدقيقة أو بعد صلاة بدقائق، وأيام الأسبوع */const wd=(Array.isArray(o.wd)?o.wd:[]).slice(0,12).map(x=>({i:String(x&&x.i||"").slice(0,12),n:String(x&&x.n||"").slice(0,40),k:/^[fami]$/.test(x&&x.k)?x.k:"",m:Math.max(0,Math.min(1439,Math.round(+(x&&x.m)||0))),d:(Array.isArray(x&&x.d)?x.d:[]).map(Number).filter(v=>v>=0&&v<=6)})).filter(x=>x.i),st=JSON.stringify({on:cl(o.on),qn:cl(o.qn),iq:cl(o.iq),pre:cp(o.pre),of:of1,wd});
       await DB.prepare("INSERT INTO itpush(h,ep,p,a,lat,lng,tz,st,ts) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(h) DO UPDATE SET p=excluded.p,a=excluded.a,lat=excluded.lat,lng=excluded.lng,tz=excluded.tz,st=excluded.st,ts=excluded.ts").bind(h,ep,kk.p256dh,kk.auth,lat,lng,tz,st,Date.now()).run();
       return J({ok:true})}catch(e){return J({ok:false,m:String(e&&e.message||e).slice(0,160)},500)}},
-  async cron(env){const DB=lgDB(env);if(!DB)return;await init(DB);const now=Date.now(),g=await DB.prepare("SELECT v FROM itpkv WHERE k='lc'").first();let lo=g?+g.v:now-60000;if(now-lo>600000||lo>now)lo=now-60000;
+  /* 27 Dec: مؤقّت الدقيقة يكمل معه نسخ ترجمات معاني القرآن (qtr.js) دون أن يؤخّر تنبيهات الصلاة: يعملان معاً، وخطأ أحدهما لا يوقف الآخر */
+  async cron(env){const q=qtCron(env).catch(()=>{});try{await PR.cron0(env)}finally{await q}},
+  async cron0(env){const DB=lgDB(env);if(!DB)return;await init(DB);const now=Date.now(),g=await DB.prepare("SELECT v FROM itpkv WHERE k='lc'").first();let lo=g?+g.v:now-60000;if(now-lo>600000||lo>now)lo=now-60000;
     await DB.prepare("INSERT INTO itpkv(k,v) VALUES('lc',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").bind(String(now)).run();
     const rows=(await DB.prepare("SELECT * FROM itpush").all()).results||[];if(!rows.length)return;const V=await vap(DB),dead=[];
     for(let i=0;i<rows.length;i+=20)await Promise.all(rows.slice(i,i+20).map(async row=>{try{const ev=events(row,lo,now);for(const e of ev){const s=await send(V,row,e);if(s===404||s===410){dead.push(row.h);break}}}catch(e){}}));

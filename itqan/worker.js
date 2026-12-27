@@ -1,6 +1,7 @@
 import {B,delTree,restoreTree,accDel,accSweep} from "./b.js";
 import {PR,pushTo,fcmSeed,fcmInfo} from "./push.js";
 import {SP} from "./spt.js";
+import {QT} from "./qtr.js";
 const KEY="taj-48132d5dec65",ADMH="e8cdf946bf1d0637d6c0e55cf9ee4700a8f9d4b4906f9fcb42ec44f0ed4e41d0",RK={a:3,c:2,t:1},SUP=["amalmateq1@gmail.com","w.f.almateq@gmail.com"];
 const W0={async fetch(req,env){const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Methods":"GET, POST, OPTIONS","Access-Control-Allow-Headers":"Content-Type, X-Taj-Key"};const json=(o,s)=>new Response(JSON.stringify(o),{status:s||200,headers:{...cors,"Content-Type":"application/json","Cache-Control":"no-store"}});
 const vals=Object.values(env||{});if(req.method==="OPTIONS")return new Response(null,{headers:cors});const DB=vals.find(v=>v&&typeof v.prepare==="function"&&typeof v.batch==="function");
@@ -189,6 +190,8 @@ if(a==="achls"){const S=(Array.isArray(o.sids)?o.sids:[]).map(String).filter(x=>
 /* 24 Dec owner («حط لي عداد… الموجودون في التطبيق… آخر مرة»، «يبين لي كل شيء… بالتفصيل»): نبضة حضور من كل جوال فاتح (التبويب الحالي، والحساب إن ثبت دخوله)، وقائمة للمالك وحده بلا إيميلات */
 /* 27 Dec owner («ممتاز، سوها»): الدعم الفني، في ملف مستقل spt.js */
 if(a==="spm"||a==="sps"||a==="spo"||a==="spd"||a==="spf"||a==="spai")return await SP({a,o,req,DB,env,SUP,json,cors,pushTo,ses});
+/* 27 Dec owner: ترجمات معاني القرآن الصادرة عن مجمع الملك فهد، في ملف مستقل qtr.js */
+if(a==="qtl"||a==="qts"||a==="qtp")return await QT({a,o,req,DB,env,SUP,json,cors,ses});
 if(a==="upp"){const id=String(o.id||"").slice(0,40);if(!/^[a-z0-9]{8,40}$/.test(id))return json({ok:false});const tab=["hz","pr","az","hl","hs","mo","rc"].includes(String(o.tab))?String(o.tab):"";let pe="";const se=String(o.e||"").trim().toLowerCase().slice(0,120);if(se&&o.h){try{const sr=await one("SELECT h FROM itq WHERE e=?",se),sh=await H("itq|"+String(o.h||""));if(sr&&sr.h&&(sr.h===sh||(await ses(se,sh))))pe=se}catch(z){}}
   await run("CREATE TABLE IF NOT EXISTS itpr (id TEXT PRIMARY KEY, e TEXT, tab TEXT, at INTEGER, d TEXT, tabs TEXT)");const td=rNow().slice(0,10),r=await one("SELECT e,d,tabs FROM itpr WHERE id=?",id);if(!pe&&tab==="rc"&&r&&r.e)pe=r.e;const T=(r&&r.d===td)?pj(r.tabs):{};if(tab)T[tab]=1;await run("INSERT OR REPLACE INTO itpr (id,e,tab,at,d,tabs) VALUES (?,?,?,?,?,?)",id,pe,tab,Date.now(),td,JSON.stringify(T));return json({ok:true})}
 if(a==="uppl"){const se=String(o.e||"").trim().toLowerCase();if(!SUP.includes(se))return json({ok:false,err:"perm"});const sr=await one("SELECT h FROM itq WHERE e=?",se),sh=await H("itq|"+String(o.h||""));if(!sr||!sr.h||(sr.h!==sh&&!(await ses(se,sh))))return json({ok:false,err:"pw"});
