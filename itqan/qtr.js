@@ -47,6 +47,33 @@ async function hdOne(DB,id,l){const r=await fetch(HAPI+"hadeeths/one/?id="+id+"&
   if(!r.ok)throw new Error("http "+r.status);const x=await r.json();if(+x.id!==id||!hS(x.hadeeth).trim())throw new Error("bad "+id);
   /* النص كما جاء حرفياً؛ وفي العربي تُحفظ معه لغاته */const o={i:hS(x.hadeeth_intro),h:x.hadeeth,a:hS(x.attribution),g:hS(x.grade)};if(l==="ar")o.L=(Array.isArray(x.translations)?x.translations:[]).filter(y=>/^[a-z]{2,3}(-[a-z0-9]{2,8})?$/.test(y)&&y!=="ar");
   await DB.prepare("INSERT OR REPLACE INTO ithd (id,l,j,at) VALUES (?,?,?,?)").bind(id,l,JSON.stringify(o),Date.now()).run()}
+/* 27 Dec owner («حديث اليوم… ليش ما يترجم على حسب اللغة» ← «نعم لجميع اللغات»): بطاقة «حديث اليوم» لغير العربي. كل بطاقة تُطابَق بنصها العربي مع حديث في موسوعة HadeethEnc، ويُنسخ منها الحديث وشرحه بنصهما بلا تغيير ولا ترجمة من عندنا. وما لم يُطابَق يأخذ يومها حديثاً آخر من المطابَقة */
+const CARDS=["https://istithkar.pages.dev/hd/cards.json","https://tibhesm-hue.github.io/taibastore/itqan/hd/cards.json"],HCL=/^(en|ur|id|tr|fr|es|ru|fa|hi|bn|zh|ms|sw|ha|pt|de)$/;
+export const hcNorm=s=>String(s||"").replace(/[\u0610-\u061A\u064B-\u065F\u0670\u0640\u06D6-\u06ED]/g,"").replace(/[أإآٱ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").replace(/صلي الله عليه وسلم|ﷺ|رضي الله عنهما|رضي الله عنها|رضي الله عنه/g," ").replace(/[^\u0621-\u064A]+/g," ").trim().split(" ").filter(Boolean);
+const tri=w=>{const o=new Set();for(let i=0;i+2<w.length;i++)o.add(w[i]+" "+w[i+1]+" "+w[i+2]);if(w.length===2)o.add(w.join(" "));return o};
+export function hcIndex(cards){const ix=new Map(),n={};for(const c of cards){const t=tri(hcNorm(c.key+" "+(c.rest||"")));n[c.id]=t.size;for(const g of t){let a=ix.get(g);if(!a)ix.set(g,a=[]);a.push(c.id)}}return {ix,n}}
+/* يضيف إلى M أقوى حديث لكل بطاقة: ثلاث كلمات متتالية مشتركة على الأقل ثلاث مرات، تغطي 60٪ من الأقصر */
+export function hcMatch(I,title,hid,M){const t=tri(hcNorm(title));if(!t.size)return;const hit=new Map();for(const g of t)for(const id of I.ix.get(g)||[])hit.set(id,(hit.get(id)||0)+1);
+  for(const [id,m] of hit){const min=Math.min(t.size,I.n[id]),r=m/min;if(!((m>=3&&r>=0.6)||(min<3&&min>=1&&m===min&&t.size===I.n[id])))continue;const sc=m*r;if(!M[id]||sc>M[id][1])M[id]=[hid,Math.round(sc*100)/100]}}
+async function hcInit(DB){await DB.batch([DB.prepare("CREATE TABLE IF NOT EXISTS ithc (id INTEGER, l TEXT, j TEXT, at INTEGER, PRIMARY KEY (id,l))")])}
+async function hcCards(){for(const u of CARDS){try{const j=await jf(u);if(j&&Array.isArray(j.cards)&&j.cards.length)return j.cards}catch(z){}}throw new Error("cards")}
+/* المطابقة على دفعات من فهرس الموسوعة، وتُعاد كل ثلاثين يوماً مع بقاء السابقة حتى تكتمل */
+async function hcCron(DB,t0){let S=pj(await mget(DB,"hdc|st"));if(S&&S.done&&Date.now()-S.done<30*864e5)return;if(!S||S.done)S={i:0,p:1,M:{}};
+  try{const I=hcIndex(await hcCards()),R=await jf(HAPI+"categories/roots/?language=ar");let n=0;
+    while(S.i<R.length&&n<4&&Date.now()-t0<22000){const j=await jf(HAPI+"hadeeths/list/?language=ar&category_id="+encodeURIComponent(R[S.i].id)+"&page="+S.p+"&per_page=150"),D=(j&&j.data)||[];for(const x of D)if(+x.id)hcMatch(I,x.title,+x.id,S.M);n++;
+      if(!D.length||S.p>=(+((j.meta||{}).last_page)||1)){S.i++;S.p=1}else S.p++}
+    if(R.length&&S.i>=R.length){const M={};for(const k in S.M)M[k]=S.M[k][0];if(Object.keys(M).length>=60){await mset(DB,"hdc|map",JSON.stringify(M));S={done:Date.now()}}else S={i:0,p:1,M:{}}}
+    await mset(DB,"hdc|st",JSON.stringify(S))}catch(z){await mset(DB,"hdc|err",JSON.stringify({at:Date.now(),m:String(z&&z.message||z).slice(0,80)}))}}
+/* حديث واحد بلغة واحدة: من المخزن، وإلا يُنسخ من المصدر كما هو ويُحفظ */
+async function hcOne(DB,hid,l){const r=await DB.prepare("SELECT j,at FROM ithc WHERE id=? AND l=?").bind(hid,l).first();if(r&&Date.now()-r.at<30*864e5)return pj(r.j);
+  let res;try{res=await fetch(HAPI+"hadeeths/one/?id="+hid+"&language="+l,{headers:{Accept:"application/json"},signal:AbortSignal.timeout(12000)})}catch(z){return r?pj(r.j):null}
+  let o=null;if(res.ok){const x=await res.json();if(+x.id===hid&&hS(x.hadeeth).trim())o={i:hS(x.hadeeth_intro),h:x.hadeeth,a:hS(x.attribution),g:hS(x.grade),e:hS(x.explanation)}}else if(res.status!==404)return r?pj(r.j):null;
+  await DB.prepare("INSERT OR REPLACE INTO ithc (id,l,j,at) VALUES (?,?,?,?)").bind(hid,l,o?JSON.stringify(o):"",Date.now()).run();return o}
+/* لكل بطاقة مطلوبة: حديثها المطابق، وإلا حديث من المطابَقة بترتيب ثابت؛ ولا يُقبل إلا صحيح أو حسن وله شرح بتلك اللغة */
+async function hcPack(DB,l,ids){await hcInit(DB);const M=pj(await mget(DB,"hdc|map"));if(!M)return null;const pool=[...new Set(Object.values(M))].sort((a,b)=>a-b),o={};if(!pool.length)return null;
+  let tries=0;for(const id of ids){const c=[];if(M[id])c.push(M[id]);for(let k=0;k<5;k++)c.push(pool[(id*7+k*31)%pool.length]);
+    for(const hid of c){if(++tries>48)return o;const ar=await hcOne(DB,hid,"ar");if(!ar||!/صحيح|حسن/.test(ar.g)||/ضعيف|موضوع/.test(ar.g))continue;const x=await hcOne(DB,hid,l);if(!x||!x.e.trim())continue;o[id]=[x.i,x.h,x.a,x.g,x.e,hid];break}}
+  return o}
 export async function hdCron(env){const DB=lgDB(env);if(!DB||!allow().length)return;await hinit(DB);
   if(!(await mget(DB,"hdt|names"))){const A=await jf(HAPI+"languages"),N={};for(const x of Array.isArray(A)?A:[])if(x&&x.code)N[x.code]=String(x.native||"").slice(0,40);if(Object.keys(N).length>5)await mset(DB,"hdt|names",JSON.stringify(N))}
   const R=(await DB.prepare("SELECT id,l,at,CASE WHEN l='ar' THEN j ELSE '' END j FROM ithd").all()).results||[],have=new Map(R.map(r=>[r.id+"|"+r.l,+r.at])),todo=[];
@@ -54,8 +81,9 @@ export async function hdCron(env){const DB=lgDB(env);if(!DB||!allow().length)ret
   if(!todo.length)for(const r of R)if(r.l==="ar"&&HID.includes(+r.id))for(const l of ((pj(r.j)||{}).L||[]))if(!have.has(r.id+"|"+l))todo.push([+r.id,l]);
   if(!todo.length){/* تحديث هادئ مع المصدر كل ثلاثين يوماً */const old=Date.now()-30*864e5;for(const r of R)if(+r.at<old&&HID.includes(+r.id)&&todo.length<8)todo.push([+r.id,r.l])}
   /* لغات واجهة البرنامج الجاهزة تُجلب أذكارها أولاً */const PR=['ur','id','tr','en'],pr=l=>{const i=PR.indexOf(l);return i<0?PR.length:i};todo.sort((a,b)=>pr(a[1])-pr(b[1]));
-  const Q=todo.slice(0,32),t0=Date.now();let er="";await Promise.all([0,1,2].map(async()=>{while(Q.length&&Date.now()-t0<24000){const x=Q.shift();try{await hdOne(DB,x[0],x[1])}catch(z){er=x.join("|")+" "+String(z&&z.message||z).slice(0,60);if(/http (429|5)/.test(er))return}}}));
-  if(er)await mset(DB,"hdt|err",JSON.stringify({at:Date.now(),m:er}))}
+  const T0=Date.now(),Q=todo.slice(0,32),t0=Date.now();let er="";await Promise.all([0,1,2].map(async()=>{while(Q.length&&Date.now()-t0<24000){const x=Q.shift();try{await hdOne(DB,x[0],x[1])}catch(z){er=x.join("|")+" "+String(z&&z.message||z).slice(0,60);if(/http (429|5)/.test(er))return}}}));
+  if(er)await mset(DB,"hdt|err",JSON.stringify({at:Date.now(),m:er}));
+  if(Date.now()-T0<15000)await hcCron(DB,T0)}
 /* لغات الأذكار الجاهزة، وحزمة لغة واحدة */
 async function hdLangs(DB){await hinit(DB);const N=pj(await mget(DB,"hdt|names"))||{},W={},G={};/* لا تظهر لغة حتى يُجلب كل ما لها من الأحاديث */for(const r of (await DB.prepare("SELECT id,j FROM ithd WHERE l='ar'").all()).results||[])if(HID.includes(+r.id))for(const l of ((pj(r.j)||{}).L||[]))W[l]=(W[l]||0)+1;for(const r of (await DB.prepare("SELECT l,COUNT(*) c FROM ithd GROUP BY l").all()).results||[])G[r.l]=+r.c;if((G.ar||0)<HID.length)return [];return ((await DB.prepare("SELECT l,COUNT(*) c,MAX(at) v FROM ithd WHERE l<>'ar' AND j<>'' GROUP BY l").all()).results||[]).filter(r=>+r.c>=10&&G[r.l]>=(W[r.l]||0)).map(r=>({l:r.l,n:N[r.l]||r.l,c:+r.c,v:+r.v}))}
 async function hdPack(DB,l){await hinit(DB);const o={};let v=0;for(const r of (await DB.prepare("SELECT id,j,at FROM ithd WHERE l=? AND j<>''").bind(l).all()).results||[]){const x=pj(r.j);if(x&&HID.includes(+r.id)){o[r.id]=[x.i,x.h,x.a,x.g];v=Math.max(v,+r.at)}}return {l,v,o}}
@@ -75,6 +103,7 @@ export async function QT(X){const {a,o,req,DB,env,SUP,json,cors,ses}=X,AU=env&&e
   const pub=(await mget(DB,"qtr|pub"))!=="0";/* مفتوحة للناس بعد اعتماد المالك (27 Dec «نعم»، «خلي الناس يستفيدون منه»)، ولا يظهر منها إلا ما اكتمل نسخه وفُحص؛ والمالك يقفلها من «المزيد» */
   if(a==="qtp"){/* المالك وحده يفتح الترجمات للناس أو يقفلها */if(!own)return json({ok:false,err:"perm"});await mset(DB,"qtr|pub",o.set?"1":"0");return json({ok:true,pub:o.set?1:0})}
   const L=await listGet(DB,false),list=(L&&L.list)||[];
+  if(a==="qtl"&&o.hc){/* حديث اليوم بلغة المستخدم لأيام محددة */const l=String(o.hc);if((!pub&&!own)||!HCL.test(l))return json({ok:false,err:"off"});const ids=(Array.isArray(o.ids)?o.ids:[]).map(x=>+x).filter(x=>Number.isInteger(x)&&x>0&&x<100000).slice(0,8);const P=ids.length?await hcPack(DB,l,ids):null;return json(P?{ok:true,l,o:P}:{ok:false,err:"wait"})}
   if(a==="qtl"&&o.hd){/* حزمة ترجمة الأذكار للغة واحدة */const l=String(o.hd);if((!pub&&!own)||!/^[a-z]{2,3}(-[a-z0-9]{2,8})?$/.test(l))return json({ok:false,err:"off"});return json({ok:true,...(await hdPack(DB,l))})}
   if(a==="qtl"){if(!pub&&!own)return json({ok:true,pub:0,list:[]});const ef=await effs(DB);
     const out=[];for(const T0 of list){const x=ef(T0),T=x.T;if(!x.f&&!own)continue;out.push({k:T.k,l:T.l,d:T.d,v:T.v,t:T.t,te:T.te,ds:T.ds,de:T.de,c:x.c,e:own?x.e:undefined,f:x.f})}
