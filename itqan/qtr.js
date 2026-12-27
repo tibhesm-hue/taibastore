@@ -53,6 +53,7 @@ export async function hdCron(env){const DB=lgDB(env);if(!DB||!allow().length)ret
   for(const id of HID)if(!have.has(id+"|ar"))todo.push([id,"ar"]);
   if(!todo.length)for(const r of R)if(r.l==="ar"&&HID.includes(+r.id))for(const l of ((pj(r.j)||{}).L||[]))if(!have.has(r.id+"|"+l))todo.push([+r.id,l]);
   if(!todo.length){/* تحديث هادئ مع المصدر كل ثلاثين يوماً */const old=Date.now()-30*864e5;for(const r of R)if(+r.at<old&&HID.includes(+r.id)&&todo.length<8)todo.push([+r.id,r.l])}
+  /* لغات واجهة البرنامج الجاهزة تُجلب أذكارها أولاً */const PR=['ur','id','tr','en'],pr=l=>{const i=PR.indexOf(l);return i<0?PR.length:i};todo.sort((a,b)=>pr(a[1])-pr(b[1]));
   const Q=todo.slice(0,32),t0=Date.now();let er="";await Promise.all([0,1,2].map(async()=>{while(Q.length&&Date.now()-t0<24000){const x=Q.shift();try{await hdOne(DB,x[0],x[1])}catch(z){er=x.join("|")+" "+String(z&&z.message||z).slice(0,60);if(/http (429|5)/.test(er))return}}}));
   if(er)await mset(DB,"hdt|err",JSON.stringify({at:Date.now(),m:er}))}
 /* لغات الأذكار الجاهزة، وحزمة لغة واحدة */
