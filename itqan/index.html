@@ -135,7 +135,7 @@ setTimeout(function(){fetchList(function(L){if(!L)return;var it=L.filter(functio
 try{if(window.AndroidPrayer&&AndroidPrayer.setLang)AndroidPrayer.setLang(lang,JSON.stringify(P.nx||{}))}catch(e){}
 }
 }catch(e){}})();</script>
-<div id="itqver" style="text-align:center;color:#8A8778;font-size:12px;margin:4px 0 0">النسخة ن488</div><script>try{/* 27 Dec: الرقم وحده، حتى لا يضيع إذا عُرض السطر بلغة أخرى */var _vm=document.getElementById("itqver").textContent.match(/\d+/);localStorage.setItem("itqv",_vm?"ن"+_vm[0]:"ن272")}catch(e){}</script><!-- 14 Dec owner («ابي رقم النسخة بكل صفحة»): رقم واحد للبرنامج كله، يُرفع مع صفحة القراءة (VER) --><div class="wrap" data-own="1">
+<div id="itqver" style="text-align:center;color:#8A8778;font-size:12px;margin:4px 0 0">النسخة ن489</div><script>try{/* 27 Dec: الرقم وحده، حتى لا يضيع إذا عُرض السطر بلغة أخرى */var _vm=document.getElementById("itqver").textContent.match(/\d+/);localStorage.setItem("itqv",_vm?"ن"+_vm[0]:"ن272")}catch(e){}</script><!-- 14 Dec owner («ابي رقم النسخة بكل صفحة»): رقم واحد للبرنامج كله، يُرفع مع صفحة القراءة (VER) --><div class="wrap" data-own="1">
 <h1>استذكار</h1>
 <div class="nav" id="nav"></div>
 <div id="cd"></div>
@@ -6012,10 +6012,15 @@ function ttl(T){return (ui()==="ar"?(T.t||T.te):(T.te||T.t))||T.k}
 function key(T,s){return T.k+"|"+T.v+"|"+s}
 /* سورة من الجوال؛ وإن لم تكن فيه تُجلب من خادم استذكار وتُحفظ */
 function sura(T,s){var k=key(T,s);if(MEM[k])return Promise.resolve(MEM[k]);return iget(k).catch(function(){return null}).then(function(v){if(v&&v.length){MEM[k]=v;return v}return call("qts",{k:T.k,s:[s]}).then(function(j){if(!j||!j.ok||!j.r||!j.r[0]||!j.r[0].a)throw new Error((j&&j.err)||"x");var a=j.r[0].a;MEM[key({k:T.k,v:j.v},s)]=a;return iput(key({k:T.k,v:j.v},s),a).catch(function(){}).then(function(){return a})})})}
+/* 27 Dec owner («إذا حط أردو… رقم الآية يعطيه الترجمة بالأردو»): لغة الواجهة غير العربية تختار ترجمة معانيها من نفسها (المجمع أولاً)، بلا دخول «المزيد». ما اختاره المستخدم بيده يبقى، ومن ضغط «إلغاء الاختيار» لا يُختار له شيء */
+function base(l){return String(l||"").split(/[-_]/)[0]}
+function autoSel(){try{var u=ui();if(u==="ar")return;if(SEL&&SEL.au&&base(SEL.l)!==u){SEL=null;try{localStorage.removeItem("itqQT")}catch(e){}}
+ if(SEL||lg("itqQTN",0)===u||!LST||!LST.list)return;var T=LST.list.filter(function(x){return x.f&&base(x.l)===u})[0];if(!T)return;
+ SEL={k:T.k,v:T.v,l:T.l,d:T.d,t:T.t,te:T.te,ds:T.ds,de:T.de,au:1};ls("itqQT",SEL);if(!DL[T.k+"|"+T.v]&&navigator.onLine!==false)get(SEL)}catch(e){}}
 function listLoad(force,cb){if(Q.busy){cb&&cb();return}if(!force&&LST&&Date.now()-(LST.at||0)<216e5){cb&&cb();return}if(navigator.onLine===false){cb&&cb();return}Q.busy=1;
- call("qtl",{}).then(function(j){if(j&&j.ok){LST={at:Date.now(),pub:j.pub?1:0,own:j.own?1:0,src:j.src||"QuranEnc.com",sub:String(j.sub||"").slice(0,200),list:j.list||[],hd:j.hd||[]};ls("itqQTL",LST);
+ call("qtl",{}).then(function(j){if(j&&j.ok){LST={at:Date.now(),pub:j.pub?1:0,own:j.own?1:0,src:j.src||"QuranEnc.com",sub:String(j.sub||"").slice(0,200),list:j.list||[],hd:j.hd||[]};ls("itqQTL",LST);autoSel();
    /* إصدار جديد للترجمة المختارة: يُنتقل إليه، وينزل من جديد إن كانت منزّلة (شرط المصدر: تحديثها مع آخر إصدار) */
-   if(SEL){var N=LST.list.filter(function(x){return x.k===SEL.k})[0];if(N&&N.f&&N.v!==SEL.v){var was=DL[SEL.k+"|"+SEL.v],old=SEL.k+"|"+SEL.v+"|";SEL={k:N.k,v:N.v,l:N.l,d:N.d,t:N.t,te:N.te,ds:N.ds,de:N.de};ls("itqQT",SEL);if(was)get(SEL,function(ok){if(ok)idelPre(old)})}}}Q.err=""}).catch(function(){Q.err="net"}).then(function(){Q.busy=0;cb&&cb()})}
+   if(SEL){var N=LST.list.filter(function(x){return x.k===SEL.k})[0];if(N&&N.f&&N.v!==SEL.v){var was=DL[SEL.k+"|"+SEL.v],old=SEL.k+"|"+SEL.v+"|";SEL={k:N.k,v:N.v,l:N.l,d:N.d,t:N.t,te:N.te,ds:N.ds,de:N.de,au:SEL.au};ls("itqQT",SEL);if(was)get(SEL,function(ok){if(ok)idelPre(old)})}}}Q.err=""}).catch(function(){Q.err="net"}).then(function(){Q.busy=0;cb&&cb()})}
 /* تنزيل الترجمة كاملة (114 سورة) مع نسبة، فتعمل بلا نت */
 function get(T,done){var id=T.k+"|"+T.v;if(Q.pct[id]!=null)return;Q.pct[id]=0;draw();var s=1,fail=0;
  (function step(){if(s>114){delete Q.pct[id];DL[id]=1;ls("itqQTD",DL);draw();done&&done(1);return}
@@ -6043,7 +6048,7 @@ var HR=null;function hdAll(re){try{if(!HR||!HR.isConnected)return;if(re)[].forEa
   if(q&&SEL)(function(T){sura(T,q[0]).then(function(a){var o=[];for(var i=q[1];i<=q[2];i++)if(a[i-1])o.push(a[i-1][0]);var d=x.querySelector(".hdq");if(d)d.textContent=o.join("\n")}).catch(function(){var d=x.querySelector(".hdb");if(d)d.remove()})})(SEL)})}catch(e){}}
 /* تُستدعى من «أذكاري» عند رسمه، ثم تلحق بكل إعادة رسم داخله */
 window.HDFILL=function(p){HR=p;if(!p.__hd){p.__hd=1;new MutationObserver(function(){if(HR===p)hdAll()}).observe(p,{childList:true,subtree:true})}hdGo();hdAll();listLoad(0,hdGo)};
-function pick(T){SEL={k:T.k,v:T.v,l:T.l,d:T.d,t:T.t,te:T.te,ds:T.ds,de:T.de};ls("itqQT",SEL);HSEL=null;try{localStorage.removeItem("itqHD")}catch(e){}hdGo();Q.note="";draw();if(!DL[T.k+"|"+T.v])get(SEL)}
+function pick(T){try{localStorage.removeItem("itqQTN")}catch(e){}SEL={k:T.k,v:T.v,l:T.l,d:T.d,t:T.t,te:T.te,ds:T.ds,de:T.de};ls("itqQT",SEL);HSEL=null;try{localStorage.removeItem("itqHD")}catch(e){}hdGo();Q.note="";draw();if(!DL[T.k+"|"+T.v])get(SEL)}
 function box(){return document.getElementById("qtbox")}
 function row(T){if(T.ho)return hrow(T);var on=SEL&&SEL.k===T.k,id=T.k+"|"+T.v,p=Q.pct[id],dn=DL[id];
  return '<div class="qtr'+(on?' on':'')+'" data-qt="pk|'+E(T.k)+'"><span data-noi18n="1" dir="auto" style="min-width:0;flex:1"><b>'+E(ttl(T))+'</b>'+(LST&&LST.own&&!T.f?' <span style="font-size:12px;color:#A32D2D">· ناقصة '+(+T.c||0)+'/114</span>':'')+'</span><span style="flex:none;font-size:13.5px;color:#8A6414;font-weight:700">'+(p!=null?'⬇️ <span data-noi18n="1">'+p+'٪</span>':on?(dn?'✓':'⬇️'):'')+'</span></div>'}
@@ -6064,17 +6069,18 @@ function onClick(e){var t=e.target.closest("[data-qt]");if(!t)return;var a=t.get
  if(a.indexOf("pk|")===0){var T=((LST&&LST.list)||[]).filter(function(x){return x.k===a.slice(3)})[0];if(!T)return;if(!T.f&&!(LST&&LST.own)){return}pick(T);return}
  if(a==="dl"){if(SEL){Q.note="";get(SEL)}return}
  if(a==="inf"){Q.inf=Q.inf?0:1;draw();return}
- if(a==="off"){SEL=null;setTimeout(hdGo,0);try{localStorage.removeItem("itqQT")}catch(x){}Q.inf=0;draw();return}
+ if(a==="off"){SEL=null;ls("itqQTN",ui());setTimeout(hdGo,0);try{localStorage.removeItem("itqQT")}catch(x){}Q.inf=0;draw();return}
  if(a==="pub"){var nv=LST.pub?0:1;if(nv&&!Q.cf){Q.cf=1;draw();setTimeout(function(){if(Q.cf){Q.cf=0;draw()}},6000);return}Q.cf=0;call("qtp",{set:nv}).then(function(j){if(j&&j.ok){LST.pub=j.pub?1:0;ls("itqQTL",LST)}draw()}).catch(function(){Q.note="تعذّر الحفظ، تأكد من الإنترنت";draw()});return}}
 /* بطاقة التفسير: ترجمة معنى الآية كما هي من الترجمة المختارة */
-window.QTSHOW=function(su,ay,p){try{var T=SEL,bx=p.querySelector(".tyb");if(!bx)return;
+window.QTSHOW=function(su,ay,p){try{autoSel();var T=SEL,bx=p.querySelector(".tyb");if(!bx)return;
+ if(!T&&ui()!=="ar"&&!LST){listLoad(1,function(){if(LST&&p.isConnected&&p.querySelector(".tyb")===bx&&!bx.querySelector(".tyq"))window.QTSHOW(su,ay,p)});return}
  if(!T){/* لا ترجمة مختارة: إن كانت لغة الواجهة غير العربية ولها ترجمة من المجمع يُعرض زر واحد لإظهارها */var u=ui();if(u==="ar"||!LST||!LST.list)return;var C=LST.list.filter(function(x){return x.f&&String(x.l).split(/[-_]/)[0]===u})[0];if(!C)return;var o=document.createElement("div");o.className="tyq";o.innerHTML='<button class="typl" data-qtpk="'+E(C.k)+'" style="display:block;width:100%">📖 <span data-noi18n="1">'+E(ttl(C))+'</span></button>';bx.insertBefore(o,bx.firstChild);o.firstChild.addEventListener("click",function(ev){ev.stopPropagation();pick(C);o.remove();window.QTSHOW(su,ay,p)});return}
  var d=document.createElement("div");d.className="tyq";d.setAttribute("data-noi18n","1");d.innerHTML='<b dir="auto">'+E(ttl(T))+'</b><div class="tyqx" dir="'+(T.d==="rtl"?"rtl":"ltr")+'">⏳</div><div class="tyqf" dir="'+(T.d==="rtl"?"rtl":"ltr")+'"></div><div class="tysr" dir="ltr">'+E(srcLine(T))+'</div>';
  if(ui()==="ar")bx.appendChild(d);else bx.insertBefore(d,bx.firstChild);
  sura(T,su).then(function(a){var x=a[ay-1];if(!d.isConnected)return;if(!x){d.querySelector(".tyqx").textContent="—";return}d.querySelector(".tyqx").textContent=x[0]||"—";var f=d.querySelector(".tyqf");if(x[1])f.textContent=x[1];else f.remove()}).catch(function(){if(d.isConnected){var q=d.querySelector(".tyqx");q.removeAttribute("dir");q.textContent=navigator.onLine===false?"هذه السورة لم تنزل بعد؛ افتح الإنترنت أو نزّل الترجمة من «المزيد»":"تعذّر تحميل الترجمة، تأكد من الاتصال"}})}catch(e){}};
 var st=document.createElement("style");st.textContent=".hdb{border-top:1px dashed #D9C68A;margin-top:10px;padding-top:8px}.hdx,.hdq{white-space:pre-wrap;font-size:16px;line-height:1.75;color:#2b2208;unicode-bidi:plaintext;text-align:start}.hds{font-size:12.5px;color:#7a6020;margin-top:3px;text-align:start}.hdf{font-size:12.5px;color:#8A6414;font-weight:700;margin-bottom:3px}.qtr{display:flex;justify-content:space-between;align-items:center;gap:8px;border:1.5px solid #E6D9AE;border-radius:12px;background:#fff;padding:10px 12px;margin-top:7px;cursor:pointer;font-size:15px;color:#2b2208}.qtr.on{border-color:#A97C17;background:linear-gradient(#F6E3A8,#E3C062)}.tyq{background:#fff;border:2px solid #C9A227;border-radius:14px;box-shadow:0 0 0 3px #FFF4D6,0 4px 10px rgba(120,90,20,.25);padding:10px 14px;margin:6px 4px 14px;white-space:normal}.tyq .tyqx{white-space:pre-wrap;font-size:17px;line-height:1.8;text-align:start;unicode-bidi:plaintext}.tyq .tyqf{white-space:pre-wrap;font-size:13.5px;line-height:1.7;color:#5F5E5A;border-top:1px solid #EFE6C4;margin-top:6px;padding-top:6px;text-align:start;unicode-bidi:plaintext}";document.head.appendChild(st);
 window.QTDRAW=function(){draw();listLoad(0,function(){draw()})};
-setTimeout(function(){try{listLoad(0,function(){if(box())draw()})}catch(e){}},8000);
+setTimeout(function(){try{autoSel();listLoad(0,function(){autoSel();if(box())draw()})}catch(e){}},8000);
 }catch(e){}})();</script>
 </body>
 </html>
