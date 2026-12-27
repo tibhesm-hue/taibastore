@@ -1,4 +1,4 @@
-import {qtCron} from "./qtr.js";
+import {qtCron,hdCron} from "./qtr.js";
 /* 10 Dec owner («نعم وخل التنبيه يختار من الجوال»): تنبيهات الصلاة من الخادم — الأذان والإقامة و«اقترب» تصل والجوال مقفل، بصوت التنبيه الذي يختاره المستخدم من إعدادات جواله (لا صوت خاص من البرنامج).
    الجهاز يسجّل اشتراكه وموقعه وإعداداته في جدول itpush، ومؤقّت كل دقيقة يحسب أوقات أم القرى ويرسل (Web Push مشفّر RFC 8291 + VAPID). مفتاح VAPID يُولَّد أول مرة ويُحفظ في D1. */
 const te=s=>new TextEncoder().encode(s);
@@ -55,7 +55,7 @@ export const PR={
       await DB.prepare("INSERT INTO itpush(h,ep,p,a,lat,lng,tz,st,ts) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(h) DO UPDATE SET p=excluded.p,a=excluded.a,lat=excluded.lat,lng=excluded.lng,tz=excluded.tz,st=excluded.st,ts=excluded.ts").bind(h,ep,kk.p256dh,kk.auth,lat,lng,tz,st,Date.now()).run();
       return J({ok:true})}catch(e){return J({ok:false,m:String(e&&e.message||e).slice(0,160)},500)}},
   /* 27 Dec: مؤقّت الدقيقة يكمل معه نسخ ترجمات معاني القرآن (qtr.js) دون أن يؤخّر تنبيهات الصلاة: يعملان معاً، وخطأ أحدهما لا يوقف الآخر */
-  async cron(env){const q=qtCron(env).catch(()=>{});try{await PR.cron0(env)}finally{await q}},
+  async cron(env){const q=Promise.all([qtCron(env).catch(()=>{}),hdCron(env).catch(()=>{})]);try{await PR.cron0(env)}finally{await q}},
   async cron0(env){const DB=lgDB(env);if(!DB)return;await init(DB);const now=Date.now(),g=await DB.prepare("SELECT v FROM itpkv WHERE k='lc'").first();let lo=g?+g.v:now-60000;if(now-lo>600000||lo>now)lo=now-60000;
     await DB.prepare("INSERT INTO itpkv(k,v) VALUES('lc',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").bind(String(now)).run();
     const rows=(await DB.prepare("SELECT * FROM itpush").all()).results||[];if(!rows.length)return;const V=await vap(DB),dead=[];
