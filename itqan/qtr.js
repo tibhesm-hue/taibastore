@@ -6,7 +6,7 @@ const MJ=["english_hilali_khan","urdu_junagarhi","indonesian_complex","turkish_s
 const OT=["bengali_rwwad","french_rashid","persian_ih","spanish_garcia","swahili_rwwad","pashto_rwwad","somali_yacob","uzbek_rwwad","tajik_arifi","uyghur_saleh","tagalog_rwwad","vietnamese_rwwad","thai_rwwad","khmer_rwwad","amharic_sadiq","yoruba_mikail","oromo_rwwad","fulani_rwwad","albanian_rwwad","bosnian_rwwad","serbian_rwwad","croatian_rwwad","macedonian_group","romanian_project","dutch_center","swedish_rwwad","lithuanian_rwwad","georgian_rwwad","gujarati_omari","assamese_rafeeq","punjabi_arif","sinhalese_mahir","bisayan_rwwad","maguindanao_rwwad","ankobambara_dayyan","kinyarwanda_assoc","ikirundi_gehiti","moore_rwwad","asante_harun"];
 const ALLOW=[...MJ,...OT];
 const EMP={};/* ترجمة فيها آيات بلا نص لا تُعرض حتى تُراجع؛ إن تبيّن أن المصدر دمجها قصداً كُتب عددها هنا */
-const SUB="من موسوعة القرآن الكريم QuranEnc.com، بنصها كما هو";
+const SUB="من موسوعة القرآن الكريم QuranEnc.com وموسوعة الأحاديث HadeethEnc.com، بنصها كما هو";
 const API="https://quranenc.com/api/v1/";
 export const AYC=[7,286,200,176,120,165,206,75,129,109,123,111,43,52,99,128,111,110,98,135,112,78,118,64,77,227,93,88,69,60,34,30,73,54,45,83,182,88,75,85,54,53,89,59,37,35,38,29,18,45,60,49,62,55,78,96,29,22,24,13,14,11,11,18,12,12,30,52,52,44,28,28,20,56,40,31,50,40,46,42,29,19,36,25,22,17,19,26,30,20,15,21,11,8,8,19,5,8,8,11,11,8,3,9,5,4,7,3,6,3,5,4,5,6];
 const allow=()=>globalThis.__QT_ALLOW||ALLOW,isK=x=>allow().includes(String((x&&x.key)||""));
