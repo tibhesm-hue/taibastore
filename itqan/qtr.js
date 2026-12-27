@@ -1,9 +1,12 @@
-/* 27 Dec owner («ما أبي شيء خارج المجمع»، «خلي الناس يستفيدون منه مرة جميعا، وتأكد من… ترجمات القرآن ومعاني القرآن»): ترجمات معاني القرآن التي نشرها مجمع الملك فهد فقط.
-   النص يُؤخذ كما هو آية آية من «موسوعة القرآن الكريم» QuranEnc.com (الجهة التي تنشر ترجمات المجمع رقمياً وتأذن بإعادة نشرها بشروطها: بلا تعديل ولا حذف ولا زيادة، مع ذكر الناشر والمصدر ورقم الإصدار، وتحديثها مع المصدر)، ويُحفظ في مخزن استذكار نفسه (لا يُحمَّل للناس من موقع خارجي).
-   لا تُقبل سورة إلا إذا طابق عدد آياتها وترتيبها المصحف (6236 آية في 114 سورة)، ولا تظهر ترجمة لأحد حتى تكتمل سورها كلها. وما دام المالك لم يفتحها فهي له وحده للتجربة. الخادم لا يغيّر حرفاً من النص */
+/* 27 Dec owner («ما أبي شيء خارج المجمع»، «خلي الناس يستفيدون منه مرة جميعا، وتأكد من… ترجمات القرآن ومعاني القرآن»): ترجمات معاني القرآن آية آية.
+   نتيجة الفحص (27 Dec): المصدر الرقمي المتاح آية آية هو «موسوعة القرآن الكريم» QuranEnc.com (78 ترجمة، وتأذن بإعادة نشرها بشروطها: بلا تعديل ولا حذف ولا زيادة، مع ذكر الناشر والمصدر ورقم الإصدار، وتحديثها مع المصدر). لكن أوصافها لا تنصّ على أنها طبعة مجمع الملك فهد، وكثير مما طبعه المجمع موجود فيها «مطوَّراً بإشراف مركز رواد الترجمة»؛ فليست نص طبعة المجمع حرفياً.
+   لذلك لا يُنسخ شيء ولا يُتصل بالمصدر أصلاً حتى يقرّر المالك: القائمة ALLOW فارغة = الميزة واقفة. إذا اعتمد ترجمات بعينها كُتبت مفاتيحها هنا.
+   وما يُعتمد يُؤخذ كما هو ويُحفظ في مخزن استذكار نفسه، ولا تُقبل سورة إلا إذا طابق عدد آياتها وترتيبها المصحف (6236 آية في 114 سورة)، ولا تظهر ترجمة لأحد حتى تكتمل سورها كلها، وتبقى للمالك وحده حتى يفتحها. الخادم لا يغيّر حرفاً من النص */
+const ALLOW=[];/* مفاتيح الترجمات التي اعتمدها المالك (مثل "english_hilali_khan")؛ فارغة = لا شيء */
+const SUB="";/* السطر التعريفي الذي يظهر للناس تحت العنوان، يُكتب بعد اعتماد المالك ويطابق حقيقة المصدر */
 const API="https://quranenc.com/api/v1/";
 export const AYC=[7,286,200,176,120,165,206,75,129,109,123,111,43,52,99,128,111,110,98,135,112,78,118,64,77,227,93,88,69,60,34,30,73,54,45,83,182,88,75,85,54,53,89,59,37,35,38,29,18,45,60,49,62,55,78,96,29,22,24,13,14,11,11,18,12,12,30,52,52,44,28,28,20,56,40,31,50,40,46,42,29,19,36,25,22,17,19,26,30,20,15,21,11,8,8,19,5,8,8,11,11,8,3,9,5,4,7,3,6,3,5,4,5,6];
-const KFC=/مجمع\s*الملك\s*فهد/,KFE=/King\s+Fah[a]?d/i,isK=x=>{const t=String((x&&x.description)||"")+" "+String((x&&x.title)||"");return KFC.test(t)||KFE.test(t)};
+const allow=()=>globalThis.__QT_ALLOW||ALLOW,isK=x=>allow().includes(String((x&&x.key)||""));
 const te=s=>new TextEncoder().encode(s);
 const lgDB=env=>Object.values(env||{}).find(v=>v&&typeof v.prepare==="function"&&typeof v.batch==="function");
 let RDY=false;
@@ -13,11 +16,10 @@ const mset=(DB,k,v)=>DB.prepare("INSERT OR REPLACE INTO itmeta (k,v) VALUES (?,?
 const pj=s=>{try{return JSON.parse(s||"null")}catch(z){return null}};
 const jf=async u=>{const r=await fetch(u,{headers:{Accept:"application/json"},signal:AbortSignal.timeout(20000)});if(!r.ok)throw new Error("http "+r.status);return r.json()};
 /* قائمة الترجمات من المصدر، ولا يبقى منها إلا ما نصّ وصفه على أن مجمع الملك فهد نشره؛ تُحدَّث مرة في اليوم، وإذا تعذّر المصدر بقيت القائمة المحفوظة */
-async function listGet(DB,force){let L=pj(await mget(DB,"qtr|list"));if(L&&L.list&&!force&&Date.now()-L.at<864e5)return L;
+async function listGet(DB,force){if(!allow().length)return null;let L=pj(await mget(DB,"qtr|list"));if(L&&L.list)L.list=L.list.filter(x=>allow().includes(x.k));if(L&&L.list&&!force&&Date.now()-L.at<864e5)return L;
   const g=+(await mget(DB,"qtr|try"))||0;if(!force&&Date.now()-g<(L&&L.list?600000:90000))return L;await mset(DB,"qtr|try",String(Date.now()));
   try{const A=(await jf(API+"translations/list?localization=ar")).translations||[],E=(await jf(API+"translations/list?localization=en")).translations||[],EN={},out=[];for(const x of E)EN[x.key]=x;
-    /* تشخيص للمالك: شكل ما يرسله المصدر وعدد ما ذُكر فيه المجمع */try{await mset(DB,"qtr|dbg",JSON.stringify({at:Date.now(),nA:A.length,nE:E.length,f:A[0]?Object.keys(A[0]).slice(0,14):[],s:A.slice(0,2).map(x=>({k:x.key,l:x.language_iso_code,t:String(x.title||"").slice(0,70),d:String(x.description||"").slice(0,140)})),kA:A.filter(isK).length,kE:E.filter(isK).length}));await mset(DB,"qtr|dbg2",JSON.stringify(A.map(x=>[x.key,x.language_iso_code,String(x.title||"").slice(0,80),String(x.description||"").slice(0,170),String((EN[x.key]||{}).description||"").slice(0,120)])))}catch(y){}
-    for(const x of A){const ds=String(x.description||""),t=String(x.title||""),k=String(x.key||""),l=String(x.language_iso_code||"").toLowerCase(),e=EN[k]||{};if(!isK(x)&&!isK(e))continue;if(!/^[a-z0-9_]{3,60}$/.test(k)||!/^[a-z]{2,3}([-_][a-z0-9]{2,8})?$/.test(l)||l==="ar")continue;
+    for(const x of A){const ds=String(x.description||""),t=String(x.title||""),k=String(x.key||""),l=String(x.language_iso_code||"").toLowerCase(),e=EN[k]||{};if(!isK(x))continue;if(!/^[a-z0-9_]{3,60}$/.test(k)||!/^[a-z]{2,3}([-_][a-z0-9]{2,8})?$/.test(l)||l==="ar")continue;
       out.push({k,l,d:x.direction==="rtl"?"rtl":"ltr",v:String(x.version||"").replace(/[^0-9A-Za-z._-]/g,"").slice(0,20)||"0",u:+x.last_update||0,t:t.slice(0,160),ds:ds.slice(0,700),te:String(e.title||"").slice(0,160),de:String(e.description||"").slice(0,700)})}
     if(out.length){L={at:Date.now(),n:A.length,list:out};await mset(DB,"qtr|list",JSON.stringify(L));await mset(DB,"qtr|err","")}else await mset(DB,"qtr|err",JSON.stringify({at:Date.now(),m:"empty list of "+A.length}))
   }catch(z){try{await mset(DB,"qtr|err",JSON.stringify({at:Date.now(),m:String(z&&z.message||z).slice(0,160)}))}catch(y){}}
@@ -47,7 +49,7 @@ export async function QT(X){const {a,o,req,DB,env,SUP,json,cors,ses}=X,AU=env&&e
   const L=await listGet(DB,false),list=(L&&L.list)||[];
   if(a==="qtl"){if(!pub&&!own)return json({ok:true,pub:0,list:[]});const cnt={};for(const r of (await DB.prepare("SELECT k,v,COUNT(*) c,SUM(n) n FROM itqt GROUP BY k,v").all()).results||[])cnt[r.k+"|"+r.v]=r;
     const out=[];for(const T of list){const c=cnt[T.k+"|"+T.v]||{c:0,n:0},full=c.c>=114&&+c.n===6236;if(!full&&!own)continue;out.push({k:T.k,l:T.l,d:T.d,v:T.v,t:T.t,te:T.te,ds:T.ds,de:T.de,c:c.c,f:full?1:0})}
-    return json({ok:true,pub:pub?1:0,own:own?1:0,src:"QuranEnc.com",list:out,er:own?(pj(await mget(DB,"qtr|err"))||null):undefined})}
+    return json({ok:true,pub:pub?1:0,own:own?1:0,src:"QuranEnc.com",sub:SUB,list:out,er:own?(pj(await mget(DB,"qtr|err"))||null):undefined})}
   if(a==="qts"){if(!pub&&!own)return json({ok:false,err:"off"});const T=list.filter(x=>x.k===String(o.k||""))[0];if(!T)return json({ok:false,err:"none"});
     if(!own){/* لغير المالك: الترجمة المكتملة المفحوصة فقط */const c=await DB.prepare("SELECT COUNT(*) c,SUM(n) n FROM itqt WHERE k=? AND v=?").bind(T.k,T.v).first();if(!c||+c.c<114||+c.n!==6236)return json({ok:false,err:"none"})}
     const S=(Array.isArray(o.s)?o.s:[o.s]).map(x=>+x).filter(x=>Number.isInteger(x)&&x>=1&&x<=114).slice(0,12);if(!S.length)return json({ok:false,err:"bad"});
