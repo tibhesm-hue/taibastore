@@ -278,6 +278,7 @@ async function dbOp(env, u, o) {
     const at = Date.now();
     if (/^posinv\//.test(d.col)) { try { const dd = d.col.slice(7, 17); await env.DB.prepare("DELETE FROM docs WHERE col='slpc' AND id IN (?,?)").bind("shop-" + dd, "del-" + dd).run(); } catch (e) { } }
     await env.DB.batch([env.DB.prepare("DELETE FROM docs WHERE col=? AND id=?").bind(d.col, d.id), env.DB.prepare("INSERT OR REPLACE INTO dels (col,id,at) VALUES (?,?,?)").bind(d.col, d.id, at)]);
+    if (d.col === "ledger") { try { await xpReopen(env, d.id); } catch (e) { } }
     return { at };
   }
   throw new Error("invalid_argument");
@@ -2403,6 +2404,18 @@ const jdKey = c => { const k = String(c || "").replace(/\D/g, "").replace(/^0+/,
 async function jdCur(env) { const r = await env.DB.prepare("SELECT id,data FROM docs WHERE col='jard' AND json_extract(data,'$.st')='open' ORDER BY at DESC LIMIT 1").first(); return r ? Object.assign(JSON.parse(r.data), { id: r.id }) : null; }
 /* owner 9 Dec: what the POS sold of an item after its count (returns come back as negative lines) — shown in the jard screen and taken off before «أضف على العدد» */
 /* owner 26 Dec: moves the open jard count of an item by delta (withdrawal −, replacement +). Only q changes (at and by stay, so sales after the count and the counter's reward are untouched); every move is logged on the count row (xadj). */
+/* owner 27 Dec («خلها ترجع تلقائيا»): when the invoice (or the cash entry) that closed withdrawn items is deleted, those items go back to مستودع الإكسبير and wait for the rep again */
+async function xpReopen(env, ledId) {
+  const id = String(ledId || ""); if (!/^[A-Za-z0-9_-]{6,60}$/.test(id)) return 0;
+  const rs = (await env.DB.prepare("SELECT id, data FROM docs WHERE col='expiry' AND json_extract(data,'$.taken')=1 AND instr(data, ?)>0").bind('"ledger/' + id + '"').all()).results || []; let n = 0;
+  for (const r of rs) {
+    const x = JSON.parse(r.data); if (!["credit", "cash"].includes(x.takenMode) || !(x.takenLed || []).includes("ledger/" + id)) continue;
+    const was = { mode: x.takenMode, by: x.takenBy || "", at: x.takenAt || 0, led: id, back: Date.now() };
+    for (const k of ["taken", "takenAt", "takenBy", "takenMode", "takenPhoto", "takenNote", "takenAmount", "takenLed"]) delete x[k];
+    x.reopened = [...(Array.isArray(x.reopened) ? x.reopened : []), was].slice(-10); await writeDoc(env, "expiry", r.id, x); n++;
+  }
+  return n;
+}
 /* owner 27 Dec («المفروض إنك تحددها»): the supplier of a withdrawn item — its own invoice, else the last invoice that brought the barcode, else a supplier whose name is written in the item's name; the cashier can still change it */
 async function xpSupFind(env, code, name, invId) {
   if (invId) { const l = await env.DB.prepare("SELECT json_extract(data,'$.supplierId') s FROM docs WHERE col='ledger' AND id=?").bind(String(invId)).first(); if (l && l.s) return { id: String(l.s), src: "inv" }; }
