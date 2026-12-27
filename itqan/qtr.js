@@ -56,7 +56,7 @@ export async function hdCron(env){const DB=lgDB(env);if(!DB||!allow().length)ret
   const Q=todo.slice(0,32),t0=Date.now();let er="";await Promise.all([0,1,2].map(async()=>{while(Q.length&&Date.now()-t0<24000){const x=Q.shift();try{await hdOne(DB,x[0],x[1])}catch(z){er=x.join("|")+" "+String(z&&z.message||z).slice(0,60);if(/http (429|5)/.test(er))return}}}));
   if(er)await mset(DB,"hdt|err",JSON.stringify({at:Date.now(),m:er}))}
 /* لغات الأذكار الجاهزة، وحزمة لغة واحدة */
-async function hdLangs(DB){await hinit(DB);const N=pj(await mget(DB,"hdt|names"))||{};return ((await DB.prepare("SELECT l,COUNT(*) c,MAX(at) v FROM ithd WHERE l<>'ar' AND j<>'' GROUP BY l").all()).results||[]).filter(r=>+r.c>=10).map(r=>({l:r.l,n:N[r.l]||r.l,c:+r.c,v:+r.v}))}
+async function hdLangs(DB){await hinit(DB);const N=pj(await mget(DB,"hdt|names"))||{},W={},G={};/* لا تظهر لغة حتى يُجلب كل ما لها من الأحاديث */for(const r of (await DB.prepare("SELECT id,j FROM ithd WHERE l='ar'").all()).results||[])if(HID.includes(+r.id))for(const l of ((pj(r.j)||{}).L||[]))W[l]=(W[l]||0)+1;for(const r of (await DB.prepare("SELECT l,COUNT(*) c FROM ithd GROUP BY l").all()).results||[])G[r.l]=+r.c;if((G.ar||0)<HID.length)return [];return ((await DB.prepare("SELECT l,COUNT(*) c,MAX(at) v FROM ithd WHERE l<>'ar' AND j<>'' GROUP BY l").all()).results||[]).filter(r=>+r.c>=10&&G[r.l]>=(W[r.l]||0)).map(r=>({l:r.l,n:N[r.l]||r.l,c:+r.c,v:+r.v}))}
 async function hdPack(DB,l){await hinit(DB);const o={};let v=0;for(const r of (await DB.prepare("SELECT id,j,at FROM ithd WHERE l=? AND j<>''").bind(l).all()).results||[]){const x=pj(r.j);if(x&&HID.includes(+r.id)){o[r.id]=[x.i,x.h,x.a,x.g];v=Math.max(v,+r.at)}}return {l,v,o}}
 /* مؤقّت الدقيقة: يكمل نسخ الترجمات الناقصة قليلاً قليلاً (بلطف على المصدر)، حتى تكون كلها جاهزة ومفحوصة قبل أن تُعرض */
 export async function qtCron(env){const DB=lgDB(env),AU=env&&env.AU;if(!DB||!AU)return;await init(DB);const L=await listGet(DB,false);if(!L||!L.list||!L.list.length)return;
@@ -71,7 +71,7 @@ export async function QT(X){const {a,o,req,DB,env,SUP,json,cors,ses}=X,AU=env&&e
   const H=async s=>[...new Uint8Array(await crypto.subtle.digest("SHA-256",te(s)))].map(x=>x.toString(16).padStart(2,"0")).join("");
   const e=String(o.e||"").trim().toLowerCase().slice(0,120);let own=false;
   if(e&&o.h&&SUP.includes(e)){try{const r=await DB.prepare("SELECT h FROM itq WHERE e=?").bind(e).first(),hh=await H("itq|"+String(o.h));if(r&&r.h&&(r.h===hh||(await ses(e,hh))))own=true}catch(z){}}
-  const pub=(await mget(DB,"qtr|pub"))==="1";
+  const pub=(await mget(DB,"qtr|pub"))!=="0";/* مفتوحة للناس بعد اعتماد المالك (27 Dec «نعم»، «خلي الناس يستفيدون منه»)، ولا يظهر منها إلا ما اكتمل نسخه وفُحص؛ والمالك يقفلها من «المزيد» */
   if(a==="qtp"){/* المالك وحده يفتح الترجمات للناس أو يقفلها */if(!own)return json({ok:false,err:"perm"});await mset(DB,"qtr|pub",o.set?"1":"0");return json({ok:true,pub:o.set?1:0})}
   const L=await listGet(DB,false),list=(L&&L.list)||[];
   if(a==="qtl"&&o.hd){/* حزمة ترجمة الأذكار للغة واحدة */const l=String(o.hd);if((!pub&&!own)||!/^[a-z]{2,3}(-[a-z0-9]{2,8})?$/.test(l))return json({ok:false,err:"off"});return json({ok:true,...(await hdPack(DB,l))})}

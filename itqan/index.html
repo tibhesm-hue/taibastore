@@ -135,7 +135,7 @@ setTimeout(function(){fetchList(function(L){if(!L)return;var it=L.filter(functio
 try{if(window.AndroidPrayer&&AndroidPrayer.setLang)AndroidPrayer.setLang(lang,JSON.stringify(P.nx||{}))}catch(e){}
 }
 }catch(e){}})();</script>
-<div id="itqver" style="text-align:center;color:#8A8778;font-size:12px;margin:4px 0 0">النسخة ن484</div><script>try{/* 27 Dec: الرقم وحده، حتى لا يضيع إذا عُرض السطر بلغة أخرى */var _vm=document.getElementById("itqver").textContent.match(/\d+/);localStorage.setItem("itqv",_vm?"ن"+_vm[0]:"ن272")}catch(e){}</script><!-- 14 Dec owner («ابي رقم النسخة بكل صفحة»): رقم واحد للبرنامج كله، يُرفع مع صفحة القراءة (VER) --><div class="wrap" data-own="1">
+<div id="itqver" style="text-align:center;color:#8A8778;font-size:12px;margin:4px 0 0">النسخة ن485</div><script>try{/* 27 Dec: الرقم وحده، حتى لا يضيع إذا عُرض السطر بلغة أخرى */var _vm=document.getElementById("itqver").textContent.match(/\d+/);localStorage.setItem("itqv",_vm?"ن"+_vm[0]:"ن272")}catch(e){}</script><!-- 14 Dec owner («ابي رقم النسخة بكل صفحة»): رقم واحد للبرنامج كله، يُرفع مع صفحة القراءة (VER) --><div class="wrap" data-own="1">
 <h1>استذكار</h1>
 <div class="nav" id="nav"></div>
 <div id="cd"></div>
@@ -1820,7 +1820,7 @@ function ilRanges(sid,d){var k=sid+"|"+d;if(ILRG[k])return ILRG[k];var o={p:[],r
 var ILM={},ILRE={};
 /* owner 22 Nov: الآيات بالرسم العثماني (مصحف المدينة) وبخط المصحف */
 var ILU={};function ilSuraU(n){if(ILU[n]!==undefined)return ILU[n];ILU[n]=null;fetch("https://tibhesm-hue.github.io/taibastore/itqan/rec/qu/"+n+".json").then(function(r){return r.json()}).then(function(a){ILU[n]=a;if(!ilPlaying())render();else window.ILNEED=1}).catch(function(){delete ILU[n]});return null}
-(function(){var st=document.createElement("style");st.textContent='@font-face{font-family:"QU";src:url(https://tibhesm-hue.github.io/taibastore/lib/fonts/amiri-quran-arabic-400-normal.woff2) format("woff2");font-display:swap}.qu{font-family:"QU",serif;font-size:22px;line-height:2.5}';document.head.appendChild(st)})();
+(function(){var st=document.createElement("style");st.textContent='@font-face{font-family:"QU";src:url(rec/aq.woff2) format("woff2");font-display:swap}.qu{font-family:"QU",serif;font-size:22px;line-height:2.5}';document.head.appendChild(st)})();
 function ilRW(t){return /[ء-يٱ]/.test(t)}
 function ilAN(n){return String(n).replace(/\d/g,function(d){return "٠١٢٣٤٥٦٧٨٩"[d]})}
 (function(){function hb(a,st){try{var K=a.getAttribute("data-tlq")||"",m=/^tlq\|([^|]+)\|(\d{4}-\d\d-\d\d)\|(r|p|x[a-z]|x[ab]\d+|day)$/i.exec(K);if(!m)return;var mj=new TextEncoder().encode(JSON.stringify({tk:"",sid:m[1],d:m[2],t:m[3]==="day"?"p":m[3],l:1,op:"hb",st:st,n:(+lget(K+"|c")||0)+1,N:+a.getAttribute("data-ln")||1})),hd=new Uint8Array(4);new DataView(hd.buffer).setUint32(0,mj.length);fetch(ITW+"/?it=tjdr&k="+ITK,{method:"POST",body:new Blob([hd,mj])}).catch(function(){})}catch(e){}}
@@ -5046,7 +5046,8 @@ window.itqGo=function(x){try{var p=String(x).split(":");if(p[0]==="az"){OP=p[1]=
 try{OP=localStorage.getItem(KO)||null}catch(e){}
 function ar(x){return String(x).replace(/[0-9]/g,function(d){return "٠١٢٣٤٥٦٧٨٩"[d]})}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
-function fq(s){return esc(s).replace(/﴿([^﴾]*)﴾/g,'<span class="azk">﴿$1﴾</span>')}
+/* 27 Dec: خط مصحف المدينة يرسم التنوين المتتابع برموزه هو؛ بلا هذا التحويل كان التنوين يختفي في مثل «سِنَةٌ وَلَا نَوْمٌ» إذا لم يصل الخط الاحتياطي. للعرض فقط والنص المحفوظ لا يتغير */function khT(x){return x.replace(/\u08F0/g,"\u0657").replace(/\u08F1/g,"\u065E").replace(/\u08F2/g,"\u0656")}
+function fq(s){return esc(s).replace(/﴿([^﴾]*)﴾/g,function(m,q){return '<span class="azk">﴿'+khT(q)+'﴾</span>'})}
 function nz(s){return String(s||"").replace(/[ً-ْٰـ۝]/g,"").replace(/[أإآٱ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي")}
 function day(){var d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()}
 function ld(){var o={};try{o=JSON.parse(localStorage.getItem(KS)||"{}")||{}}catch(e){}if(o.d!==day())o={d:day(),c:{}};o.c=o.c||{};return o}
@@ -5072,7 +5073,7 @@ function shTx(s,it){var t=txt(s,it),L=[];if(it.p)L.push(it.p);if(it.q)L.push("�
 function card(s,it,i,o,mv){var n=nn(s,it),v=n?cnt(o,s,i):0,dn=n>0&&v>=n,t=txt(s,it),h='<div class="azc'+(dn&&!mv?' dn':'')+(n&&!mv?' tp':'')+'" id="azc'+i+'"'+(n&&!mv?' data-az="c|'+i+'"':'')+'>';
  if(mv)h+='<div class="azmv"><span data-az="mv|'+i+'|-1"'+(mv.f?' class="off"':'')+'>▲</span><span data-az="mv|'+i+'|1"'+(mv.l?' class="off"':'')+'>▼</span></div>';
  if(it.p)h+='<div class="azp">'+ar(esc(it.p))+'</div>';
- if(it.q)h+='<div class="azt azk azq2">﴿'+esc(it.q)+'﴾</div>';
+ if(it.q)h+='<div class="azt azk azq2">﴿'+khT(esc(it.q))+'﴾</div>';
  if(t)h+='<div class="azt">«'+fq(t)+'»</div>';
  /* 13 Dec owner («تذكر الحديث كامل… فيه فاضل»): نص الحديث فوق مصدره */h+='<div class="azr"><span class="azs">'+(it.h?'<div class="azh">'+fq(it.h)+'</div>':'')+'📚 '+ar(fq(it.s||""))+'</span>'+(n?ring(v,n):'')+'</div>'+(mv?'':'<div class="hdt" data-hd="'+s.k+i+'"></div><div class="azshr"><span data-az="sh|'+i+'">📤 مشاركة</span></div>')+'</div>';return h}
 function body(s){var o=ld(),V=vis(s),tot=0,done=0;V.forEach(function(a){var m=nn(s,a[0]);if(m>0){tot++;if(cnt(o,s,a[1])>=m)done++}});
