@@ -1712,14 +1712,21 @@ async function posPickHtml(env, kn, kv, btn) {
 }
 
 /* 24 Dec («أي خطأ صحّح»): a drawer payment entered on a LATER day than its own date, for a shift of that date the same cashier already closed, belongs to THAT closing (it is the cash he paid that day) — not to the one open now, where it showed as a big surplus while the earlier closing kept a matching shortage. The doc is tied to that closing as it is saved, so every screen sees it already linked. */
+/* 28 Dec («ليش رجعت المشكلة»): a delivery shift runs past midnight, so a closing saved at 00:00 carries the NEXT day's date. Matching by the closing's date pulled today's invoices into LAST night's closing. «Late» now means: dated before the day the shift it was typed in had opened; and the target is the closing whose shift OPENED on that date. */
+async function lateInvFind(env, data) {
+  const dt = String(data.date || ""), at = +data.at || Date.now(), br = data.shift === "توصيل" ? "del" : "shop";
+  const cur = await env.DB.prepare("SELECT json_extract(data,'$.openAt') o FROM docs WHERE col='posshift' AND json_extract(data,'$.br')=? AND json_extract(data,'$.u') LIKE ? AND json_extract(data,'$.openAt')<=? AND (json_extract(data,'$.closeAt') IS NULL OR json_extract(data,'$.closeAt')>=?) ORDER BY o DESC LIMIT 1").bind(br, String(data.cashier) + " %", at, at).first();
+  if (cur && dt >= posDay(+cur.o)) return null;
+  const nx = new Date(Date.parse(dt + "T00:00:00Z") + 864e5).toISOString().slice(0, 7);
+  return await env.DB.prepare("SELECT col, id FROM docs WHERE col IN (?,?) AND json_extract(data,'$.cashier')=? AND json_extract(data,'$.shift')=? AND json_extract(data,'$.incl')=1 AND COALESCE(date(json_extract(data,'$.pos.openAt')/1000,'unixepoch','+3 hours'),json_extract(data,'$.date'))=? ORDER BY at DESC LIMIT 1").bind("months/" + dt.slice(0, 7) + "/closings", "months/" + nx + "/closings", data.cashier, data.shift, dt).first();
+}
 async function lateInvTo(env, col, id, data) {
   try {
     if (col !== "ledger" || !isObj(data) || data.closingId || !data.drawer || !data.cashier || !data.shift) return null;
     const dt = String(data.date || ""); if (!/^\d{4}-\d{2}-\d{2}$/.test(dt) || dt >= posDay(Date.now())) return null;
     if (await env.DB.prepare("SELECT 1 x FROM docs WHERE col='ledger' AND id=?").bind(id).first()) return null;
-    const ccol = "months/" + dt.slice(0, 7) + "/closings";
-    const E = await env.DB.prepare("SELECT id FROM docs WHERE col=? AND json_extract(data,'$.cashier')=? AND json_extract(data,'$.shift')=? AND json_extract(data,'$.date')=? AND json_extract(data,'$.incl')=1 ORDER BY at DESC LIMIT 1").bind(ccol, data.cashier, data.shift, dt).first();
-    return E ? { col: ccol, id: E.id, dt } : null;
+    const E = await lateInvFind(env, data);
+    return E ? { col: E.col, id: E.id, dt } : null;
   } catch (e) { return null; }
 }
 async function lateInvApply(env, lt, data, id, u) {
@@ -1746,9 +1753,9 @@ async function lateInvSweep(env, who, u) {
     for (const r of rs) {
       let d = {}; try { d = JSON.parse(r.data) || {}; } catch (e) { continue; }
       if (!d.cashier || !d.shift) continue; const dt = String(d.date || "");
-      const E = await env.DB.prepare("SELECT id FROM docs WHERE col=? AND json_extract(data,'$.cashier')=? AND json_extract(data,'$.shift')=? AND json_extract(data,'$.date')=? AND json_extract(data,'$.incl')=1 ORDER BY at DESC LIMIT 1").bind("months/" + dt.slice(0, 7) + "/closings", d.cashier, d.shift, dt).first();
+      const E = await lateInvFind(env, d);
       if (!E) continue;
-      const lt = { col: "months/" + dt.slice(0, 7) + "/closings", id: E.id, dt };
+      const lt = { col: E.col, id: E.id, dt };
       const cl = await env.DB.prepare("UPDATE docs SET data=json_set(data,'$.closingId',?), v=v+1 WHERE col='ledger' AND id=? AND (json_extract(data,'$.closingId') IS NULL OR json_extract(data,'$.closingId')='') RETURNING id").bind(E.id, r.id).first();
       if (!cl) continue;
       d.closingId = E.id; await lateInvApply(env, lt, d, r.id, u); out.push({ id: r.id, cid: E.id });
