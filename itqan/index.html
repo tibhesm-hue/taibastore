@@ -135,7 +135,7 @@ setTimeout(function(){fetchList(function(L){if(!L)return;var it=L.filter(functio
 try{if(window.AndroidPrayer&&AndroidPrayer.setLang)AndroidPrayer.setLang(lang,JSON.stringify(P.nx||{}))}catch(e){}
 }
 }catch(e){}})();</script>
-<div id="itqver" style="text-align:center;color:#8A8778;font-size:12px;margin:4px 0 0">النسخة ن497</div><script>try{/* 27 Dec: الرقم وحده، حتى لا يضيع إذا عُرض السطر بلغة أخرى */var _vm=document.getElementById("itqver").textContent.match(/\d+/);localStorage.setItem("itqv",_vm?"ن"+_vm[0]:"ن272")}catch(e){}</script><!-- 14 Dec owner («ابي رقم النسخة بكل صفحة»): رقم واحد للبرنامج كله، يُرفع مع صفحة القراءة (VER) --><div class="wrap" data-own="1">
+<div id="itqver" style="text-align:center;color:#8A8778;font-size:12px;margin:4px 0 0">النسخة ن498</div><script>try{/* 27 Dec: الرقم وحده، حتى لا يضيع إذا عُرض السطر بلغة أخرى */var _vm=document.getElementById("itqver").textContent.match(/\d+/);localStorage.setItem("itqv",_vm?"ن"+_vm[0]:"ن272")}catch(e){}</script><!-- 14 Dec owner («ابي رقم النسخة بكل صفحة»): رقم واحد للبرنامج كله، يُرفع مع صفحة القراءة (VER) --><div class="wrap" data-own="1">
 <h1>استذكار</h1>
 <div class="nav" id="nav"></div>
 <div id="cd"></div>
@@ -5566,7 +5566,7 @@ function infoH(){var own=D.my&&D.my.rl==="o",iam=!(D.my&&D.my.rl),CD='background
   if(!MEM)b+='<div class="muted" style="text-align:center;padding:12px">⏳ لحظة…</div>';else if(!MEM.length)b+='<div class="muted" style="text-align:center;padding:12px">لا أعضاء بعد</div>';
   else MEM.forEach(function(x,i){var o=MOP===String(i)&&!x.me,stu=!x.rl,lab=(stu||iam)?'🎙️ تسميع مباشر':'📞 اتصال',BT=BX+';flex:1;text-align:center;padding:10px 4px;font-size:15px;box-shadow:0 1.5px 0 #C9A44A;text-decoration:none',ac='';
     if(o){var cl=(stu&&D.mod&&!D.cmp)?'<button data-clo="'+E(CUR)+'" style="'+BT+'">'+lab+'</button>':(x.dm?'<button data-cldm="'+E(x.dm)+'" data-nm="'+E(x.nm)+'" style="'+BT+'">'+lab+'</button>':''),ms=x.dm?'<button data-chdm="'+E(x.dm)+'" style="'+BT+'">💬 رسالة خاصة</button>':'';ac=(cl||ms)?'<div style="display:flex;gap:8px;margin-top:9px">'+cl+ms+'</div>':'<div style="font-size:13px;color:#8A8778;margin-top:6px">لا تتاح مراسلته خاصاً حسب صلاحيات المحادثات</div>'}
-    b+='<div style="border-top:1px solid #EEE7D3;padding:9px 2px"><div '+(x.me?'':'data-chmo="'+i+'" ')+'style="display:flex;align-items:center;gap:10px'+(x.me?'':';cursor:pointer')+'">'+avH(x.nm,40,false)+'<div style="flex:1;min-width:0"><div style="font-size:16px;font-weight:800;color:#1F1F1D;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">'+E(x.nm||"عضو")+(x.me?' <span style="font-size:12.5px;color:#8A8778;font-weight:600">(أنت)</span>':'')+'</div>'+'</div>'+(x.me?'':chev(o))+'</div>'+ac+'</div>'});
+    b+='<div style="border-top:1px solid #EEE7D3;padding:9px 2px"><div '+(x.me?'':'data-chmo="'+i+'" ')+'style="display:flex;align-items:center;gap:10px'+(x.me?'':';cursor:pointer')+'">'+avH(x.nm,40,false)+'<div style="flex:1;min-width:0"><div style="font-size:16px;font-weight:800;color:#1F1F1D;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">'+E(x.nm||"عضو")+(x.me?' <span style="font-size:12.5px;color:#8A8778;font-weight:600">(أنت)</span>':'')+'</div>'+(x.on?'<div style="font-size:12.5px;color:#1E9E57;font-weight:800;margin-top:1px">● '+(male(x.gd,x.nm)?"متصل الآن":"متصلة الآن")+'</div>':x.at?'<div style="font-size:12.5px;color:#8A8778;margin-top:1px">آخر ظهور '+tm(x.at)+'</div>':'')+'</div>'+(x.me?'':chev(o))+'</div>'+ac+'</div>'});
   b+='</div>';
   return frameH('معلومات المجموعة',b,'data-chinfx="1"').replace(';background:#fff"',';background:#F6F5F1;z-index:41"')}
 
@@ -5650,7 +5650,7 @@ window.ITQCH={cur:function(){return CUR},open:function(g){open(g)},dmTo:dmTo,gca
 var og=window.itqGo;window.itqGo=function(x){var s=String(x||"");if(s.indexOf("ch:")===0){open(s.slice(3));return}if(og)return og(x)};
 try{L=lg("itqchl",null)}catch(e){}
 setInterval(function(){try{if(GC&&(CUR!==GC.g||!PAN||!PAN.offsetParent))gcEnd("",1)}catch(e){}if(document.hidden)return;bar();badge();gcBan();if(CUR)fixGeo();if(CUR&&CUR!=="*"&&navigator.onLine)get();if(q().length)flush()},4000);
-setInterval(function(){list()},8000);setTimeout(list,2500);setTimeout(function(){pushSub(false)},9000);
+setInterval(function(){list()},8000);/* 27 Dec: «متصل/آخر ظهور» في قائمة الأعضاء يتحدث وهي مفتوحة */setInterval(function(){if(!INFO||!CUR||!MEM||document.hidden||!navigator.onLine)return;var g0=CUR;call("chmem",{g:g0}).then(function(r){if(g0!==CUR||!INFO||!r||!r.ok||JSON.stringify(r.L)===JSON.stringify(MEM))return;MEM=r.L;draw()}).catch(function(){})},20000);setTimeout(list,2500);setTimeout(function(){pushSub(false)},9000);
 document.addEventListener("visibilitychange",function(){if(!document.hidden){LT=0;list();if(CUR&&CUR!=="*")get()}});addEventListener("online",function(){LT=0;list();flush()});
 }catch(e){}})();
 </script>
