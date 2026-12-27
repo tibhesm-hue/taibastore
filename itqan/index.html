@@ -71,7 +71,7 @@ select,input[type=text],input[type=number]{width:100%;padding:9px;border:1px sol
 <div id="boot0" style="text-align:center;padding:40px 10px;font-family:system-ui,Tahoma,sans-serif;color:#8A6414">⏳ جاري الفتح…</div><script id="i18n">/* 27 Dec owner («نسوي اللغات الآن»، «هو بيختار اللغة أول ما يدخل البرنامج»، وصور التصميم الأربع): لغة الواجهة. المستخدم الجديد يختار لغته أول ما يفتح البرنامج، والحالي يبقى على العربية بلا سؤال، والتغيير من «المزيد» ← «🌐 اللغة · Language» وعنوانها بلغتين دائماً. كل لغة ملف بيانات مستقل (lang/xx.json) ينزل مرة ويعمل بلا نت، فإضافة لغة أو تحسين ترجمة لا يحتاج نسخة جديدة من التطبيق. نص القرآن والأذكار والأحاديث والحلقات يبقى بالعربية كما هو. على العربية لا يعمل من هذا الملف شيء */
 (function(){try{
 var LS=null;try{LS=window.localStorage;LS.getItem("x")}catch(e){LS=null}
-var LIST0=[{c:"ar",n:"العربية",d:"rtl"},{c:"en",n:"English",d:"ltr",v:2},{c:"ur",n:"اردو",d:"rtl",v:1},{c:"id",n:"Bahasa Indonesia",d:"ltr",v:1},{c:"tr",n:"Türkçe",d:"ltr",v:1},{c:"fr",n:"Français",d:"ltr",v:1},{c:"es",n:"Español",d:"ltr",v:1}];
+var LIST0=[{c:"ar",n:"العربية",d:"rtl"},{c:"en",n:"English",d:"ltr",v:2},{c:"ur",n:"اردو",d:"rtl",v:1},{c:"id",n:"Bahasa Indonesia",d:"ltr",v:1},{c:"tr",n:"Türkçe",d:"ltr",v:1},{c:"fr",n:"Français",d:"ltr",v:1},{c:"es",n:"Español",d:"ltr",v:1},{c:"ru",n:"Русский",d:"ltr",v:1}];
 function lget(k){try{return LS?LS.getItem(k):null}catch(e){return null}}
 function lset(k,v){try{LS&&LS.setItem(k,v);return 1}catch(e){return 0}}
 function jget(k){try{return JSON.parse(lget(k)||"null")}catch(e){return null}}
@@ -82,7 +82,7 @@ if(!lang){if(LS&&(lget("itqLF")==="1"||lget("itqv")===null)){first=1;lset("itqLF
 var WANT="";if(lang!=="ar"){P=pack(lang);if(!P){WANT=lang;lang="ar"}}
 function fetchList(cb){fetch("lang/list.json?d="+new Date().toISOString().slice(0,10),{cache:"no-store"}).then(function(r){return r.json()}).then(function(L){if(Array.isArray(L)&&L.length&&L[0].c){lset("itqLangs",JSON.stringify(L));cb&&cb(L)}else cb&&cb(null)}).catch(function(){cb&&cb(null)})}
 function fetchPack(c,cb){var it=list().filter(function(x){return x.c===c})[0]||{};fetch("lang/"+encodeURIComponent(c)+".json?v="+(it.v||1),{cache:"no-store"}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(p){if(!p||!p.x)throw 0;if(!lset("itqLP_"+c,JSON.stringify(p)))throw 0;cb(1)}).catch(function(){cb(0)})}
-function choose(c,cb){try{LS&&LS.removeItem("itqLF")}catch(e){}if(c==="ar"){lset("itqLang","ar");cb(1);return}var done=function(ok){if(ok)lset("itqLang",c);else if(first)lset("itqLF","1");cb(ok)};if(pack(c)&&!navigator.onLine)done(1);else fetchPack(c,function(ok){done(ok||!!pack(c))})}
+function choose(c,cb){try{LS&&LS.removeItem("itqLF")}catch(e){}if(c==="ar"){lset("itqLang","ar");cb(1);return}var done=function(ok){if(ok){if(c!==lget("itqLang"))try{["itqQT","itqQTN","itqHD"].forEach(function(k){LS.removeItem(k)})}catch(e){}lset("itqLang",c)}else if(first)lset("itqLF","1");cb(ok)};if(pack(c)&&!navigator.onLine)done(1);else fetchPack(c,function(ok){done(ok||!!pack(c))})}
 var T2={ar:{a:"اختر لغتك",go:"متابعة",w:"⏳ يجهّز اللغة…",er:"تعذّر تنزيل اللغة؛ تأكد من الإنترنت ثم حاول"},en:{a:"Choose your language",go:"Continue",w:"⏳ Preparing…",er:"Could not download the language. Check your internet and try again."}};
 /* شاشة «اختر لغتك» لأول فتح فقط */
 function firstScreen(){var nl=String(navigator.language||"ar").toLowerCase().split("-")[0],has=function(c){return list().some(function(x){return x.c===c})},sel=has(nl)?nl:has("en")&&nl!=="ar"?"en":"ar",busy=0,err=0,d=document.createElement("div");d.id="lgfirst";d.setAttribute("data-noi18n","1");d.style.cssText="position:fixed;inset:0;z-index:2147483000;background:#F7F5EE;padding:26px 16px calc(16px + env(safe-area-inset-bottom));box-sizing:border-box;display:flex;flex-direction:column;direction:rtl;overflow:auto;font-family:inherit";
@@ -135,7 +135,7 @@ setTimeout(function(){fetchList(function(L){if(!L)return;var it=L.filter(functio
 try{if(window.AndroidPrayer&&AndroidPrayer.setLang)AndroidPrayer.setLang(lang,JSON.stringify(P.nx||{}))}catch(e){}
 }
 }catch(e){}})();</script>
-<div id="itqver" style="text-align:center;color:#8A8778;font-size:12px;margin:4px 0 0">النسخة ن490</div><script>try{/* 27 Dec: الرقم وحده، حتى لا يضيع إذا عُرض السطر بلغة أخرى */var _vm=document.getElementById("itqver").textContent.match(/\d+/);localStorage.setItem("itqv",_vm?"ن"+_vm[0]:"ن272")}catch(e){}</script><!-- 14 Dec owner («ابي رقم النسخة بكل صفحة»): رقم واحد للبرنامج كله، يُرفع مع صفحة القراءة (VER) --><div class="wrap" data-own="1">
+<div id="itqver" style="text-align:center;color:#8A8778;font-size:12px;margin:4px 0 0">النسخة ن491</div><script>try{/* 27 Dec: الرقم وحده، حتى لا يضيع إذا عُرض السطر بلغة أخرى */var _vm=document.getElementById("itqver").textContent.match(/\d+/);localStorage.setItem("itqv",_vm?"ن"+_vm[0]:"ن272")}catch(e){}</script><!-- 14 Dec owner («ابي رقم النسخة بكل صفحة»): رقم واحد للبرنامج كله، يُرفع مع صفحة القراءة (VER) --><div class="wrap" data-own="1">
 <h1>استذكار</h1>
 <div class="nav" id="nav"></div>
 <div id="cd"></div>
@@ -6015,7 +6015,7 @@ function sura(T,s){var k=key(T,s);if(MEM[k])return Promise.resolve(MEM[k]);retur
 /* 27 Dec owner («إذا حط أردو… رقم الآية يعطيه الترجمة بالأردو»): لغة الواجهة غير العربية تختار ترجمة معانيها من نفسها (المجمع أولاً)، بلا دخول «المزيد». ما اختاره المستخدم بيده يبقى، ومن ضغط «إلغاء الاختيار» لا يُختار له شيء */
 function base(l){return String(l||"").split(/[-_]/)[0]}
 function autoSel(){try{var u=ui();if(u==="ar")return;if(SEL&&SEL.au&&base(SEL.l)!==u){SEL=null;try{localStorage.removeItem("itqQT")}catch(e){}}
- if(SEL||lg("itqQTN",0)===u||!LST||!LST.list)return;var T=LST.list.filter(function(x){return x.f&&base(x.l)===u})[0];if(!T)return;
+ if(SEL){if(SEL.au&&!DL[SEL.k+"|"+SEL.v]&&navigator.onLine!==false)get(SEL);return}if(lg("itqQTN",0)===u||!LST||!LST.list)return;var T=LST.list.filter(function(x){return x.f&&base(x.l)===u})[0];if(!T)return;
  SEL={k:T.k,v:T.v,l:T.l,d:T.d,t:T.t,te:T.te,ds:T.ds,de:T.de,au:1};ls("itqQT",SEL);if(!DL[T.k+"|"+T.v]&&navigator.onLine!==false)get(SEL)}catch(e){}}
 function listLoad(force,cb){if(Q.busy){cb&&cb();return}if(!force&&LST&&Date.now()-(LST.at||0)<216e5){cb&&cb();return}if(navigator.onLine===false){cb&&cb();return}Q.busy=1;
  call("qtl",{}).then(function(j){if(j&&j.ok){LST={at:Date.now(),pub:j.pub?1:0,own:j.own?1:0,src:j.src||"QuranEnc.com",sub:String(j.sub||"").slice(0,200),list:j.list||[],hd:j.hd||[]};ls("itqQTL",LST);autoSel();
@@ -6080,7 +6080,8 @@ window.QTSHOW=function(su,ay,p){try{autoSel();var T=SEL,bx=p.querySelector(".tyb
  sura(T,su).then(function(a){var x=a[ay-1];if(!d.isConnected)return;if(!x){d.querySelector(".tyqx").textContent="—";return}d.querySelector(".tyqx").textContent=x[0]||"—";var f=d.querySelector(".tyqf");if(x[1])f.textContent=x[1];else f.remove()}).catch(function(){if(d.isConnected){var q=d.querySelector(".tyqx");q.removeAttribute("dir");q.textContent=navigator.onLine===false?"هذه السورة لم تنزل بعد؛ افتح الإنترنت أو نزّل الترجمة من «المزيد»":"تعذّر تحميل الترجمة، تأكد من الاتصال"}})}catch(e){}};
 var st=document.createElement("style");st.textContent=".hdb{border-top:1px dashed #D9C68A;margin-top:10px;padding-top:8px}.hdx,.hdq{white-space:pre-wrap;font-size:16px;line-height:1.75;color:#2b2208;unicode-bidi:plaintext;text-align:start}.hds{font-size:12.5px;color:#7a6020;margin-top:3px;text-align:start}.hdf{font-size:12.5px;color:#8A6414;font-weight:700;margin-bottom:3px}.qtr{display:flex;justify-content:space-between;align-items:center;gap:8px;border:1.5px solid #E6D9AE;border-radius:12px;background:#fff;padding:10px 12px;margin-top:7px;cursor:pointer;font-size:15px;color:#2b2208}.qtr.on{border-color:#A97C17;background:linear-gradient(#F6E3A8,#E3C062)}.tyq{background:#fff;border:2px solid #C9A227;border-radius:14px;box-shadow:0 0 0 3px #FFF4D6,0 4px 10px rgba(120,90,20,.25);padding:10px 14px;margin:6px 4px 14px;white-space:normal}.tyq .tyqx{white-space:pre-wrap;font-size:17px;line-height:1.8;text-align:start;unicode-bidi:plaintext}.tyq .tyqf{white-space:pre-wrap;font-size:13.5px;line-height:1.7;color:#5F5E5A;border-top:1px solid #EFE6C4;margin-top:6px;padding-top:6px;text-align:start;unicode-bidi:plaintext}";document.head.appendChild(st);
 window.QTDRAW=function(){draw();listLoad(0,function(){draw()})};
-setTimeout(function(){try{autoSel();listLoad(0,function(){autoSel();if(box())draw()})}catch(e){}},8000);
+/* 27 Dec owner («إذا اختار اللغة على طول دايركت»): بعد اختيار لغة غير العربية تنزل ترجمة المعاني والأذكار فوراً */
+setTimeout(function(){try{autoSel();listLoad(ui()!=="ar"&&!SEL,function(){autoSel();if(ui()!=="ar")hdGo();if(box())draw()})}catch(e){}},ui()==="ar"?8000:1200);
 }catch(e){}})();</script>
 </body>
 </html>
