@@ -71,7 +71,7 @@ select,input[type=text],input[type=number]{width:100%;padding:9px;border:1px sol
 <div id="boot0" style="text-align:center;padding:40px 10px;font-family:system-ui,Tahoma,sans-serif;color:#8A6414">⏳ جاري الفتح…</div><script id="i18n">/* 27 Dec owner («نسوي اللغات الآن»، «هو بيختار اللغة أول ما يدخل البرنامج»، وصور التصميم الأربع): لغة الواجهة. المستخدم الجديد يختار لغته أول ما يفتح البرنامج، والحالي يبقى على العربية بلا سؤال، والتغيير من «المزيد» ← «🌐 اللغة · Language» وعنوانها بلغتين دائماً. كل لغة ملف بيانات مستقل (lang/xx.json) ينزل مرة ويعمل بلا نت، فإضافة لغة أو تحسين ترجمة لا يحتاج نسخة جديدة من التطبيق. نص القرآن والأذكار والأحاديث والحلقات يبقى بالعربية كما هو. على العربية لا يعمل من هذا الملف شيء */
 (function(){try{
 var LS=null;try{LS=window.localStorage;LS.getItem("x")}catch(e){LS=null}
-var LIST0=[{c:"ar",n:"العربية",d:"rtl"},{c:"en",n:"English",d:"ltr",v:2},{c:"ur",n:"اردو",d:"rtl",v:1},{c:"id",n:"Bahasa Indonesia",d:"ltr",v:1},{c:"tr",n:"Türkçe",d:"ltr",v:1}];
+var LIST0=[{c:"ar",n:"العربية",d:"rtl"},{c:"en",n:"English",d:"ltr",v:2},{c:"ur",n:"اردو",d:"rtl",v:1},{c:"id",n:"Bahasa Indonesia",d:"ltr",v:1},{c:"tr",n:"Türkçe",d:"ltr",v:1},{c:"fr",n:"Français",d:"ltr",v:1},{c:"es",n:"Español",d:"ltr",v:1}];
 function lget(k){try{return LS?LS.getItem(k):null}catch(e){return null}}
 function lset(k,v){try{LS&&LS.setItem(k,v);return 1}catch(e){return 0}}
 function jget(k){try{return JSON.parse(lget(k)||"null")}catch(e){return null}}
@@ -135,7 +135,7 @@ setTimeout(function(){fetchList(function(L){if(!L)return;var it=L.filter(functio
 try{if(window.AndroidPrayer&&AndroidPrayer.setLang)AndroidPrayer.setLang(lang,JSON.stringify(P.nx||{}))}catch(e){}
 }
 }catch(e){}})();</script>
-<div id="itqver" style="text-align:center;color:#8A8778;font-size:12px;margin:4px 0 0">النسخة ن489</div><script>try{/* 27 Dec: الرقم وحده، حتى لا يضيع إذا عُرض السطر بلغة أخرى */var _vm=document.getElementById("itqver").textContent.match(/\d+/);localStorage.setItem("itqv",_vm?"ن"+_vm[0]:"ن272")}catch(e){}</script><!-- 14 Dec owner («ابي رقم النسخة بكل صفحة»): رقم واحد للبرنامج كله، يُرفع مع صفحة القراءة (VER) --><div class="wrap" data-own="1">
+<div id="itqver" style="text-align:center;color:#8A8778;font-size:12px;margin:4px 0 0">النسخة ن490</div><script>try{/* 27 Dec: الرقم وحده، حتى لا يضيع إذا عُرض السطر بلغة أخرى */var _vm=document.getElementById("itqver").textContent.match(/\d+/);localStorage.setItem("itqv",_vm?"ن"+_vm[0]:"ن272")}catch(e){}</script><!-- 14 Dec owner («ابي رقم النسخة بكل صفحة»): رقم واحد للبرنامج كله، يُرفع مع صفحة القراءة (VER) --><div class="wrap" data-own="1">
 <h1>استذكار</h1>
 <div class="nav" id="nav"></div>
 <div id="cd"></div>
