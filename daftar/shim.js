@@ -4,7 +4,7 @@
 'use strict';
 var ME=null,MEP=null;
 /* 3 Dec: no request can hang for ever — a read gives up after 20 s and a write after 30 s with the usual «unavailable» error, so busy buttons come back and live updates never stop */
-function api(path,body,method,ms){var ac=(typeof AbortController!=='undefined')?new AbortController():null,w=!!(body&&body.op&&body.op!=='get'&&body.op!=='query'),tm=ac?setTimeout(function(){try{ac.abort()}catch(e){}},ms||(w?30000:20000)):null;
+function api(path,body,method,ms){if(body&&body.op&&body.op!=='get'&&body.op!=='query')WR++;var ac=(typeof AbortController!=='undefined')?new AbortController():null,w=!!(body&&body.op&&body.op!=='get'&&body.op!=='query'),tm=ac?setTimeout(function(){try{ac.abort()}catch(e){}},ms||(w?30000:20000)):null;
  return fetch(path,{method:method||(body?'POST':'GET'),credentials:'same-origin',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,signal:ac?ac.signal:undefined}).then(function(r){if(r.status===401){location.replace('/');throw {code:'revoked',message:'login'}}return r.json().then(function(j){if(!j.ok)throw {code:j.code||'unavailable',message:j.err||'error'};return j})}).then(function(v){if(tm)clearTimeout(tm);return v},function(e){if(tm)clearTimeout(tm);if(e&&e.name==='AbortError')throw {code:'unavailable',message:'timeout'};throw e})}
 /* 3 Dec: one failed /api/me at start no longer kills the session — it is asked again */
 function me(){if(!MEP)MEP=api('/api/me',null,null,9000).then(function(j){ME=j;return j},function(e){MEP=null;throw e});return MEP}
@@ -35,7 +35,11 @@ function Query(col,spec){var q={
   limit:function(n){return Query(col,{w:spec.w,o:spec.o,l:n})},
   get:function(){return run(col,spec).then(function(L){return qSnap(L,null)})},
   onSnapshot:function(next,err){return sub({kind:'q',col:col,spec:spec,next:next,err:err})}};return q}
-function run(col,spec){return api('/api/db',{op:'query',col:col,where:spec.w,orderBy:spec.o,limit:spec.l}).then(function(j){return j.r.docs})}
+/* 28 Dec: several parts of the page ask for the same whole collection at the same moment (slq is 5 MB and was read four times on opening): one request serves them all */
+var FLY={},WR=0;
+function run(col,spec){var k=JSON.stringify([col,spec.w,spec.o,spec.l]),f=FLY[k];if(f&&f.w===WR&&Date.now()-f.t<1500)return f.p.then(function(L){return L.slice()});
+ f=FLY[k]={t:Date.now(),w:WR,p:run0(col,spec)};var c=function(){if(FLY[k]===f)delete FLY[k]};f.p.then(c,c);return f.p}
+function run0(col,spec){return api('/api/db',{op:'query',col:col,where:spec.w,orderBy:spec.o,limit:spec.l}).then(function(j){return j.r.docs})}
 function qSnap(L,prev,only){var pm=prev?prev.order:[],pmap=prev?prev.map:Object.create(null),pidx=Object.create(null),map=Object.create(null),order=[],docs=[],ch=[],i;
  for(i=0;i<pm.length;i++)pidx[pm[i]]=i;
  L.forEach(function(x,i){var keep=pmap[x.id],raw,d;

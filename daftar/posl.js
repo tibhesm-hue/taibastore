@@ -1148,8 +1148,9 @@
     el.style.display = "";
     return el;
   }
-  function cached() { if (D) return; try { D = JSON.parse(localStorage.getItem("daftar-short3") || "null"); } catch (e) { } }
-  function load() { cached(); if (busy) return; busy = true; at = Date.now(); fetch("/api/short", { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) { busy = false; if (j && j.ok) { D = j; try { localStorage.setItem("daftar-short3", JSON.stringify(j)); } catch (e) { } square(); draw(); } }).catch(function () { busy = false; }); }
+  function cached() { if (D) return; try { D = JSON.parse(localStorage.getItem("daftar-short4") || "null"); } catch (e) { } }
+  function load() { cached(); if (busy) return; busy = true; at = Date.now(); fetch("/api/short", { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) { busy = false; if (j && j.ok) { D = j; try { localStorage.setItem("daftar-short4", JSON.stringify(j)); } catch (e) { } square(); draw(); } }).catch(function () { busy = false; }); }
+  window.shRL = function () { cached(); return D && D.rl; };
   function stale() { return !D || Date.now() - at > 180000; }
   function todo() { return D ? D.items.filter(function (x) { return !x.chk; }).length : 0; }
   /* owner 28 Dec: an item bought from two reps shows under both until it is ordered from one; then it leaves the other. A recently ordered line is not sent again unless a number is typed */
@@ -1248,7 +1249,9 @@
     if (S.tab === "home") { var h = document.querySelector("#sxHome button:not(.ghost)"); return h && h.dataset.sx2 === "sxHome|expiry" ? "xp" : ""; }
     return "";
   }
-  function mtCount(k) { var n = 0; try { n = k === "sk" ? skWarnN() : k === "xp" ? cwXpList().length : k === "mon" ? clCmpN() : 0; } catch (e) { } return n ? '<span class="sxB">' + (+n || 0) + "</span>" : ""; }
+  var MC = {};
+  function mtCount(k) { var o = MC[k]; if (!o || Date.now() - o.t > 4000) o = MC[k] = { t: Date.now(), h: mtCount0(k) }; return o.h; }
+  function mtCount0(k) { var n = 0; try { n = k === "sk" ? skWarnN() : k === "xp" ? cwXpList().length : k === "mon" ? clCmpN() : 0; } catch (e) { } return n ? '<span class="sxB">' + (+n || 0) + "</span>" : ""; }
   function mtButton(m, on) { return '<button type="button" class="btn sm' + (on ? "" : " ghost") + '" data-mt="' + m[0] + '">' + m[1] + mtCount(m[0]) + "</button>"; }
   function mtPaint() {
     try {
