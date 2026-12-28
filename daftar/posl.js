@@ -1203,7 +1203,15 @@
     }
     if (el.__h !== h && !(el.contains(document.activeElement) && document.activeElement.tagName === "INPUT")) { el.innerHTML = h; el.__h = h; }
   }
-  function redraw() { square(); var el = box(); if (el) { el.__h = null; if (el.contains(document.activeElement)) document.activeElement.blur(); } draw(); }
+  function redraw() { square(); var el = box(); if (el) { el.__h = null; if (el.contains(document.activeElement)) document.activeElement.blur(); } draw(); solo(); }
+  /* owner 28 Dec («وش جاب ذولي»): the card that was open before (receipt vouchers) stayed under the list. While «النواقص» is open only the squares and the list show */
+  var SOLO = document.createElement("style"); SOLO.textContent = "body .shHost>*:not(#sxV):not(#sxCl):not(#sxX):not(#shBox):not(#_a):not(#_b){display:none!important}"; document.head.appendChild(SOLO);
+  function solo() {
+    var el = document.getElementById("shBox"), h = open && ready() && cont() && el && el.style.display !== "none" ? el.parentNode : null;
+    Array.prototype.forEach.call(document.querySelectorAll(".shHost"), function (x) { if (x !== h) x.classList.remove("shHost"); });
+    if (h && !h.classList.contains("shHost")) h.classList.add("shHost");
+  }
+  setInterval(solo, 300);
   function send() {
     var to = sup, L = ofSup(to).map(function (x) { return { c: x.c, n: x.n, order: +num(want(x)) || 0 }; }).filter(function (x) { return x.order > 0; });
     var A = (D.adds || []).filter(function (a) { return a.g === to; });
