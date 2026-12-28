@@ -1773,11 +1773,11 @@ let SHORTC = null;
 const nqPackName = n => { if (/\([^)]*\+|سانتي|متر|مم(\s|$)|شاي|شاى|شمر|رول قصدير|\d\s*[*×x]\s*\d+\s*[*×x]\s*\d+\s*(?![\d\s]*(جم|غ|ج|مل|كجم|لتر|g|ml))/i.test(n)) return []; if (/\(/.test(n)) n = n.replace(/\([^)]*\)/g, " "); const s = String(n).replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/\d+(\.\d+)?\s*(كيلو|كجم|كغم|كغ|جرام|غرام|جم|غم|ج|غ|مليلتر|ملي|مل|لتر|ل|gm|kg|g|ml|l)(?![\u0621-\u064Aa-z])/gi, "W"), a = [...s.matchAll(/[*×x]\s*(\d+)|(\d+)\s*(?:حب[ةه]|قطع[ةه]|ق|كيس)?\s*[*×x](?=\s*W)/gi)].map(m => +(m[1] || m[2])); if (!a.length || a.length > 2 || a.some(x => x < 3 || x > 400)) return []; return a.length === 2 ? [a[0], a[0] * a[1]] : a; };
 /* [carton, pack] in pieces, 0 when unknown. «staff» = sizes the staff entered from invoices, newest first (the carton the rep sells); «till» = wholesale barcodes sold at the till (mostly the display pack). The item name comes last. With one till or name size only: up to 60 pieces is a pack, more is a carton */
 const nqPack = (staff, till, name) => {
-  const ok = x => x > 1 && x <= 3000 && x === Math.round(x), S = staff.filter(ok), T = till.filter(ok), nm = nqPackName(name);
-  let L = S.concat(T); if (!L.length) L = nm; else if (nm.length > 1 && nm.every(x => L.every(y => x % y === 0 || y % x === 0))) L = L.concat(nm);
+  const ok = x => x > 1 && x <= 3000 && x === Math.round(x), S = staff.filter(x => ok(x[0])), T = till.filter(ok), nm = nqPackName(name), first = S[0] || null;
+  let L = S.map(x => x[0]).concat(T), src = S.length ? ["staff", first[1], first[2]] : T.length ? ["till"] : ["name"]; if (!L.length) L = nm; else if (nm.length > 1 && nm.every(x => L.every(y => x % y === 0 || y % x === 0))) L = L.concat(nm);
   if (!L.length) return null; let big = Math.max(...L); if (L.some(x => big % x)) { L = [L[0]]; big = L[0]; }
-  const sm = L.filter(x => x < big).sort((a, b) => b - a)[0] || 0; if (sm) return [big, sm];
-  return S.includes(big) || big > 60 ? [big, 0] : [0, big];
+  const sm = L.filter(x => x < big).sort((a, b) => b - a)[0] || 0; if (sm) return { p: [big, sm], src };
+  return { p: S.some(x => x[0] === big) || big > 60 ? [big, 0] : [0, big], src };
 };
 const nqSupCat = s => /فتافيت/.test(s) ? "حلويات" : /المعتق/.test(s) ? "مواد غذائية" : /^بدر العالمية|^البدر|ربوع القمة/.test(s) ? "كماليات" : "";
 const NQ_SHORT = /كيك|كروسو|كرواس|خبز|صامولي|صمولي|توست|تورتيلا|فطير[ةه]|دونات|مفن|(^|\s)لبن(\s|$)|زبادي/, NQ_LONG = /بي?تي (كوي?كر|كروكر)|خليط|قوالب|قالب|لبان|لوتس|جيلي|أوريون|اوريون/;
@@ -1864,6 +1864,14 @@ const NQ_RMD = [
   [0.5, /عصير|نكتار|سن ?توب/], [0.5, /^(قشط|بوك قشط|لونا قشط|لونا شبيه قشط|التاج قشط|ماريتا شبيه)/], [0.5, /كريم كراميل|كاسترد|مهلبي|ساجو|قطايف|^كنافة|جيلي.*(قودي|زدني|رزاز)/], [0.5, /^دقيق|^طحين /], [0.5, /^زيت (عافي|طبخ|ذرة|ذره|دوار|نباتي)/]];
 const nqRmd = (name, now) => now < Date.parse("2027-03-01T00:00:00+03:00") && !/بسكو|ويفر|كيك|صحون|مربى|بهارات/.test(name) ? (NQ_RMD.find(x => x[1].test(String(name).trim())) || [0])[0] : 0;
 /* owner 28 Dec («ليش كذا ما يفتح الزر»): the server prepares the list every few minutes, so a tap gets the stored copy at once. A change made from the list (short_d) makes older copies invalid */
+async function shortSkip(env) { try { const r = await env.DB.prepare("SELECT data FROM docs WHERE col='shortskip' AND id='main'").first(), d = r ? JSON.parse(r.data) : {}, old = Date.now() - 14 * 864e5, q = {}; for (const k in d.q || {}) if (d.q[k].at > old) q[k] = d.q[k]; return { skip: Object.keys(d.m || {}), qe: q }; } catch (e) { return { skip: [], qe: {} }; } }
+/* ops: [field m|q, item, value | null to remove]. Each key is written alone, so two phones never overwrite each other */
+async function shortSet(env, ops) {
+  const now = Date.now(), L = ops.filter(o => /^\d{1,20}$/.test(o[1])); if (!L.length) return;
+  const q = [env.DB.prepare("INSERT OR IGNORE INTO docs (col,id,data,v,at) VALUES ('shortskip','main','{\"m\":{},\"q\":{}}',1,?)").bind(now), env.DB.prepare("UPDATE docs SET data=json_set(data,'$.q',json('{}')) WHERE col='shortskip' AND id='main' AND json_extract(data,'$.q') IS NULL")];
+  for (const [f, k, v] of L) q.push(v == null ? env.DB.prepare("UPDATE docs SET data=json_remove(data,?), v=v+1, at=? WHERE col='shortskip' AND id='main'").bind("$." + f + '."' + k + '"', now) : env.DB.prepare("UPDATE docs SET data=json_set(data,?,json(?)), v=v+1, at=? WHERE col='shortskip' AND id='main'").bind("$." + f + '."' + k + '"', JSON.stringify(v), now));
+  await env.DB.batch(q);
+}
 async function shortSave(env) { const t = Date.now(); SHORTC = null; const v = await shortData(env); await env.DB.prepare("INSERT OR REPLACE INTO meta (k,v) VALUES ('short_v',?)").bind(JSON.stringify({ t, v })).run(); return v; }
 async function shortDrop(env) { SHORTC = null; await env.DB.prepare("INSERT OR REPLACE INTO meta (k,v) VALUES ('short_d',?)").bind(String(Date.now())).run(); }
 async function shortStored(env) { try { const rs = (await env.DB.prepare("SELECT k, v FROM meta WHERE k IN ('short_v','short_d')").all()).results || [], g = k => (rs.find(r => r.k === k) || {}).v, o = JSON.parse(g("short_v") || "null"); return o && o.t > (+g("short_d") || 0) ? o : null; } catch (e) { return null; } }
@@ -1931,8 +1939,9 @@ async function shortData(env) {
     const n = byName(iname, 0.55, 0.34); if (n) return { r: nqQas(cfg, n.s) ? "" : n.s, q: n.s, lp: { s: n.s, at: n.at, n: 1 } };
     const m2 = makerOf(k, 2, 0.7); return m2 ? { r: nqQas(cfg, m2) ? "" : m2, q: m2, g: m2 } : { r: "" };
   };
-  const packU = new Map(); for (const [key, x] of Object.entries((await one("slpack", "main")).m || {})) { const c = nqNorm(key.slice(key.indexOf("|") + 1)); if (c && +(x || {}).u > 1) { const L = packU.get(c); if (L) L.push([+x.u, +x.at || 0]); else packU.set(c, [[+x.u, +x.at || 0]]); } }
-  for (const L of packU.values()) L.sort((a, b) => b[1] - a[1]);
+  const packU = new Map(); for (const [key, x] of Object.entries((await one("slpack", "main")).m || {})) { const c = nqNorm(key.slice(key.indexOf("|") + 1)); if (c && +(x || {}).u > 1) { const L = packU.get(c); const z = [+x.u, String(x.by || ""), +x.at || 0]; if (L) L.push(z); else packU.set(c, [z]); } }
+  for (const L of packU.values()) L.sort((a, b) => b[2] - a[2]);
+  const pkH = (await one("shortpk", "main")).m || {};
   const keys = new Set([...Object.keys(st), ...sales.keys()]);
   for (const k of keys) {
     if (car.has(k)) continue; const nm = names.get(k); if (!nm) continue;
@@ -1964,8 +1973,8 @@ async function shortData(env) {
     const far = qas || both || !reps.some(regular), rt = far ? nqRate(rows, left, now, Date.parse("2026-10-22T00:00:00+03:00")) : null, rm = far ? nqRmd(iname, now) : 0, extra = rm ? Math.ceil(rt.d * 30 * rm) : 0, need = rt ? rt.d * (NQ_SHORT.test(iname) && !NQ_LONG.test(iname) ? 37 : 45) + extra : 0;
     if (far ? !rt.d && !rm : !m) { if (sname) idle[sname] = (idle[sname] || 0) + 1; continue; }
     if (state === "ok" && !(left < (far ? need : m / 4)) && !(rm && !rt.d)) continue;
-    const pk = nqPack((packU.get(k) || []).map(x => x[0]), mine.map(p => +p.n), iname);
-    items.push({ c: nm[0], n: iname, pk, s: sname, qas, both, src, cat, lp, g, late, lateD: late && last.get(late) ? Math.floor((now - last.get(late)) / 864e5) : 0, sl: [...(qas || both ? [cat] : []), ...reps, ...(rm ? ["رمضان"] : [])], o: sent, left, m: rt ? Math.round(rt.d * 30) : m, days: rt && rt.d && left > 0 ? Math.floor(left / rt.d) : null, out: !!(rt && rt.out), st: state, chk, by, at, q: state === "ok" ? Math.max(0, Math.ceil((far ? need : m) - left)) : 0, rm: !!rm, rx: state === "ok" && extra ? Math.min(extra, Math.max(0, Math.ceil(need - left))) : 0 });
+    const hp = pkH[k], pk0 = hp ? { p: [hp.c || 0, hp.s || 0], src: ["hand", hp.by, hp.at] } : nqPack(packU.get(k) || [], mine.map(p => +p.n), iname), pk = pk0 && (pk0.p[0] || pk0.p[1]) ? pk0.p : null;
+    items.push({ c: nm[0], n: iname, pk, pks: pk0 ? pk0.src : null, s: sname, qas, both, src, cat, lp, g, late, lateD: late && last.get(late) ? Math.floor((now - last.get(late)) / 864e5) : 0, sl: [...(qas || both ? [cat] : []), ...reps, ...(rm ? ["رمضان"] : [])], o: sent, left, m: rt ? Math.round(rt.d * 30) : m, days: rt && rt.d && left > 0 ? Math.floor(left / rt.d) : null, out: !!(rt && rt.out), st: state, chk, by, at, q: state === "ok" ? Math.max(0, Math.ceil((far ? need : m) - left)) : 0, rm: !!rm, rx: state === "ok" && extra ? Math.min(extra, Math.max(0, Math.ceil(need - left))) : 0 });
   }
   items.sort((a, b) => b.m - a.m);
   /* the rep of every counted item (not only the short ones), so the stock screen shows the same link */
@@ -3612,21 +3621,45 @@ export default {
       }
       if (p === "/api/short" && req.method === "GET") {
         if (!me) return json({ ok: false, err: "auth" }, 401);
-        const o = await shortStored(env);
-        if (o && Date.now() - o.t < 36e5) { if (Date.now() - o.t > 420000) ctx.waitUntil(shortSave(env)); return json(Object.assign({ ok: true }, o.v)); }
-        return json(Object.assign({ ok: true }, await shortSave(env)));
+        /* the items left out of the next order are shared by every phone, so they are read fresh and not from the stored copy */
+        const sk = await shortSkip(env), o = await shortStored(env);
+        if (o && Date.now() - o.t < 36e5) { if (Date.now() - o.t > 420000) ctx.waitUntil(shortSave(env)); return json(Object.assign({ ok: true }, o.v, sk)); }
+        return json(Object.assign({ ok: true }, await shortSave(env), sk));
+      }
+      /* owner 29 Dec («ليش ما يكون بالجميع»): one item ticked or unticked, seen by all */
+      if (p === "/api/short/skip" && req.method === "POST") {
+        if (!me) return json({ ok: false, err: "auth" }, 401);
+        if (me.viewAs) return json({ ok: false, err: "view" }, 403);
+        const o = await req.json().catch(() => ({})), k = nqNorm(o.code); if (!k || k.length > 20 || typeof o.on !== "boolean") return json({ ok: false }, 400);
+        await shortSet(env, [["m", k, o.on ? Date.now() : null]]); return json(Object.assign({ ok: true }, await shortSkip(env)));
+      }
+      /* owner 29 Dec («الأصل النظام هو اللي يحدد الكمية إلا إذا عدل الكاشير»): a quantity changed by a person, seen by all until the order is sent; null gives it back to the system */
+      if (p === "/api/short/qty" && req.method === "POST") {
+        if (!me) return json({ ok: false, err: "auth" }, 401);
+        if (me.viewAs) return json({ ok: false, err: "view" }, 403);
+        const o = await req.json().catch(() => ({})), k = nqNorm(o.code), q = o.q == null ? null : Math.round(+o.q); if (!k || k.length > 20 || (q != null && !(q >= 0 && q <= 100000))) return json({ ok: false }, 400);
+        await shortSet(env, [["q", k, q == null ? null : { q, by: String(o.emp || (me.owner ? "المالك" : "الكاشير")).slice(0, 40), at: Date.now() }]]); return json(Object.assign({ ok: true }, await shortSkip(env)));
+      }
+      /* owner 29 Dec («لازم يصير فيه طريقة يعدل»): the carton / pack size corrected by hand; it wins over every other source and stays */
+      if (p === "/api/short/pack" && req.method === "POST") {
+        if (!me) return json({ ok: false, err: "auth" }, 401);
+        if (me.viewAs) return json({ ok: false, err: "view" }, 403);
+        const o = await req.json().catch(() => ({})), k = nqNorm(o.code), n = x => { x = Math.round(+x || 0); return x > 1 && x <= 5000 ? x : 0; }, c = n(o.c), s = n(o.s); if (!k || k.length > 20 || (c && s && s >= c)) return json({ ok: false, err: "size" }, 400);
+        const r = await env.DB.prepare("SELECT data FROM docs WHERE col='shortpk' AND id='main'").first(); let m = {}; try { m = JSON.parse(r.data).m || {}; } catch (e) { }
+        if (o.auto) delete m[k]; else m[k] = { c, s, by: String(o.emp || (me.owner ? "المالك" : "الكاشير")).slice(0, 40), at: Date.now() };
+        await writeDoc(env, "shortpk", "main", { m, at: Date.now() }); await shortDrop(env); return json({ ok: true, by: (m[k] || {}).by || "" });
       }
       if (p === "/api/short/cat" && req.method === "POST") {
         if (!me || !me.owner || me.viewAs) return json({ ok: false, err: "owner" }, 403);
-        const o = await req.json().catch(() => ({})), sup = String(o.sup || "").slice(0, 80), k = shNorm(o.code);
+        const o = await req.json().catch(() => ({})), sup = String(o.sup || "").slice(0, 80), k = nqNorm(o.code);
         const r = await env.DB.prepare("SELECT data FROM docs WHERE col='shortcat' AND id='main'").first(); let d = {}; try { d = JSON.parse(r.data); } catch (e) { }
         d.q = d.q || {}; d.it = d.it || {}; d.off = d.off || {}; d.rep = d.rep || {};
-        if (k && typeof o.off === "boolean") { if (o.off) d.off[k] = Date.now(); else delete d.off[k]; } else if (k && typeof o.rep === "string") { if (o.rep) d.rep[k] = { s: o.rep.slice(0, 80), at: Date.now() }; else delete d.rep[k]; } else if (sup) d.q[sup] = !!o.qas; else if (k && ["كماليات", "مواد غذائية", "حلويات"].includes(o.cat)) d.it[k] = o.cat; else return json({ ok: false }, 400);
+        if (k && typeof o.off === "boolean") { if (o.off) { d.off[k] = Date.now(); await shortSet(env, [["m", k, null]]); } else delete d.off[k]; } else if (k && typeof o.rep === "string") { if (o.rep) d.rep[k] = { s: o.rep.slice(0, 80), at: Date.now() }; else delete d.rep[k]; } else if (sup) d.q[sup] = !!o.qas; else if (k && ["كماليات", "مواد غذائية", "حلويات"].includes(o.cat)) d.it[k] = o.cat; else return json({ ok: false }, 400);
         d.at = Date.now(); await writeDoc(env, "shortcat", "main", d); await shortDrop(env); return json({ ok: true });
       }
       if (p === "/api/short/find" && req.method === "GET") {
         if (!me) return json({ ok: false, err: "auth" }, 401);
-        const words = String(url.searchParams.get("q") || "").trim().replace(/[أإآ]/g, "ا").split(/\s+/).filter(Boolean), out = [];
+        const words = String(q.get("q") || "").trim().replace(/[أإآ]/g, "ا").split(/\s+/).filter(Boolean), out = [];
         if (words.join("").length >= 2) for (const [code, w] of (await posCat(env)).by) { const n = String(w[1] || ""), h = (n + " " + code).replace(/[أإآ]/g, "ا"); if (words.every(x => h.includes(x))) { out.push({ c: String(code), n }); if (out.length >= 12) break; } }
         return json({ ok: true, items: out });
       }
@@ -3646,8 +3679,8 @@ export default {
         for (const k of Object.keys(m)) if (now - m[k].at > 30 * 864e5) delete m[k];
         const gone = Array.isArray(o.adds) ? o.adds.map(String) : [];
         if (gone.length) { const ra = await env.DB.prepare("SELECT data FROM docs WHERE col='shortadd' AND id='main'").first(); let am = {}; try { am = JSON.parse(ra.data).m || {}; } catch (e) { } for (const id of gone) delete am[id]; await writeDoc(env, "shortadd", "main", { m: am, at: now }); }
-        for (const x of L) { const k = shNorm(x && x.code); if (k && sup) m[k] = { s: sup, q: +x.qty || 0, at: now, by: String(o.emp || (me.owner ? "المالك" : "")).slice(0, 40) }; }
-        await writeDoc(env, "shortord", "main", { m, at: now }); await shortDrop(env); return json({ ok: true });
+        for (const x of L) { const k = nqNorm(x && x.code); if (k && sup) m[k] = { s: sup, q: +x.qty || 0, at: now, by: String(o.emp || (me.owner ? "المالك" : "")).slice(0, 40) }; }
+        await writeDoc(env, "shortord", "main", { m, at: now }); await shortSet(env, [...(Array.isArray(o.skipped) ? o.skipped.slice(0, 500) : []).map(c => ["m", nqNorm(c), null]), ...L.map(x => ["q", nqNorm(x && x.code), null])]); await shortDrop(env); return json({ ok: true });
       }
       if (p === "/api/short/count" && req.method === "POST") {
         if (!me) return json({ ok: false, err: "auth" }, 401);
