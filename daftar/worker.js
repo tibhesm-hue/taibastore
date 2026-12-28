@@ -1738,6 +1738,53 @@ async function posPickHtml(env, kn, kv, btn) {
 /* owner 28 Dec: warehouse work is done under the employee's own name; each one chooses his own secret number the first time */
 const EXPEMPS = ["أحمد", "عاصف", "فوزي", "محمد اليمني"];
 /* the latest invoice entry of a code decides: marked «فريش» there or not */
+/* owner 28 Dec («ابنه»): «النواقص» لكل مندوب — الباقي = آخر جرد + الوارد بالفواتير المستلمة بعده − المبيع بعده؛ والطلب يغطي شهر من سحب آخر 30 يوم */
+const nqNorm = c => String(c == null ? "" : c).replace(/\D/g, "").replace(/^0+/, "");
+let SHORTC = null;
+/* owner 28 Dec: اللي نطلبه من القصيم (البدر، ربوع القمة، واللي بدون فاتورة مندوب) يتقسّم كماليات / مواد غذائية / حلويات بالاسم؛ والمالك يصحّح أي صنف */
+const nqQas = (cfg, s) => !s || (cfg.q && s in cfg.q ? !!cfg.q[s] : /^بدر العالمية|ربوع القمة/.test(s));
+const nqCat = n => /صابون|شامبو|بلسم|مناديل|منديل|حفاض|بامبرز|بيبي جوي|ببي جوي|كلوركس|فيري|اريال|أريال|تايد|برسيل|كلين|مطهر|ديتول|داك|معجون اسنان|معجون أسنان|فرشا|كريم (?!كراميل)|لوشن|فازلين|جليسوليد|مزيل|عطر|بخور|فحم|ولاع|كبريت|بطاري|شفر|حلاق|موس |اكياس|أكياس|كيس نفايات|سفر[ةه] |قصدير|تغليف|صحون|كاسات|كاس ورق|ملاعق|اسفنج|إسفنج|ليف[ةه]|مكنس|مساح|مبيد|معطر|غسيل|منظف|فوط|قطن|اعواد|أعواد|لصق|شريط|قلم|دفتر|لعب|بالون|كور[ةه] |شاحن|سماع|كيبل|سلك/.test(n) ? "كماليات"
+  : /شوكول|شكول|شوكلا|حلو(ى|ي|يات)|حلاو[ةه] |علك|لبان|مصاص|توفي|كراميل|جلي|مارشميلو|بسكو|بسكت|ويفر|كيك|كوكيز|جالكسي|جلكسي|كيت ?كات|سنيكرز|مارس |تويكس|كندر|نوتيلا|ديري ميلك|كادبوري|مالتيزر|باونتي|سكيتلز|مينتوس|هالز|ترولي|جيلي/.test(n) ? "حلويات" : "مواد غذائية";
+async function shortData(env) {
+  if (SHORTC && Date.now() - SHORTC.t < 180000) return SHORTC.v;
+  const all = async (q, ...a) => (await env.DB.prepare(q).bind(...a).all()).results || [], now = Date.now(), m30 = now - 30 * 864e5;
+  const one = async (col, id) => { const r = await env.DB.prepare("SELECT data FROM docs WHERE col=? AND id=?").bind(col, id).first(); try { return r ? JSON.parse(r.data) : {}; } catch (e) { return {}; } };
+  const st = (await one("stock", "main")).items || {}, pairs = (await one("stockq", "car")).pairs || [];
+  const sales = new Map();
+  for (const l of await all("SELECT json_extract(j.value,'$[0]') c, SUM(json_extract(j.value,'$[3]')) n, MAX(json_extract(d.data,'$.at')) t FROM docs d, json_each(d.data,'$.lines') j WHERE d.col>='posinv/2026-11-24' AND d.col<'posinv0' GROUP BY c, CAST(json_extract(d.data,'$.at')/600000 AS INTEGER)")) { const k = nqNorm(l.c); if (!k) continue; let a = sales.get(k); if (!a) sales.set(k, a = []); a.push([+l.t, +l.n || 0]); }
+  const sold = (k, from) => (sales.get(k) || []).reduce((s, x) => x[0] > from ? s + x[1] : s, 0);
+  const led = new Map();
+  for (const r of await all("SELECT id, json_extract(data,'$.supplierId') s, json_extract(data,'$.deleted') x FROM docs WHERE col='ledger'")) if (!r.x && r.s) led.set(r.id, r.s);
+  const arr = new Map(), sup = new Map();
+  const has = new Map(), setSup = (k, s, t) => { if (!s) return; let h = has.get(k); if (!h) has.set(k, h = new Set()); h.add(s); const o = sup.get(k); if (!o || t > o[1]) sup.set(k, [s, t]); };
+  for (const r of await all("SELECT d.id, json_extract(j.value,'$.code') c, json_extract(j.value,'$.q') q, json_extract(j.value,'$.at') t FROM docs d, json_each(d.data,'$.rcLines') j WHERE d.col='ledger' AND COALESCE(json_extract(d.data,'$.deleted'),0) IN (0,'')")) { const k = nqNorm(r.c); if (!k) continue; let a = arr.get(k); if (!a) arr.set(k, a = []); a.push([+r.t || 0, +r.q || 0]); setSup(k, led.get(r.id), +r.t || 0); }
+  for (const r of await all("SELECT json_extract(j.value,'$.code') c, json_extract(d.data,'$.invId') i, d.at t FROM docs d, json_each(d.data,'$.items') j WHERE d.col='slq'")) setSup(nqNorm(r.c), led.get(r.i), +r.t || 0);
+  const sn = new Map(); for (const r of await all("SELECT id, json_extract(data,'$.name') n FROM docs WHERE col='suppliers'")) sn.set(r.id, String(r.n || "").replace(/\(.*?\)/g, "").split(" / ")[0].replace(/\s*-\s*\d+\s*$/, "").trim());
+  const cfg = await one("shortcat", "main"), adds = Object.values((await one("shortadd", "main")).m || {}), ords = (await one("shortord", "main")).m || {};
+  const cat = await posCat(env), names = new Map(); for (const [code, w] of cat.by) { const k = nqNorm(code); if (k && !names.has(k)) names.set(k, [String(code), String(w[1] || "")]); }
+  const car = new Set(pairs.map(p => nqNorm(p.cc))), items = [], idle = {};
+  const keys = new Set([...Object.keys(st), ...sales.keys()]);
+  for (const k of keys) {
+    if (car.has(k)) continue; const nm = names.get(k); if (!nm) continue;
+    const mine = pairs.filter(p => nqNorm(p.pc) === k && +p.n > 0), out = from => sold(k, from) + mine.reduce((s, p) => s + sold(nqNorm(p.cc), from) * (+p.n), 0);
+    const m = Math.round(out(m30)), v = st[k], sid = (sup.get(k) || [""])[0], sname = sn.get(sid) || "";
+    if (!m) { if (v && sname) idle[sname] = (idle[sname] || 0) + 1; continue; }
+    let left = null, state = "nc", by = "", at = 0;
+    if (v && v.qty != null) {
+      at = +v.at || 0; by = String(v.by || "");
+      left = (+v.qty || 0) + (arr.get(k) || []).reduce((s, x) => x[0] > at ? s + x[1] : s, 0) - out(at);
+      left = Math.round(left * 100) / 100; state = left < 0 ? "neg" : "ok";
+    }
+    if (state === "ok" && !(left < m / 4)) continue;
+    if (state === "nc" && m < 4) continue;
+    const chk = !!(v && v.src === "chk" && now - at < 3 * 864e5);
+    const sl = [...new Set([...(has.get(k) || [])].map(i => sn.get(i)).filter(Boolean))], o = ords[k], sent = o && now - o.at < 5 * 864e5 && !(arr.get(k) || []).some(x => x[0] > o.at) ? { s: o.s, q: o.q, at: o.at } : null;
+    const iname = String((v && v.name) || nm[1]), qas = nqQas(cfg, sname), cat = (cfg.it || {})[k] || nqCat(iname), reps = sl.filter(x => !nqQas(cfg, x));
+    items.push({ c: nm[0], n: iname, s: sname, qas, cat, sl: qas ? [cat] : (reps.length ? reps : [sname]), o: sent, left, m, st: state, chk, by, at, q: state === "ok" ? Math.max(0, Math.ceil(m - left)) : 0 });
+  }
+  items.sort((a, b) => b.m - a.m);
+  const v = { items, idle, adds }; SHORTC = { t: Date.now(), v }; return v;
+}
 async function expFresh(env, codes) {
   const list = codes.map(x => String(x || "")).filter(Boolean), out = {};
   if (!list.length) return out;
@@ -3362,6 +3409,59 @@ export default {
         await env.DB.batch([line("-o", d.from, d.fromSh, -d.amt, "إلى " + d.to + " " + d.toSh), line("-i", d.to, d.toSh, d.amt, "من " + d.from + " " + d.fromSh),
           env.DB.prepare("UPDATE docs SET data=json_set(data,'$.st','done','$.doneAt',?), at=?, v=v+1 WHERE col='cashx' AND id=?").bind(now, now, id)]);
         return json({ ok: true });
+      }
+      if (p === "/api/short" && req.method === "GET") {
+        if (!me) return json({ ok: false, err: "auth" }, 401);
+        return json(Object.assign({ ok: true }, await shortData(env)));
+      }
+      if (p === "/api/short/cat" && req.method === "POST") {
+        if (!me || !me.owner || me.viewAs) return json({ ok: false, err: "owner" }, 403);
+        const o = await req.json().catch(() => ({})), sup = String(o.sup || "").slice(0, 80), k = shNorm(o.code);
+        const r = await env.DB.prepare("SELECT data FROM docs WHERE col='shortcat' AND id='main'").first(); let d = {}; try { d = JSON.parse(r.data); } catch (e) { }
+        d.q = d.q || {}; d.it = d.it || {};
+        if (sup) d.q[sup] = !!o.qas; else if (k && ["كماليات", "مواد غذائية", "حلويات"].includes(o.cat)) d.it[k] = o.cat; else return json({ ok: false }, 400);
+        d.at = Date.now(); await writeDoc(env, "shortcat", "main", d); SHORTC = null; return json({ ok: true });
+      }
+      if (p === "/api/short/find" && req.method === "GET") {
+        if (!me) return json({ ok: false, err: "auth" }, 401);
+        const words = String(url.searchParams.get("q") || "").trim().replace(/[أإآ]/g, "ا").split(/\s+/).filter(Boolean), out = [];
+        if (words.join("").length >= 2) for (const [code, w] of (await posCat(env)).by) { const n = String(w[1] || ""), h = (n + " " + code).replace(/[أإآ]/g, "ا"); if (words.every(x => h.includes(x))) { out.push({ c: String(code), n }); if (out.length >= 12) break; } }
+        return json({ ok: true, items: out });
+      }
+      if (p === "/api/short/add" && req.method === "POST") {
+        if (!me) return json({ ok: false, err: "auth" }, 401);
+        if (me.viewAs) return json({ ok: false, err: "view" }, 403);
+        const o = await req.json().catch(() => ({})), now = Date.now(), name = String(o.n || "").trim().slice(0, 100), g = String(o.g || "").slice(0, 80), qty = Math.min(10000, +o.q || 0);
+        const r = await env.DB.prepare("SELECT data FROM docs WHERE col='shortadd' AND id='main'").first(); let m = {}; try { m = JSON.parse(r.data).m || {}; } catch (e) { }
+        if (o.del) delete m[String(o.del)]; else { if (!name || !g || !(qty > 0)) return json({ ok: false }, 400); const id = "a" + now.toString(36); m[id] = { id, g, c: String(o.c || "").slice(0, 30), n: name, q: qty, by: String(o.emp || (me.owner ? "المالك" : "")).slice(0, 40), at: now }; }
+        await writeDoc(env, "shortadd", "main", { m, at: now }); SHORTC = null; return json({ ok: true });
+      }
+      if (p === "/api/short/sent" && req.method === "POST") {
+        if (!me) return json({ ok: false, err: "auth" }, 401);
+        if (me.viewAs) return json({ ok: false, err: "view" }, 403);
+        const o = await req.json().catch(() => ({})), sup = String(o.sup || "").slice(0, 80), now = Date.now(), L = Array.isArray(o.items) ? o.items.slice(0, 300) : [];
+        const r = await env.DB.prepare("SELECT data FROM docs WHERE col='shortord' AND id='main'").first(); let m = {}; try { m = JSON.parse(r.data).m || {}; } catch (e) { }
+        for (const k of Object.keys(m)) if (now - m[k].at > 30 * 864e5) delete m[k];
+        const gone = Array.isArray(o.adds) ? o.adds.map(String) : [];
+        if (gone.length) { const ra = await env.DB.prepare("SELECT data FROM docs WHERE col='shortadd' AND id='main'").first(); let am = {}; try { am = JSON.parse(ra.data).m || {}; } catch (e) { } for (const id of gone) delete am[id]; await writeDoc(env, "shortadd", "main", { m: am, at: now }); }
+        for (const x of L) { const k = shNorm(x && x.code); if (k && sup) m[k] = { s: sup, q: +x.qty || 0, at: now, by: String(o.emp || (me.owner ? "المالك" : "")).slice(0, 40) }; }
+        await writeDoc(env, "shortord", "main", { m, at: now }); SHORTC = null; return json({ ok: true });
+      }
+      if (p === "/api/short/count" && req.method === "POST") {
+        if (!me) return json({ ok: false, err: "auth" }, 401);
+        if (me.viewAs) return json({ ok: false, err: "view" }, 403);
+        const o = await req.json().catch(() => ({})), now = Date.now(), qty = Math.round((+o.qty) * 1000) / 1000, k = nqNorm(o.code);
+        if (!k || k.length > 20 || !(qty >= 0) || qty > 100000 || String(o.qty).trim() === "") return json({ ok: false, err: "qty" }, 400);
+        let who = "المالك"; if (!me.owner) { const x = await expWho(env, o); if (!x.ok) return json({ ok: false, err: x.err }, 403); who = x.emp; }
+        const it = (await shortData(env)).items.find(x => nqNorm(x.c) === k); if (!it) return json({ ok: false, err: "none" }, 404);
+        const differs = it.left != null && Math.abs(qty - it.left) > 0.001, why = String(o.why || "").trim().slice(0, 80);
+        if (differs && !why) return json({ ok: false, err: "why" }, 400);
+        const row = await env.DB.prepare("SELECT json_extract(data,?) x FROM docs WHERE col='stock' AND id='main'").bind('$.items."' + k + '"').first();
+        let old = {}; try { if (row && row.x) old = JSON.parse(row.x); } catch (e) { }
+        const rec = Object.assign({}, old, { qty, at: now, by: "مجرود (" + who + ")", name: old.name || it.n, src: "chk", pend: false });
+        await env.DB.prepare("UPDATE docs SET data=json_set(data,?,json(?),'$.at',?), at=?, v=v+1 WHERE col='stock' AND id='main'").bind('$.items."' + k + '"', JSON.stringify(rec), now, now).run();
+        await writeDoc(env, "shortchk", "sc" + now.toString(36) + "-" + k, { code: it.c, name: it.n, before: it.left, after: qty, why: it.st === "nc" ? "ما كان مجرود" : (differs ? why : "مطابق"), by: who, at: now });
+        SHORTC = null; return json({ ok: true, by: who });
       }
       if (p === "/api/exp/costs" && req.method === "POST") {
         if (!me) return json({ ok: false }, 401);
