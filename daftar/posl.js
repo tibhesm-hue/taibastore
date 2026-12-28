@@ -1122,7 +1122,7 @@
 
 /* owner 28 Dec («ابنه»): «النواقص» في الأصناف — كل مندوب ونواقصه، والعامل يتأكد من الرف ويكتب السبب فيصير الصنف «مجرود»، وإرسال الطلب للمندوب صورة وتحتها كتابة */
 (function () {
-  var D = null, open = false, sup = "", CATS = ["كماليات", "مواد غذائية", "حلويات"], FD = { t: "", q: "", r: [] }, ft = 0, ed = "", at = 0, busy = false, Q = {}, F = { qty: "", why: "" };
+  var D = null, open = false, sup = "", pick = false, CATS = ["كماليات", "مواد غذائية", "حلويات"], FD = { t: "", q: "", r: [] }, ft = 0, ed = "", at = 0, busy = false, Q = {}, F = { qty: "", why: "" };
   var WHY = ["بضاعة وصلت وما انسجلت", "غلط في الجرد", "تالف أو ضايع", "من البرنامج"];
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function num(s) { return String(s == null ? "" : s).replace(/[٠-٩]/g, function (d) { return "٠١٢٣٤٥٦٧٨٩".indexOf(d); }).replace(/٫/g, ".").replace(/[^0-9.]/g, ""); }
@@ -1155,13 +1155,12 @@
   function day(t) { var d = new Date(t); return d.getDate() + "/" + (d.getMonth() + 1); }
   function status(x) {
     if (x.chk) return '<span style="color:#2e7d32">✓ ' + esc(x.by) + " " + day(x.at) + "</span>";
-    if (x.st === "nc") return '<span style="color:#b71c1c">ما انجرد</span>';
     if (x.st === "neg") return '<span style="color:#b71c1c">المبيع أكثر من المسجّل — تأكد من الرف</span>';
     return '<span style="color:#8a6d00">باقي حسب النظام ' + x.left + " — تأكد من الرف</span>";
   }
   function row(x) {
     var q = want(x), other = x.sl.filter(function (s) { return s !== sup; });
-    var h = '<div style="padding:8px 0;border-top:1px solid #eee"><div style="display:flex;gap:8px;align-items:center"><div style="flex:1;min-width:0"><b>' + esc(x.n) + "</b>" + (x.o ? '<div class="small" style="color:#1565c0">انطلب ' + x.o.q + " يوم " + day(x.o.at) + "</div>" : "") + (other.length ? '<div class="small muted">يجي كمان من: ' + esc(other.join("، ")) + "</div>" : "") + (S.owner && x.qas && ed === x.c ? '<div>' + CATS.map(function (c) { return '<button type="button" class="btn sm' + (x.cat === c ? "" : " ghost") + '" data-shic="' + esc(c) + '" data-shc="' + esc(x.c) + '" style="margin:2px 0 2px 4px">' + c + "</button>"; }).join("") + "</div>" : "") + '<div class="small">' + (x.chk ? "باقي " + x.left + " · " : "") + "يمشي " + x.m + " بالشهر</div><div class=\"small\">" + status(x) + '</div></div><input inputmode="decimal" data-shq="' + esc(x.c) + '" value="' + esc(q) + '" placeholder="الطلب" aria-label="الطلب" style="width:70px;height:40px;text-align:center;font-size:16px;border:1px solid #ccc;border-radius:8px"><button type="button" class="btn sm" data-shed="' + esc(x.c) + '">الرف</button></div>';
+    var h = '<div style="padding:8px 0;border-top:1px solid #eee"><div style="display:flex;gap:8px;align-items:center"><div style="flex:1;min-width:0"><b>' + esc(x.n) + "</b>" + (x.o ? '<div class="small" style="color:#1565c0">انطلب ' + x.o.q + " يوم " + day(x.o.at) + "</div>" : "") + (x.late ? '<div class="small muted">مندوبها ' + esc(x.late) + (x.lateD ? " ما جا من " + x.lateD + " يوم" : " ما له فاتورة") + "</div>" : "") + (other.length ? '<div class="small muted">يجي كمان من: ' + esc(other.join("، ")) + "</div>" : "") + (S.owner && x.qas && ed === x.c ? '<div>' + CATS.map(function (c) { return '<button type="button" class="btn sm' + (x.cat === c ? "" : " ghost") + '" data-shic="' + esc(c) + '" data-shc="' + esc(x.c) + '" style="margin:2px 0 2px 4px">' + c + "</button>"; }).join("") + "</div>" : "") + '<div class="small">' + (x.chk ? "باقي " + x.left + " · " : "") + "يمشي " + x.m + " بالشهر</div><div class=\"small\">" + status(x) + '</div></div><input inputmode="decimal" data-shq="' + esc(x.c) + '" value="' + esc(q) + '" placeholder="الطلب" aria-label="الطلب" style="width:70px;height:40px;text-align:center;font-size:16px;border:1px solid #ccc;border-radius:8px"><button type="button" class="btn sm" data-shed="' + esc(x.c) + '">الرف</button></div>';
     if (ed === x.c) {
       var diff = x.left != null && F.qty !== "" && Math.abs(+F.qty - x.left) > 0.001;
       h += '<div style="margin-top:6px;padding:8px;background:#f5f5f5;border-radius:10px"><div style="display:flex;gap:6px;align-items:center"><span class="small">كم في المحل؟</span><input inputmode="decimal" data-shn="1" value="' + esc(F.qty) + '" style="width:90px;height:40px;text-align:center;font-size:18px;border:2px solid #888;border-radius:8px"><button type="button" class="btn sm" data-shok="' + esc(x.c) + '">حفظ</button></div><div data-shwhy="1" style="' + (diff ? "" : "display:none;") + 'margin-top:6px"><div class="small">السبب:</div>' + WHY.map(function (w) { return '<button type="button" class="btn sm' + (F.why === w ? "" : " ghost") + '" data-shw="' + esc(w) + '" style="margin:3px 0 0 4px">' + w + "</button>"; }).join("") + "</div></div>";
@@ -1189,6 +1188,7 @@
         if (!sup) h += '<div class="small muted" style="margin-top:8px">اضغط على قسم أو مندوب.</div>';
         else {
           if (S.owner && CATS.indexOf(sup) < 0) h += '<div style="margin-top:8px"><button type="button" class="btn sm ghost" data-shq5="1">' + esc(sup) + " نطلبه من القصيم</button></div>";
+          if (S.owner && CATS.indexOf(sup) >= 0) h += '<div style="margin-top:8px"><div class="small muted">مناديب القصيم (اضغط للإزالة):</div>' + (D.qreps || []).map(function (s) { return '<button type="button" class="btn sm ghost" data-shunq="' + esc(s) + '" style="margin:3px 0 0 4px">' + esc(s) + " ✕</button>"; }).join("") + '<button type="button" class="btn sm" data-shaddq="1" style="margin:3px 0 0 4px">+ مندوب</button>' + (pick ? '<div style="max-height:170px;overflow:auto;margin-top:4px">' + (D.reps || []).map(function (s) { return '<button type="button" class="btn sm ghost" data-shmkq="' + esc(s) + '" style="margin:3px 0 0 4px">' + esc(s) + "</button>"; }).join("") + "</div>" : "") + "</div>";
           h += ofSup(sup).map(row).join("");
           h += (D.adds || []).filter(function (a) { return a.g === sup; }).map(function (a) { return '<div style="display:flex;gap:8px;align-items:center;padding:8px 0;border-top:1px solid #eee"><div style="flex:1;min-width:0"><b>' + esc(a.n) + '</b><div class="small muted">إضافة ' + esc(a.by) + " " + day(a.at) + '</div></div><b>' + a.q + '</b><button type="button" class="btn sm ghost" data-shdel="' + a.id + '">حذف</button></div>'; }).join("");
           h += '<div style="margin-top:8px;padding:8px;background:#f5f5f5;border-radius:10px"><div class="small">إضافة صنف:</div><div style="display:flex;gap:6px"><input data-shf="1" value="' + esc(FD.t) + '" placeholder="ابحث أو اكتب اسم الصنف" style="flex:1;min-width:0;height:40px;font-size:16px;border:1px solid #ccc;border-radius:8px;padding:0 8px"><input inputmode="decimal" data-shfq="1" value="' + esc(FD.q) + '" placeholder="العدد" style="width:64px;height:40px;text-align:center;font-size:16px;border:1px solid #ccc;border-radius:8px"></div><div data-shfr="1">' + found() + "</div></div>";
@@ -1234,6 +1234,9 @@
     var cfg = function (o) { fetch("/api/short/cat", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(o) }).then(function (r) { if (!r.ok) return say("ما انحفظ التصنيف"); ed = ""; load(); }).catch(function () { say("ما انحفظ التصنيف — تأكد من النت"); }); };
     if (b = t.closest("[data-shic]")) { cfg({ code: b.getAttribute("data-shc"), cat: b.getAttribute("data-shic") }); return; }
     if (t.closest("[data-shq5]")) { cfg({ sup: sup, qas: true }); sup = ""; redraw(); return; }
+    if (b = t.closest("[data-shunq]")) { cfg({ sup: b.getAttribute("data-shunq"), qas: false }); return; }
+    if (t.closest("[data-shaddq]")) { pick = !pick; redraw(); return; }
+    if (b = t.closest("[data-shmkq]")) { pick = false; cfg({ sup: b.getAttribute("data-shmkq"), qas: true }); redraw(); return; }
     if (b = t.closest("[data-shok]")) {
       var code = b.getAttribute("data-shok"), x = D.items.find(function (i) { return i.c === code; }); if (!x) return;
       if (F.qty === "") return say("اكتب العدد");

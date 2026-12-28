@@ -1750,7 +1750,7 @@ const EXPEMPS = ["أحمد", "عاصف", "فوزي", "محمد اليمني"];
 const nqNorm = c => String(c == null ? "" : c).replace(/\D/g, "").replace(/^0+/, "");
 let SHORTC = null;
 /* owner 28 Dec: اللي نطلبه من القصيم (البدر، ربوع القمة، واللي بدون فاتورة مندوب) يتقسّم كماليات / مواد غذائية / حلويات بالاسم؛ والمالك يصحّح أي صنف */
-const nqQas = (cfg, s) => !s || (cfg.q && s in cfg.q ? !!cfg.q[s] : /^بدر العالمية|ربوع القمة/.test(s));
+const nqQas = (cfg, s) => !s || (cfg.q && s in cfg.q ? !!cfg.q[s] : /المعتق|فتافيت|^بدر العالمية|ربوع القمة/.test(s));
 const nqCat = n => /[اأآ]يس *كريم|حليب|بطاطس/.test(n) ? "مواد غذائية" : /حلاو[ةه] قطن|جيلي/.test(n) ? "حلويات" : /صابون|شامبو|بلسم|مناديل|منديل|حفاض|بامبرز|بيبي جوي|ببي جوي|كلوركس|فيري|اريال|أريال|تايد|برسيل|كلين|مطهر|ديتول|داك|معجون اسنان|معجون أسنان|فرشا|كريم (?!كراميل)|لوشن|فازلين|جليسوليد|مزيل|عطر|بخور|فحم|ولاع|كبريت|بطاري|شفر|حلاق|موس |اكياس|أكياس|كيس نفايات|سفر[ةه] |قصدير|تغليف|صحون|كاسات|كاس ورق|ملاعق|اسفنج|إسفنج|ليف[ةه]|مكنس|مساح|مبيد|معطر|غسيل|منظف|فوط|قطن|اعواد|أعواد|لصق|شريط|قلم|دفتر|لعب|بالون|كور[ةه] |شاحن|سماع|كيبل|سلك/.test(n) ? "كماليات"
   : /شوكول|شكول|شوكلا|حلو(ى|ي|يات)|حلاو[ةه] |علك|لبان|مصاص|توفي|كراميل|جلي|مارشميلو|بسكو|بسكت|ويفر|كيك|كوكيز|جالكسي|جلكسي|كي?ت ?كات|سنيكرز|مارس |تويكس|كندر|نوتيلا|ديري ميلك|كادبوري|مالتيزر|باونتي|سكيتلز|مينتوس|هالز|ترولي|جيلي/.test(n) ? "حلويات" : "مواد غذائية";
 async function shortData(env) {
@@ -1761,22 +1761,28 @@ async function shortData(env) {
   const sales = new Map();
   for (const l of await all("SELECT json_extract(j.value,'$[0]') c, SUM(json_extract(j.value,'$[3]')) n, MAX(json_extract(d.data,'$.at')) t FROM docs d, json_each(d.data,'$.lines') j WHERE d.col>='posinv/2026-11-24' AND d.col<'posinv0' GROUP BY c, CAST(json_extract(d.data,'$.at')/600000 AS INTEGER)")) { const k = nqNorm(l.c); if (!k) continue; let a = sales.get(k); if (!a) sales.set(k, a = []); a.push([+l.t, +l.n || 0]); }
   const sold = (k, from) => (sales.get(k) || []).reduce((s, x) => x[0] > from ? s + x[1] : s, 0);
-  const led = new Map();
-  for (const r of await all("SELECT id, json_extract(data,'$.supplierId') s, json_extract(data,'$.deleted') x FROM docs WHERE col='ledger'")) if (!r.x && r.s) led.set(r.id, r.s);
+  const led = new Map(), seen = new Map();
+  for (const r of await all("SELECT id, json_extract(data,'$.supplierId') s, json_extract(data,'$.deleted') x, json_extract(data,'$.type') ty, json_extract(data,'$.at') a FROM docs WHERE col='ledger'")) if (!r.x && r.s) { led.set(r.id, r.s); if (r.ty === "invoice" && +r.a > (seen.get(r.s) || 0)) seen.set(r.s, +r.a); }
   const arr = new Map(), sup = new Map();
   const has = new Map(), setSup = (k, s, t) => { if (!s) return; let h = has.get(k); if (!h) has.set(k, h = new Set()); h.add(s); const o = sup.get(k); if (!o || t > o[1]) sup.set(k, [s, t]); };
   for (const r of await all("SELECT d.id, json_extract(j.value,'$.code') c, json_extract(j.value,'$.q') q, json_extract(j.value,'$.at') t FROM docs d, json_each(d.data,'$.rcLines') j WHERE d.col='ledger' AND COALESCE(json_extract(d.data,'$.deleted'),0) IN (0,'')")) { const k = nqNorm(r.c); if (!k) continue; let a = arr.get(k); if (!a) arr.set(k, a = []); a.push([+r.t || 0, +r.q || 0]); setSup(k, led.get(r.id), +r.t || 0); }
   for (const r of await all("SELECT json_extract(j.value,'$.code') c, json_extract(d.data,'$.invId') i, d.at t FROM docs d, json_each(d.data,'$.items') j WHERE d.col='slq'")) setSup(nqNorm(r.c), led.get(r.i), +r.t || 0);
   const sn = new Map(); for (const r of await all("SELECT id, json_extract(data,'$.name') n FROM docs WHERE col='suppliers'")) sn.set(r.id, String(r.n || "").replace(/\(.*?\)/g, "").split(" / ")[0].replace(/\s*-\s*\d+\s*$/, "").trim());
   const cfg = await one("shortcat", "main"), adds = Object.values((await one("shortadd", "main")).m || {}), ords = (await one("shortord", "main")).m || {};
+  const last = new Map(); for (const [id, t] of seen) { const n = sn.get(id); if (n && t > (last.get(n) || 0)) last.set(n, t); }
+  /* owner 28 Dec: اللي ما لها مندوب أو مندوبها ما يجي بشكل متكرر (ما له فاتورة من 14 يوم) تنزل مع القصيم */
+  const regular = n => now - (last.get(n) || 0) < 14 * 864e5;
   const cat = await posCat(env), names = new Map(); for (const [code, w] of cat.by) { const k = nqNorm(code); if (k && !names.has(k)) names.set(k, [String(code), String(w[1] || "")]); }
   const car = new Set(pairs.map(p => nqNorm(p.cc))), items = [], idle = {};
   const keys = new Set([...Object.keys(st), ...sales.keys()]);
   for (const k of keys) {
     if (car.has(k)) continue; const nm = names.get(k); if (!nm) continue;
     const mine = pairs.filter(p => nqNorm(p.pc) === k && +p.n > 0), out = from => sold(k, from) + mine.reduce((s, p) => s + sold(nqNorm(p.cc), from) * (+p.n), 0);
-    const m = Math.round(out(m30)), v = st[k], sid = (sup.get(k) || [""])[0], sname = sn.get(sid) || "";
-    if (!m) { if (v && sname) idle[sname] = (idle[sname] || 0) + 1; continue; }
+    const m = Math.round(out(m30)), v = st[k];
+    /* owner 28 Dec («اللي ما جردت لا تتعرض لها»): shortages only for items the jard (or a shelf check here) has counted */
+    if (!v || v.qty == null || !(v.jd || v.src === "jard" || v.src === "chk")) continue;
+    const sid = (sup.get(k) || [""])[0], sname = sn.get(sid) || "";
+    if (!m) { if (sname) idle[sname] = (idle[sname] || 0) + 1; continue; }
     let left = null, state = "nc", by = "", at = 0;
     if (v && v.qty != null) {
       at = +v.at || 0; by = String(v.by || "");
@@ -1784,14 +1790,14 @@ async function shortData(env) {
       left = Math.round(left * 100) / 100; state = left < 0 ? "neg" : "ok";
     }
     if (state === "ok" && !(left < m / 4)) continue;
-    if (state === "nc" && m < 4) continue;
     const chk = !!(v && v.src === "chk" && now - at < 3 * 864e5);
     const sl = [...new Set([...(has.get(k) || [])].map(i => sn.get(i)).filter(Boolean))], o = ords[k], sent = o && now - o.at < 5 * 864e5 && !(arr.get(k) || []).some(x => x[0] > o.at) ? { s: o.s, q: o.q, at: o.at } : null;
-    const iname = String((v && v.name) || nm[1]), qas = nqQas(cfg, sname), cat = (cfg.it || {})[k] || nqCat(iname), reps = sl.filter(x => !nqQas(cfg, x));
-    items.push({ c: nm[0], n: iname, s: sname, qas, cat, sl: qas ? [cat] : (reps.length ? reps : [sname]), o: sent, left, m, st: state, chk, by, at, q: state === "ok" ? Math.max(0, Math.ceil(m - left)) : 0 });
+    const iname = String((v && v.name) || nm[1]), local = sl.filter(x => !nqQas(cfg, x)), reps = local.filter(regular), qas = !reps.length, cat = (cfg.it || {})[k] || nqCat(iname), late = qas && local.length ? local[0] : "";
+    items.push({ c: nm[0], n: iname, s: sname, qas, cat, late, lateD: late && last.get(late) ? Math.floor((now - last.get(late)) / 864e5) : 0, sl: qas ? [cat] : reps, o: sent, left, m, st: state, chk, by, at, q: state === "ok" ? Math.max(0, Math.ceil(m - left)) : 0 });
   }
   items.sort((a, b) => b.m - a.m);
-  const v = { items, idle, adds }; SHORTC = { t: Date.now(), v }; return v;
+  const all_ = [...new Set([...sup.values()].map(x => sn.get(x[0])).filter(Boolean))].sort();
+  const v = { items, idle, adds, qreps: all_.filter(n => nqQas(cfg, n)), reps: all_.filter(n => !nqQas(cfg, n)) }; SHORTC = { t: Date.now(), v }; return v;
 }
 async function expFresh(env, codes) {
   const list = codes.map(x => String(x || "")).filter(Boolean), out = {};
