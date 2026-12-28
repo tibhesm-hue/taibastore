@@ -264,6 +264,14 @@ async function dbOp(env, u, o) {
     const ce = await env.DB.prepare("SELECT data FROM docs WHERE col=? AND id=?").bind(d.col, d.id).first();
     if (ce) { let ex = {}; try { ex = JSON.parse(ce.data) || {}; } catch (e) { } for (const k of CL_KEYS) { if (ex[k] != null && (o.data[k] == null || Math.abs((+o.data[k] || 0) - (+ex[k] || 0)) > 0.005)) throw new Error("permission_denied"); } }
   }
+  /* 28 Dec («ما تخلي أحد يضيف فاتورة وهو ما فتح الصندوق»): a cashier's new invoice or drawer entry needs his POS register open at the moment he made it, and it is booked on THAT register's drawer (عاصف توصيل is never booked on مبيعات) */
+  if (op === "set" && !u.owner && isObj(o.data) && o.data.cashier && !o.data.ownerOnly && (d.col === "ledger" || (o.data.drawer === true && /^months\/\d{4}-\d{2}\/(expenses|receipts)$/.test(d.col)))) {
+    if (!(await env.DB.prepare("SELECT 1 x FROM docs WHERE col=? AND id=?").bind(d.col, d.id).first())) {
+      const br = await regOf(env, o.data.cashier, +o.data.at || Date.now());
+      if (!br.length) throw new Error("permission_denied");
+      const want = o.data.shift === "توصيل" ? "del" : "shop"; if (o.data.shift && !br.includes(want)) o.data.shift = br[0] === "del" ? "توصيل" : "مبيعات";
+    }
+  }
   if (op === "set") { if (!isObj(o.data)) throw new Error("invalid_argument"); const lt = await lateInvTo(env, d.col, d.id, o.data); if (lt) o.data.closingId = lt.id; const at0 = await writeDoc(env, d.col, d.id, o.data); if (lt) await lateInvApply(env, lt, o.data, d.id, u); if (d.col === "slq" && !u.owner) { try { await slqAutoOk(env, d.id, o.data); } catch (e) { } } if (d.col === "slq") { try { await carPair(env, o.data); } catch (e) { } } if (/^months\/\d{4}-\d{2}\/closings$/.test(d.col)) { try { await shRecHeal(env, o.data, d.id, u); } catch (e) { } } return { at: at0 }; }
   if (op === "update") {
     const r = await env.DB.prepare("SELECT data FROM docs WHERE col=? AND id=?").bind(d.col, d.id).first();
@@ -1331,6 +1339,8 @@ document.addEventListener('click',function(e){try{var t=e.target;if(!t||!t.close
   for (const [x, y] of PPA) { if (html.split(x).length !== 2) APPMISS.push("pp:" + x.slice(0, 60)); else html = html.replace(x, () => y); } }
   /* owner 25 Dec («ابنه ولا يحتاج يجي عندي»): a «تعديل التاريخ» button on every line of صلاحية المنتجات, for the cashier and the owner — day / month / year, saved at once; the old date stays on the record (expWas) and nothing is sent to the owner */
   { const XE = [
+["async function addTo(colPath,data){", "async function addTo(colPath,data){if(!S.owner&&data&&data.cashier&&!data.ownerOnly&&(colPath==='ledger'||data.drawer===true)&&typeof regOpen==='function'){const ro=await regOpen(data.cashier,data.shift);if(!ro.ok&&/مقفل/.test(ro.msg)){toast(ro.msg);throw new Error('reg')}}"],
+["if(!S.owner&&cashier!==OWN&&(pay==='نقد'||(pay==='آجل جزئي'&&partPay==='نقد')||isRet)){", "if(!S.owner&&cashier!==OWN){"],
     ["(x.removed?'':'<button class=\"btn sm\" type=\"button\" data-xrm=\"'+esc(x.id)+'\">✓ سُحب/بيع</button>')+", "(x.removed?'':'<button class=\"btn sm\" type=\"button\" data-xrm=\"'+esc(x.id)+'\">سُحب</button>')+(x.removed?'':'<button class=\"btn sm ghost\" type=\"button\" data-xed=\"'+esc(x.id)+'\">تعديل التاريخ</button>')+(x.removed&&!x.taken&&x.jardOut!==undefined?'<button class=\"btn sm\" type=\"button\" data-xtk=\"'+esc(x.id)+'\">استلام التبديل</button>':'')+"],
     ["+'</li>'}).join(''):'<li class=\"empty\">'+(S.xf==='soon'", "+(S.xEd===x.id?xEdHTML(x):'')+(S.xOut&&S.xOut.id===x.id?xOutHTML(x):'')+(S.xTk&&S.xTk.id===x.id?xTkHTML(x):'')+'</li>'}).join(''):'<li class=\"empty\">'+(S.xf==='soon'"],
     ["function xAlertOnce(){", `function xEdHTML(x){const v=S.xEdV||{},inp=(k,p,w)=>'<input data-xedf="'+k+'" inputmode="numeric" maxlength="'+(k==='y'?4:2)+'" placeholder="'+p+'" value="'+esc(v[k]||'')+'" style="width:'+w+'px;height:40px;text-align:center;font-size:16px;border:2px solid var(--brand,#1d4d3a);border-radius:8px">';return '<div style="flex-basis:100%;display:flex;gap:6px;align-items:center;margin-top:8px"><span class="small muted">التاريخ الصحيح:</span>'+inp('d','يوم',54)+inp('m','شهر',54)+inp('y','سنة',76)+'<button class="btn sm" type="button" data-xedsave="'+esc(x.id)+'">حفظ</button><button class="btn sm ghost" type="button" data-xedx="1">إلغاء</button></div>'}
@@ -1713,6 +1723,10 @@ async function posPickHtml(env, kn, kv, btn) {
 
 /* 24 Dec («أي خطأ صحّح»): a drawer payment entered on a LATER day than its own date, for a shift of that date the same cashier already closed, belongs to THAT closing (it is the cash he paid that day) — not to the one open now, where it showed as a big surplus while the earlier closing kept a matching shortage. The doc is tied to that closing as it is saved, so every screen sees it already linked. */
 /* 28 Dec («ليش رجعت المشكلة»): a delivery shift runs past midnight, so a closing saved at 00:00 carries the NEXT day's date. Matching by the closing's date pulled today's invoices into LAST night's closing. «Late» now means: dated before the day the shift it was typed in had opened; and the target is the closing whose shift OPENED on that date. */
+async function regOf(env, who, at) {
+  const r = (await env.DB.prepare("SELECT json_extract(data,'$.br') br FROM docs WHERE col='posshift' AND json_extract(data,'$.u') LIKE ? AND json_extract(data,'$.openAt')<=? AND (json_extract(data,'$.closeAt') IS NULL OR json_extract(data,'$.closeAt')>=?) ORDER BY json_extract(data,'$.openAt') DESC").bind(String(who) + " %", at + 120000, at - 120000).all()).results || [];
+  return r.map(x => x.br);
+}
 async function lateInvFind(env, data) {
   const dt = String(data.date || ""), at = +data.at || Date.now(), br = data.shift === "توصيل" ? "del" : "shop";
   const cur = await env.DB.prepare("SELECT json_extract(data,'$.openAt') o FROM docs WHERE col='posshift' AND json_extract(data,'$.br')=? AND json_extract(data,'$.u') LIKE ? AND json_extract(data,'$.openAt')<=? AND (json_extract(data,'$.closeAt') IS NULL OR json_extract(data,'$.closeAt')>=?) ORDER BY o DESC LIMIT 1").bind(br, String(data.cashier) + " %", at, at).first();
