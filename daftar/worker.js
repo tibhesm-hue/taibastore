@@ -1807,14 +1807,14 @@ async function shortData(env) {
   for (const l of await all("SELECT json_extract(j.value,'$[0]') c, json_extract(j.value,'$[2]') p, SUM(json_extract(j.value,'$[3]')) n, MAX(json_extract(d.data,'$.at')) t FROM docs d, json_each(d.data,'$.lines') j WHERE d.col>='posinv/2026-11-24' AND d.col<'posinv0' GROUP BY c, p, CAST(json_extract(d.data,'$.at')/600000 AS INTEGER)")) { const k = fix(l.c, l.p); if (!k) continue; let a = sales.get(k); if (!a) sales.set(k, a = []); a.push([+l.t, +l.n || 0]); }
   for (const [c, t, q, p] of await slOld(env)) { const k = fix(c, p); let a = sales.get(k); if (!a) sales.set(k, a = []); a.push([t, q]); }
   const sold = (k, from) => (sales.get(k) || []).reduce((s, x) => x[0] > from ? s + x[1] : s, 0);
-  const led = new Map(), seen = new Map();
-  for (const r of await all("SELECT id, json_extract(data,'$.supplierId') s, json_extract(data,'$.deleted') x, json_extract(data,'$.type') ty, json_extract(data,'$.at') a FROM docs WHERE col='ledger'")) if (!r.x && r.s) { led.set(r.id, r.s); if (r.ty === "invoice" && +r.a > (seen.get(r.s) || 0)) seen.set(r.s, +r.a); }
+  const led = new Map(), seen = new Map(), ledAt = new Map();
+  for (const r of await all("SELECT id, json_extract(data,'$.supplierId') s, json_extract(data,'$.deleted') x, json_extract(data,'$.type') ty, json_extract(data,'$.at') a FROM docs WHERE col='ledger'")) if (!r.x && r.s) { led.set(r.id, r.s); ledAt.set(r.id, +r.a || 0); if (r.ty === "invoice" && +r.a > (seen.get(r.s) || 0)) seen.set(r.s, +r.a); }
   const arr = new Map(), sup = new Map();
   const has = new Map(), setSup = (k, s, t) => { if (!s) return; let h = has.get(k); if (!h) has.set(k, h = new Set()); h.add(s); const o = sup.get(k); if (!o || t > o[1]) sup.set(k, [s, t]); };
   /* a received line saved without a barcode: the price request of the same invoice line knows it (only when it names exactly one piece barcode) */
   const byLine = new Map(); for (const r of await all("SELECT json_extract(d.data,'$.invId') i, json_extract(j.value,'$.line') ln, json_extract(j.value,'$.code') c, json_extract(j.value,'$.carton') car FROM docs d, json_each(d.data,'$.items') j WHERE d.col='slq' AND COALESCE(json_extract(d.data,'$.status'),'') NOT IN ('rejected','cancelled')")) { if (!r.c || !r.ln || r.car) continue; const key = r.i + "|" + (r.ln - 1); let z = byLine.get(key); if (!z) byLine.set(key, z = new Set()); z.add(String(r.c)); }
-  for (const r of await all("SELECT d.id, json_extract(j.value,'$.i') i, json_extract(j.value,'$.code') c, json_extract(j.value,'$.q') q, json_extract(j.value,'$.at') t FROM docs d, json_each(d.data,'$.rcLines') j WHERE d.col='ledger' AND COALESCE(json_extract(d.data,'$.deleted'),0) IN (0,'')")) { const z = byLine.get(r.id + "|" + r.i), k = nqNorm(r.c || (z && z.size === 1 ? [...z][0] : "")); if (!k) continue; let a = arr.get(k); if (!a) arr.set(k, a = []); a.push([+r.t || 0, +r.q || 0]); setSup(k, led.get(r.id), +r.t || 0); }
-  for (const r of await all("SELECT json_extract(j.value,'$.code') c, json_extract(d.data,'$.invId') i, d.at t FROM docs d, json_each(d.data,'$.items') j WHERE d.col='slq'")) setSup(nqNorm(r.c), led.get(r.i), +r.t || 0);
+  for (const r of await all("SELECT d.id, json_extract(j.value,'$.i') i, json_extract(j.value,'$.code') c, json_extract(j.value,'$.q') q, json_extract(j.value,'$.at') t FROM docs d, json_each(d.data,'$.rcLines') j WHERE d.col='ledger' AND COALESCE(json_extract(d.data,'$.deleted'),0) IN (0,'')")) { const z = byLine.get(r.id + "|" + r.i), k = nqNorm(r.c || (z && z.size === 1 ? [...z][0] : "")); if (!k) continue; let a = arr.get(k); if (!a) arr.set(k, a = []); a.push([+r.t || 0, +r.q || 0]); setSup(k, led.get(r.id), ledAt.get(r.id) || +r.t || 0); }
+  for (const r of await all("SELECT json_extract(j.value,'$.code') c, json_extract(d.data,'$.invId') i, d.at t FROM docs d, json_each(d.data,'$.items') j WHERE d.col='slq'")) setSup(nqNorm(r.c), led.get(r.i), ledAt.get(r.i) || +r.t || 0);
   const sn = new Map(); for (const r of await all("SELECT id, json_extract(data,'$.name') n FROM docs WHERE col='suppliers'")) sn.set(r.id, String(r.n || "").replace(/\(.*?\)/g, "").split(" / ")[0].replace(/\s*-\s*\d+\s*$/, "").trim());
   const cfg = await one("shortcat", "main"), adds = Object.values((await one("shortadd", "main")).m || {}), ords = (await one("shortord", "main")).m || {};
   const last = new Map(); for (const [id, t] of seen) { const n = sn.get(id); if (n && t > (last.get(n) || 0)) last.set(n, t); }
@@ -1823,6 +1823,8 @@ async function shortData(env) {
   const regular = n => now - (last.get(n) || 0) < 14 * 864e5;
   const cat = await posCat(env), names = new Map(); for (const [code, w] of cat.by) { const k = nqNorm(code); if (k && !names.has(k)) names.set(k, [String(code), String(w[1] || "")]); }
   const car = new Set(pairs.map(p => nqNorm(p.cc))), items = [], idle = {};
+  /* a brand's rep is learned from the newest invoice of any item of that brand that did not come from Qassim */
+  const brandRep = new Map(); for (const [k, v] of sup) { const nm = names.get(k), name = sn.get(v[0]); if (!nm || !name || nqQas(cfg, name)) continue; const b = NQ_BRAND.find(x => x[1].test(String((st[k] || {}).name || nm[1]))); if (b && (!brandRep.has(b[0]) || v[1] > brandRep.get(b[0])[1])) brandRep.set(b[0], [name, v[1]]); }
   /* a wholesale barcode priced far too low for its pieces and with no per-sale count yet: a negative result cannot be trusted */
   const price = new Map(); for (const [code, w] of cat.by) price.set(nqNorm(code), +w[2] || 0);
   const doubt = p => !p.sn && price.get(nqNorm(p.cc)) > 0 && price.get(nqNorm(p.pc)) > 0 && +p.n > 2 * price.get(nqNorm(p.cc)) / price.get(nqNorm(p.pc));
@@ -1843,7 +1845,10 @@ async function shortData(env) {
     if (state === "neg" && mine.some(doubt)) continue;
     const chk = !!(v && v.src === "chk" && now - at < 3 * 864e5);
     const sl = [...new Set([...(has.get(k) || [])].map(i => sn.get(i)).filter(Boolean))], o = ords[k], sent = o && now - o.at < 5 * 864e5 && !(arr.get(k) || []).some(x => x[0] > o.at) ? { s: o.s, q: o.q, at: o.at } : null;
-    const iname = String((v && v.name) || nm[1]), local = sl.filter(x => !nqQas(cfg, x)), own = (cfg.rep || {})[k], brand = (NQ_BRAND.find(x => x[1].test(iname) && !(cfg.q || {})[x[0]]) || [])[0], reps = own ? [own] : local.length ? local : brand ? [brand] : [], qas = !reps.length, cat = (cfg.it || {})[k] || nqCat(iname), late = reps.length && last.get(reps[0]) && !regular(reps[0]) ? reps[0] : "", bought = sup.get(k), lp = bought && sn.get(bought[0]) ? { s: sn.get(bought[0]), at: bought[1] } : null;
+    const iname = String((v && v.name) || nm[1]), bought = sup.get(k), lp = bought && sn.get(bought[0]) ? { s: sn.get(bought[0]), at: bought[1] } : null;
+    /* owner 28 Dec («تعرف على آخر فاتورة»): the newest invoice decides; a choice made by hand holds until a newer invoice arrives */
+    const hand = (cfg.rep || {})[k], own = hand && hand.s && !(lp && lp.at > hand.at) ? hand.s : "", brand = (NQ_BRAND.find(x => x[1].test(iname) && !(cfg.q || {})[x[0]]) || [])[0];
+    const reps = own ? [own] : lp ? (nqQas(cfg, lp.s) ? [] : [lp.s]) : brand ? [(brandRep.get(brand) || [brand])[0]] : [], qas = !reps.length, cat = (cfg.it || {})[k] || nqCat(iname), late = reps.length && last.get(reps[0]) && !regular(reps[0]) ? reps[0] : "";
     if ((cfg.off || {})[k]) { off.push({ c: nm[0], n: iname, cat }); continue; }
     /* Qassim: must last a month plus a reserve (two weeks for one a day or more, else one week). Local reps: as before */
     const rows = [...(sales.get(k) || []), ...also.flatMap(a => sales.get(a) || []), ...mine.flatMap(p => (sales.get(nqNorm(p.cc)) || []).map(x => [x[0], x[1] * carSn(p)]))];
@@ -3498,7 +3503,7 @@ export default {
         const o = await req.json().catch(() => ({})), sup = String(o.sup || "").slice(0, 80), k = shNorm(o.code);
         const r = await env.DB.prepare("SELECT data FROM docs WHERE col='shortcat' AND id='main'").first(); let d = {}; try { d = JSON.parse(r.data); } catch (e) { }
         d.q = d.q || {}; d.it = d.it || {}; d.off = d.off || {}; d.rep = d.rep || {};
-        if (k && typeof o.off === "boolean") { if (o.off) d.off[k] = Date.now(); else delete d.off[k]; } else if (k && typeof o.rep === "string") { if (o.rep) d.rep[k] = o.rep.slice(0, 80); else delete d.rep[k]; } else if (sup) d.q[sup] = !!o.qas; else if (k && ["كماليات", "مواد غذائية", "حلويات"].includes(o.cat)) d.it[k] = o.cat; else return json({ ok: false }, 400);
+        if (k && typeof o.off === "boolean") { if (o.off) d.off[k] = Date.now(); else delete d.off[k]; } else if (k && typeof o.rep === "string") { if (o.rep) d.rep[k] = { s: o.rep.slice(0, 80), at: Date.now() }; else delete d.rep[k]; } else if (sup) d.q[sup] = !!o.qas; else if (k && ["كماليات", "مواد غذائية", "حلويات"].includes(o.cat)) d.it[k] = o.cat; else return json({ ok: false }, 400);
         d.at = Date.now(); await writeDoc(env, "shortcat", "main", d); SHORTC = null; return json({ ok: true });
       }
       if (p === "/api/short/find" && req.method === "GET") {
