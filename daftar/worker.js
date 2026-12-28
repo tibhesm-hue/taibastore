@@ -1791,6 +1791,34 @@ function nqRate(rows, left, now, start) {
   /* a one-off bulk sale a month ago (KitKat: 90 cartons in a week) must not set this month's order: the older month counts at most one and a half times the recent one */
   return { d: Math.max(0, prev >= 14 ? (2 * s1 / 30 + (s1 > 0 ? Math.min(s2 / prev, 1.5 * s1 / 30) : s2 / prev)) / 3 : s1 / 30), out };
 }
+/* owner 28 Dec («تعرف على جميع الفواتير وتربطهن»): invoice lines carry names, not barcodes. Match them to the catalogue names */
+function nqKey(s) {
+  s = String(s || "").replace(/[\u064B-\u065F\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[×xX*]/g, " * ").toLowerCase();
+  const size = []; s = s.replace(/(\d+(?:\.\d+)?)\s*(كيلو|كجم|كغم|كغ|جرام|غرام|جم|غم|ج|غ|مليلتر|ملل|مل|لتر|ل|kg|gm|g|ml|l)(?![\u0621-\u064Aa-z])/g, (m, n, u) => { n = +n; if (/^(كيلو|كجم|كغم|كغ|kg)$/.test(u)) n *= 1000; if (/^(لتر|ل|l)$/.test(u)) n *= 1000; size.push(Math.round(n)); return " "; });
+  const tok = new Set();
+  for (let w of s.split(/[^\u0621-\u064Aa-z]+/)) { w = w.replace(/^(وال|بال|ال)(?=..)/, ""); if (w.length < 2 || /^(كرتون|كرتونه|حبه|حبات|ربطه|علبه|عبوه|قطعه|قطع|حجم|جديد|عرض|مجاني|شده|باكت|كيس|درزن|شد|مع|من|طعم|بطعم|نكهه|بنكهه)$/.test(w)) continue; tok.add(w.length > 2 ? w[0] + w.slice(1).replace(/[اويى]/g, "") : w); }
+  return { tok: [...tok], size };
+}
+function nqMatcher(lines) { /* lines: [supplier, at, name] */
+  const L = [], idx = new Map(), seen = new Map();
+  for (const [s, at, name] of lines) { if (!s || !name) continue; const key = s + "|" + name; const o = seen.get(key); if (o != null) { if (at > L[o].at) L[o].at = at; continue; } const k = nqKey(name); if (!k.tok.length) continue; const i = L.length; seen.set(key, i); L.push({ s, at, name, tok: new Set(k.tok), size: k.size }); for (const t of k.tok) { let a = idx.get(t); if (!a) idx.set(t, a = []); a.push(i); } }
+  const idf = t => Math.log(1 + L.length / (1 + (idx.get(t) || []).length));
+  return (name, cover0, prec0) => {
+    const q = nqKey(name); if (q.tok.length < 1) return null;
+    const tot = q.tok.reduce((a, t) => a + idf(t), 0), cand = new Map();
+    for (const t of q.tok) for (const i of idx.get(t) || []) cand.set(i, (cand.get(i) || 0) + 1);
+    let best = null;
+    for (const [i, n] of cand) {
+      const l = L[i]; if (n < Math.min(2, q.tok.length)) continue;
+      const sz = q.size.length && l.size.length; if (sz && !q.size.some(x => l.size.includes(x))) continue;
+      const cover = q.tok.reduce((a, t) => a + (l.tok.has(t) ? idf(t) : 0), 0) / tot, prec = n / l.tok.size;
+      if (cover < cover0 || prec < prec0) continue;
+      const score = cover + prec * 0.5 + (sz ? 0.25 : 0);
+      if (!best || score > best.score + 0.05 || (score > best.score - 0.05 && l.at > best.at)) best = { s: l.s, at: l.at, name: l.name, score };
+    }
+    return best;
+  };
+}
 /* owner 28 Dec: «أولكر له مندوب، كيت كات لهم مندوب… اللي له مندوب لا تحطه مع القصيم» */
 const NQ_BRAND = [["مندوب أولكر", /[أا]ولكر/], ["مندوب كيت كات", /كيت ?كات|كت ?كات|كات ?كات/]];
 /* owner 28 Dec («سوها… نطلبها الحين مع الطلبية»): Ramadan items go with this Qassim order. The share is an estimate (no earlier Ramadan in the records); it stops by itself on 1 March 2027 */
@@ -1823,6 +1851,8 @@ async function shortData(env) {
   const regular = n => now - (last.get(n) || 0) < 14 * 864e5;
   const cat = await posCat(env), names = new Map(); for (const [code, w] of cat.by) { const k = nqNorm(code); if (k && !names.has(k)) names.set(k, [String(code), String(w[1] || "")]); }
   const car = new Set(pairs.map(p => nqNorm(p.cc))), items = [], idle = {};
+  /* every invoice has its lines read by name (most without barcodes): the names link the items that no barcode links */
+  const byName = nqMatcher((await all("SELECT json_extract(d.data,'$.supplierId') s, json_extract(d.data,'$.at') t, COALESCE(NULLIF(json_extract(j.value,'$.nameAr'),''), json_extract(j.value,'$.name')) n FROM docs d, json_each(d.data,'$.ai.items') j WHERE d.col='ledger' AND json_extract(d.data,'$.type')='invoice' AND COALESCE(json_extract(d.data,'$.deleted'),0) IN (0,'')")).map(r => { const name = sn.get(r.s); return [name && !/طيبة|taib|tybah/i.test(name) ? name : "", +r.t || 0, r.n]; }));
   /* cartons on an invoice link their piece item too */
   for (const p of pairs) { const c = sup.get(nqNorm(p.cc)), pc = nqNorm(p.pc); if (c && +p.n > 0 && (!sup.get(pc) || c[1] > sup.get(pc)[1])) sup.set(pc, c); }
   /* owner 28 Dec («يتعرف عليها عن طريق المناديب والأصناف»): an item never seen on an invoice takes the supplier of the same maker (same first 7 digits of the barcode) when at least two of its items and 70% of them came from one supplier */
@@ -1850,7 +1880,7 @@ async function shortData(env) {
     if (state === "neg" && mine.some(doubt)) continue;
     const chk = !!(v && v.src === "chk" && now - at < 3 * 864e5);
     const sl = [...new Set([...(has.get(k) || [])].map(i => sn.get(i)).filter(Boolean))], o = ords[k], sent = o && now - o.at < 5 * 864e5 && !(arr.get(k) || []).some(x => x[0] > o.at) ? { s: o.s, q: o.q, at: o.at } : null;
-    const iname = String((v && v.name) || nm[1]), bought = sup.get(k), lp = bought && sn.get(bought[0]) ? { s: sn.get(bought[0]), at: bought[1] } : null;
+    const iname = String((v && v.name) || nm[1]), bought = sup.get(k), named = bought && sn.get(bought[0]) ? null : byName(iname, 0.55, 0.34), lp = bought && sn.get(bought[0]) ? { s: sn.get(bought[0]), at: bought[1] } : named ? { s: named.s, at: named.at, n: 1 } : null;
     /* owner 28 Dec («تعرف على آخر فاتورة»): the newest invoice decides; a choice made by hand holds until a newer invoice arrives */
     const hand = (cfg.rep || {})[k], own = hand && hand.s && !(lp && lp.at > hand.at) ? hand.s : "", brand = (NQ_BRAND.find(x => x[1].test(iname) && !(cfg.q || {})[x[0]]) || [])[0];
     const g = !own && !lp ? makerOf(k) : "";
