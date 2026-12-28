@@ -1790,6 +1790,11 @@ function nqRate(rows, left, now, start) {
   if (first > a) return { d: Math.max(0, s1) / Math.max(7, (end - first) / D + 1), out };
   return { d: Math.max(0, prev >= 14 ? (2 * s1 / 30 + s2 / prev) / 3 : s1 / 30), out };
 }
+/* owner 28 Dec («سوها… نطلبها الحين مع الطلبية»): Ramadan items go with this Qassim order. The share is an estimate (no earlier Ramadan in the records); it stops by itself on 1 March 2027 */
+const NQ_RMD = [
+  [1, /^تمر |^علب تمر|^تمر المراعي/], [1, /فيمتو|فميتو|تانج|تانغ|قمر الدين/], [1, /^شورب|^جريش|شوفان.*شورب/], [1, /سمبوس|رقائق بف|لقيمات/],
+  [0.5, /عصير|نكتار|سن ?توب/], [0.5, /^(قشط|بوك قشط|لونا قشط|لونا شبيه قشط|التاج قشط|ماريتا شبيه)/], [0.5, /كريم كراميل|كاسترد|مهلبي|ساجو|قطايف|^كنافة|جيلي.*(قودي|زدني|رزاز)/], [0.5, /^دقيق|^طحين /], [0.5, /^زيت (عافي|طبخ|ذرة|ذره|دوار|نباتي)/]];
+const nqRmd = (name, now) => now < Date.parse("2027-03-01T00:00:00+03:00") && !/بسكو|ويفر|كيك|صحون|مربى|بهارات/.test(name) ? (NQ_RMD.find(x => x[1].test(String(name).trim())) || [0])[0] : 0;
 async function shortData(env) {
   if (SHORTC && Date.now() - SHORTC.t < 180000) return SHORTC.v;
   const all = async (q, ...a) => (await env.DB.prepare(q).bind(...a).all()).results || [], now = Date.now(), m30 = now - 30 * 864e5;
@@ -1837,10 +1842,10 @@ async function shortData(env) {
     const iname = String((v && v.name) || nm[1]), local = sl.filter(x => !nqQas(cfg, x)), reps = local.filter(regular), qas = !reps.length, cat = (cfg.it || {})[k] || nqCat(iname), late = qas && local.length ? local[0] : "";
     /* Qassim: must last a month plus a reserve (two weeks for one a day or more, else one week). Local reps: as before */
     const rows = [...(sales.get(k) || []), ...also.flatMap(a => sales.get(a) || []), ...mine.flatMap(p => (sales.get(nqNorm(p.cc)) || []).map(x => [x[0], x[1] * carSn(p)]))];
-    const rt = qas ? nqRate(rows, left, now, Date.parse("2026-10-22T00:00:00+03:00")) : null, need = rt ? rt.d * (30 + (rt.d >= 1 ? 14 : 7)) : 0;
-    if (qas ? !rt.d : !m) { if (sname) idle[sname] = (idle[sname] || 0) + 1; continue; }
-    if (state === "ok" && !(left < (qas ? need : m / 4))) continue;
-    items.push({ c: nm[0], n: iname, s: sname, qas, cat, late, lateD: late && last.get(late) ? Math.floor((now - last.get(late)) / 864e5) : 0, sl: qas ? [cat] : reps, o: sent, left, m: rt ? Math.round(rt.d * 30) : m, days: rt && rt.d && left > 0 ? Math.floor(left / rt.d) : null, out: !!(rt && rt.out), st: state, chk, by, at, q: state === "ok" ? Math.max(0, Math.ceil((qas ? need : m) - left)) : 0 });
+    const rt = qas ? nqRate(rows, left, now, Date.parse("2026-10-22T00:00:00+03:00")) : null, rm = qas ? nqRmd(iname, now) : 0, extra = rm ? Math.ceil(rt.d * 30 * rm) : 0, need = rt ? rt.d * (30 + (rt.d >= 1 ? 14 : 7)) + extra : 0;
+    if (qas ? !rt.d && !rm : !m) { if (sname) idle[sname] = (idle[sname] || 0) + 1; continue; }
+    if (state === "ok" && !(left < (qas ? need : m / 4)) && !(rm && !rt.d)) continue;
+    items.push({ c: nm[0], n: iname, s: sname, qas, cat, late, lateD: late && last.get(late) ? Math.floor((now - last.get(late)) / 864e5) : 0, sl: qas ? (rm ? [cat, "رمضان"] : [cat]) : reps, o: sent, left, m: rt ? Math.round(rt.d * 30) : m, days: rt && rt.d && left > 0 ? Math.floor(left / rt.d) : null, out: !!(rt && rt.out), st: state, chk, by, at, q: state === "ok" ? Math.max(0, Math.ceil((qas ? need : m) - left)) : 0, rm: !!rm, rx: state === "ok" && extra ? Math.min(extra, Math.max(0, Math.ceil(need - left))) : 0 });
   }
   items.sort((a, b) => b.m - a.m);
   const all_ = [...new Set([...sup.values()].map(x => sn.get(x[0])).filter(Boolean))].sort();
