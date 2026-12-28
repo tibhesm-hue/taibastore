@@ -1769,6 +1769,16 @@ const EXPEMPS = ["أحمد", "عاصف", "فوزي", "محمد اليمني"];
 const nqNorm = c => String(c == null ? "" : c).replace(/\D/g, "").replace(/^0+/, "");
 let SHORTC = null;
 /* owner 28 Dec: اللي نطلبه من القصيم (البدر، ربوع القمة، واللي بدون فاتورة مندوب) يتقسّم كماليات / مواد غذائية / حلويات بالاسم؛ والمالك يصحّح أي صنف */
+/* owner 29 Dec («أبي 2 كرتون 11 حبة»): sizes written in the item name: «24*12» = a pack of 24, a carton of 288 */
+const nqPackName = n => { if (/\([^)]*\+|سانتي|متر|مم(\s|$)|شاي|شاى|شمر|رول قصدير|\d\s*[*×x]\s*\d+\s*[*×x]\s*\d+\s*(?![\d\s]*(جم|غ|ج|مل|كجم|لتر|g|ml))/i.test(n)) return []; if (/\(/.test(n)) n = n.replace(/\([^)]*\)/g, " "); const s = String(n).replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/\d+(\.\d+)?\s*(كيلو|كجم|كغم|كغ|جرام|غرام|جم|غم|ج|غ|مليلتر|ملي|مل|لتر|ل|gm|kg|g|ml|l)(?![\u0621-\u064Aa-z])/gi, "W"), a = [...s.matchAll(/[*×x]\s*(\d+)|(\d+)\s*(?:حب[ةه]|قطع[ةه]|ق|كيس)?\s*[*×x](?=\s*W)/gi)].map(m => +(m[1] || m[2])); if (!a.length || a.length > 2 || a.some(x => x < 3 || x > 400)) return []; return a.length === 2 ? [a[0], a[0] * a[1]] : a; };
+/* [carton, pack] in pieces, 0 when unknown. «staff» = sizes the staff entered from invoices, newest first (the carton the rep sells); «till» = wholesale barcodes sold at the till (mostly the display pack). The item name comes last. With one till or name size only: up to 60 pieces is a pack, more is a carton */
+const nqPack = (staff, till, name) => {
+  const ok = x => x > 1 && x <= 3000 && x === Math.round(x), S = staff.filter(ok), T = till.filter(ok), nm = nqPackName(name);
+  let L = S.concat(T); if (!L.length) L = nm; else if (nm.length > 1 && nm.every(x => L.every(y => x % y === 0 || y % x === 0))) L = L.concat(nm);
+  if (!L.length) return null; let big = Math.max(...L); if (L.some(x => big % x)) { L = [L[0]]; big = L[0]; }
+  const sm = L.filter(x => x < big).sort((a, b) => b - a)[0] || 0; if (sm) return [big, sm];
+  return S.includes(big) || big > 60 ? [big, 0] : [0, big];
+};
 const nqSupCat = s => /فتافيت/.test(s) ? "حلويات" : /المعتق/.test(s) ? "مواد غذائية" : /^بدر العالمية|^البدر|ربوع القمة/.test(s) ? "كماليات" : "";
 const NQ_SHORT = /كيك|كروسو|كرواس|خبز|صامولي|صمولي|توست|تورتيلا|فطير[ةه]|دونات|مفن|(^|\s)لبن(\s|$)|زبادي/, NQ_LONG = /بي?تي (كوي?كر|كروكر)|خليط|قوالب|قالب|لبان|لوتس|جيلي|أوريون|اوريون/;
 const nqQas = (cfg, s) => !s || (cfg.q && s in cfg.q ? !!cfg.q[s] : /المعتق|فتافيت|^بدر العالمية|ربوع القمة/.test(s));
@@ -1921,6 +1931,8 @@ async function shortData(env) {
     const n = byName(iname, 0.55, 0.34); if (n) return { r: nqQas(cfg, n.s) ? "" : n.s, q: n.s, lp: { s: n.s, at: n.at, n: 1 } };
     const m2 = makerOf(k, 2, 0.7); return m2 ? { r: nqQas(cfg, m2) ? "" : m2, q: m2, g: m2 } : { r: "" };
   };
+  const packU = new Map(); for (const [key, x] of Object.entries((await one("slpack", "main")).m || {})) { const c = nqNorm(key.slice(key.indexOf("|") + 1)); if (c && +(x || {}).u > 1) { const L = packU.get(c); if (L) L.push([+x.u, +x.at || 0]); else packU.set(c, [[+x.u, +x.at || 0]]); } }
+  for (const L of packU.values()) L.sort((a, b) => b[1] - a[1]);
   const keys = new Set([...Object.keys(st), ...sales.keys()]);
   for (const k of keys) {
     if (car.has(k)) continue; const nm = names.get(k); if (!nm) continue;
@@ -1952,7 +1964,8 @@ async function shortData(env) {
     const far = qas || both || !reps.some(regular), rt = far ? nqRate(rows, left, now, Date.parse("2026-10-22T00:00:00+03:00")) : null, rm = far ? nqRmd(iname, now) : 0, extra = rm ? Math.ceil(rt.d * 30 * rm) : 0, need = rt ? rt.d * (NQ_SHORT.test(iname) && !NQ_LONG.test(iname) ? 37 : 45) + extra : 0;
     if (far ? !rt.d && !rm : !m) { if (sname) idle[sname] = (idle[sname] || 0) + 1; continue; }
     if (state === "ok" && !(left < (far ? need : m / 4)) && !(rm && !rt.d)) continue;
-    items.push({ c: nm[0], n: iname, s: sname, qas, both, src, cat, lp, g, late, lateD: late && last.get(late) ? Math.floor((now - last.get(late)) / 864e5) : 0, sl: [...(qas || both ? [cat] : []), ...reps, ...(rm ? ["رمضان"] : [])], o: sent, left, m: rt ? Math.round(rt.d * 30) : m, days: rt && rt.d && left > 0 ? Math.floor(left / rt.d) : null, out: !!(rt && rt.out), st: state, chk, by, at, q: state === "ok" ? Math.max(0, Math.ceil((far ? need : m) - left)) : 0, rm: !!rm, rx: state === "ok" && extra ? Math.min(extra, Math.max(0, Math.ceil(need - left))) : 0 });
+    const pk = nqPack((packU.get(k) || []).map(x => x[0]), mine.map(p => +p.n), iname);
+    items.push({ c: nm[0], n: iname, pk, s: sname, qas, both, src, cat, lp, g, late, lateD: late && last.get(late) ? Math.floor((now - last.get(late)) / 864e5) : 0, sl: [...(qas || both ? [cat] : []), ...reps, ...(rm ? ["رمضان"] : [])], o: sent, left, m: rt ? Math.round(rt.d * 30) : m, days: rt && rt.d && left > 0 ? Math.floor(left / rt.d) : null, out: !!(rt && rt.out), st: state, chk, by, at, q: state === "ok" ? Math.max(0, Math.ceil((far ? need : m) - left)) : 0, rm: !!rm, rx: state === "ok" && extra ? Math.min(extra, Math.max(0, Math.ceil(need - left))) : 0 });
   }
   items.sort((a, b) => b.m - a.m);
   /* the rep of every counted item (not only the short ones), so the stock screen shows the same link */
