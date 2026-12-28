@@ -1230,7 +1230,11 @@
     + ["need", "cash", "auto"].map(function (k, i) { return 'body.sxOwn :is(#sxApv,#mtRow) [data-sx3="sxApv|' + k + '"]{order:' + (i + 1) + "!important}"; }).join("")
     + [["drw", 4], ["mon", 5], ["sk", 8], ["xp", 10]].map(function (k) { return 'body.sxOwn :is(#sxApv,#mtRow) [data-mt="' + k[0] + '"]{order:' + k[1] + "!important}"; }).join("")
     + 'body.sxOwn :is(#sxApv,#mtRow) [data-sx3="sxApv|inv"]{order:6!important}body.sxOwn :is(#sxApv,#mtRow) [data-sx3="sxApv|items"]{order:7!important}body.sxOwn :is(#sxApv,#mtRow) [data-shsq]{order:9!important}body.sxOwn :is(#sxApv,#mtRow) [data-jdgo]{order:11!important}'
-    + 'body.sxOwn :is(#sxV,#sxApv,#mtRow) .btn{min-height:54px!important;padding-top:13px!important;position:relative}body.sxOwn :is(#sxV,#sxApv,#mtRow) .sxB{top:-9px!important}body.mtv #sxV,body.mtv #sxCl{display:none!important}#shBox.sxh{display:block!important}body.shOpen #sxApv [data-sx3]:not(.ghost),body.shOpen #sxApv [data-mt]:not(.ghost){opacity:.45}';
+    + 'body.sxOwn :is(#sxV,#sxApv,#mtRow) .btn{min-height:54px!important;padding-top:13px!important;position:relative}body.sxOwn :is(#sxV,#sxApv,#mtRow) .sxB{top:-9px!important}body.mtv #sxV,body.mtv #sxCl{display:none!important}#shBox.sxh{display:block!important}'
+    /* owner 28 Dec («الأزرار كلها ملخبطة»): equal squares, three in a row, in the same place on every follow-up screen; only the open one is coloured */
+    + 'html body.sxOwn #sxApv:not([hidden]),html body.sxOwn #mtRow{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:14px 8px!important;margin:10px 0 14px!important}body.sxOwn :is(#sxApv,#mtRow) .sxB{position:absolute!important}body.jcFull.jcApv.sxOwn section#tab-apv[data-tab]:not([hidden])>#sxApv:not(#sxV):not(#sxX):not(#jcView):not(#_a){display:grid!important}'
+    + 'body.sxOwn :is(#sxApv,#mtRow) .btn{width:100%!important;margin:0!important;padding:8px 4px!important;height:58px!important;display:flex!important;align-items:center!important;justify-content:center!important;text-align:center!important;white-space:normal!important;line-height:1.25!important;font-size:15px!important}body.sxOwn :is(#sxApv,#mtRow) .btn[hidden]{display:none!important}'
+    + 'body.shOpen #sxApv .btn:not([data-shsq]){background:#efede6!important;color:#222!important;font-weight:500!important}body.shOpen #sxApv [data-shsq]{background:#3C3489!important;color:#fff!important;font-weight:600!important;outline:0!important}';
   document.head.appendChild(ORD);
   var MT = [["drw", "الدرج", "c|drw"], ["mon", "الموازنات", "c|mon"], ["sk", "المخزون", "c|sk"], ["xp", "الصلاحية", "h|expiry"]];
   function mtView() {
@@ -1252,11 +1256,16 @@
       var v = mtView(), a = document.getElementById("sxApv"), row = document.getElementById("mtRow");
       document.body.classList.toggle("mtv", !!v); document.body.classList.toggle("shOpen", !!(open && S.tab === "apv"));
       if (a && S.tab === "apv") MT.forEach(function (m) { var e = a.querySelector('[data-mt="' + m[0] + '"]'); if (!e) { var t = document.createElement("div"); t.innerHTML = mtButton(m); a.appendChild(t.firstChild); } else { var h = m[1] + mtCount(m[0]); if (e.__h !== h) { e.innerHTML = h; e.__h = h; } } });
-      if (!v) { if (row) row.remove(); return; }
+      if (!v) {
+        if (row) { row.remove(); var tg = S.tab === "close" ? "home" : S.tab, nb = document.querySelectorAll("nav.tabs [data-go]"); if (document.querySelector('nav.tabs [data-go="' + tg + '"]')) Array.prototype.forEach.call(nb, function (x) { x.setAttribute("aria-selected", String(x.getAttribute("data-go") === tg)); }); }
+        return;
+      }
       var host = document.getElementById("tab-" + S.tab); if (!host) return;
       if (!row) { row = document.createElement("div"); row.id = "mtRow"; row.className = "sxSw"; }
+      /* the mirrored row shows the same counters, so nothing moves when a square is opened */
+      var face = function (q, l) { var e = a && a.querySelector(q); return e && e.innerHTML ? e.innerHTML : l; };
       var AP = [["need", "تحتاج اعتمادك"], ["cash", "خلّصها الكاشير"], ["auto", "معتمدة تلقائياً"], ["inv", "الفواتير"], ["items", "الأصناف"]];
-      var html = AP.map(function (x) { return '<button type="button" class="btn sm ghost" data-sx3="sxApv|' + x[0] + '" data-mtgo="' + x[0] + '">' + x[1] + "</button>"; }).join("") + MT.map(function (m) { return mtButton(m, m[0] === v); }).join("") + '<button type="button" class="btn sm ghost" data-shsq="1">النواقص</button><button type="button" class="btn sm ghost" data-jdgo="1">الجرد</button>';
+      var html = AP.map(function (x) { return '<button type="button" class="btn sm ghost" data-sx3="sxApv|' + x[0] + '" data-mtgo="' + x[0] + '">' + face('[data-sx3="sxApv|' + x[0] + '"]', x[1]) + "</button>"; }).join("") + MT.map(function (m) { return mtButton(m, m[0] === v); }).join("") + '<button type="button" class="btn sm ghost" data-shsq="1">' + face("[data-shsq]", "النواقص") + '</button><button type="button" class="btn sm ghost" data-jdgo="1">' + face("[data-jdgo]", "الجرد") + "</button>";
       if (row.__h !== html) { row.innerHTML = html; row.__h = html; }
       if (row.parentNode !== host || host.firstChild !== row) host.insertBefore(row, host.firstChild);
       mtNav();

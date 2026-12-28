@@ -1826,6 +1826,11 @@ const NQ_RMD = [
   [1, /^تمر |^علب تمر|^تمر المراعي/], [1, /فيمتو|فميتو|تانج|تانغ|قمر الدين/], [1, /^شورب|^جريش|شوفان.*شورب/], [1, /سمبوس|رقائق بف|لقيمات/],
   [0.5, /عصير|نكتار|سن ?توب/], [0.5, /^(قشط|بوك قشط|لونا قشط|لونا شبيه قشط|التاج قشط|ماريتا شبيه)/], [0.5, /كريم كراميل|كاسترد|مهلبي|ساجو|قطايف|^كنافة|جيلي.*(قودي|زدني|رزاز)/], [0.5, /^دقيق|^طحين /], [0.5, /^زيت (عافي|طبخ|ذرة|ذره|دوار|نباتي)/]];
 const nqRmd = (name, now) => now < Date.parse("2027-03-01T00:00:00+03:00") && !/بسكو|ويفر|كيك|صحون|مربى|بهارات/.test(name) ? (NQ_RMD.find(x => x[1].test(String(name).trim())) || [0])[0] : 0;
+/* owner 28 Dec («ليش كذا ما يفتح الزر»): the server prepares the list every few minutes, so a tap gets the stored copy at once. A change made from the list (short_d) makes older copies invalid */
+async function shortSave(env) { const t = Date.now(); SHORTC = null; const v = await shortData(env); await env.DB.prepare("INSERT OR REPLACE INTO meta (k,v) VALUES ('short_v',?)").bind(JSON.stringify({ t, v })).run(); return v; }
+async function shortDrop(env) { SHORTC = null; await env.DB.prepare("INSERT OR REPLACE INTO meta (k,v) VALUES ('short_d',?)").bind(String(Date.now())).run(); }
+async function shortStored(env) { try { const rs = (await env.DB.prepare("SELECT k, v FROM meta WHERE k IN ('short_v','short_d')").all()).results || [], g = k => (rs.find(r => r.k === k) || {}).v, o = JSON.parse(g("short_v") || "null"); return o && o.t > (+g("short_d") || 0) ? o : null; } catch (e) { return null; } }
+async function shortTick(env) { const o = await shortStored(env); if (!o || Date.now() - o.t > 240000) await shortSave(env); }
 async function shortData(env) {
   if (SHORTC && Date.now() - SHORTC.t < 180000) return SHORTC.v;
   const all = async (q, ...a) => (await env.DB.prepare(q).bind(...a).all()).results || [], now = Date.now(), m30 = now - 30 * 864e5;
@@ -3082,7 +3087,7 @@ async function zRelayWatch(env) {
   } catch (e) { }
 }
 export default {
-  async scheduled(ev, env, ctx) { await init(env); ctx.waitUntil(zRelayWatch(env)); /* owner 1 Dec: Smart Life auto-pull stopped (the ledger/POS is used now) */ ctx.waitUntil(ppTick(env)); ctx.waitUntil(gemSelf(env)); ctx.waitUntil(gwTick(env)); ctx.waitUntil(oldCopy(env)); ctx.waitUntil(lateInvSweep(env, "", null)); },
+  async scheduled(ev, env, ctx) { await init(env); ctx.waitUntil(zRelayWatch(env)); /* owner 1 Dec: Smart Life auto-pull stopped (the ledger/POS is used now) */ ctx.waitUntil(ppTick(env)); ctx.waitUntil(gemSelf(env)); ctx.waitUntil(gwTick(env)); ctx.waitUntil(oldCopy(env)); ctx.waitUntil(lateInvSweep(env, "", null)); ctx.waitUntil(shortTick(env)); },
   async fetch(req, env, ctx) {
     if (req.method === "OPTIONS") return new Response(null, { headers: cors });
     const u = new URL(req.url), p = u.pathname, q = u.searchParams;
@@ -3532,7 +3537,9 @@ export default {
       }
       if (p === "/api/short" && req.method === "GET") {
         if (!me) return json({ ok: false, err: "auth" }, 401);
-        return json(Object.assign({ ok: true }, await shortData(env)));
+        const o = await shortStored(env);
+        if (o && Date.now() - o.t < 36e5) { if (Date.now() - o.t > 420000) ctx.waitUntil(shortSave(env)); return json(Object.assign({ ok: true }, o.v)); }
+        return json(Object.assign({ ok: true }, await shortSave(env)));
       }
       if (p === "/api/short/cat" && req.method === "POST") {
         if (!me || !me.owner || me.viewAs) return json({ ok: false, err: "owner" }, 403);
@@ -3540,7 +3547,7 @@ export default {
         const r = await env.DB.prepare("SELECT data FROM docs WHERE col='shortcat' AND id='main'").first(); let d = {}; try { d = JSON.parse(r.data); } catch (e) { }
         d.q = d.q || {}; d.it = d.it || {}; d.off = d.off || {}; d.rep = d.rep || {};
         if (k && typeof o.off === "boolean") { if (o.off) d.off[k] = Date.now(); else delete d.off[k]; } else if (k && typeof o.rep === "string") { if (o.rep) d.rep[k] = { s: o.rep.slice(0, 80), at: Date.now() }; else delete d.rep[k]; } else if (sup) d.q[sup] = !!o.qas; else if (k && ["كماليات", "مواد غذائية", "حلويات"].includes(o.cat)) d.it[k] = o.cat; else return json({ ok: false }, 400);
-        d.at = Date.now(); await writeDoc(env, "shortcat", "main", d); SHORTC = null; return json({ ok: true });
+        d.at = Date.now(); await writeDoc(env, "shortcat", "main", d); await shortDrop(env); return json({ ok: true });
       }
       if (p === "/api/short/find" && req.method === "GET") {
         if (!me) return json({ ok: false, err: "auth" }, 401);
@@ -3554,7 +3561,7 @@ export default {
         const o = await req.json().catch(() => ({})), now = Date.now(), name = String(o.n || "").trim().slice(0, 100), g = String(o.g || "").slice(0, 80), qty = Math.min(10000, +o.q || 0);
         const r = await env.DB.prepare("SELECT data FROM docs WHERE col='shortadd' AND id='main'").first(); let m = {}; try { m = JSON.parse(r.data).m || {}; } catch (e) { }
         if (o.del) delete m[String(o.del)]; else { if (!name || !g || !(qty > 0)) return json({ ok: false }, 400); const id = "a" + now.toString(36); m[id] = { id, g, c: String(o.c || "").slice(0, 30), n: name, q: qty, by: String(o.emp || (me.owner ? "المالك" : "")).slice(0, 40), at: now }; }
-        await writeDoc(env, "shortadd", "main", { m, at: now }); SHORTC = null; return json({ ok: true });
+        await writeDoc(env, "shortadd", "main", { m, at: now }); await shortDrop(env); return json({ ok: true });
       }
       if (p === "/api/short/sent" && req.method === "POST") {
         if (!me) return json({ ok: false, err: "auth" }, 401);
@@ -3565,7 +3572,7 @@ export default {
         const gone = Array.isArray(o.adds) ? o.adds.map(String) : [];
         if (gone.length) { const ra = await env.DB.prepare("SELECT data FROM docs WHERE col='shortadd' AND id='main'").first(); let am = {}; try { am = JSON.parse(ra.data).m || {}; } catch (e) { } for (const id of gone) delete am[id]; await writeDoc(env, "shortadd", "main", { m: am, at: now }); }
         for (const x of L) { const k = shNorm(x && x.code); if (k && sup) m[k] = { s: sup, q: +x.qty || 0, at: now, by: String(o.emp || (me.owner ? "المالك" : "")).slice(0, 40) }; }
-        await writeDoc(env, "shortord", "main", { m, at: now }); SHORTC = null; return json({ ok: true });
+        await writeDoc(env, "shortord", "main", { m, at: now }); await shortDrop(env); return json({ ok: true });
       }
       if (p === "/api/short/count" && req.method === "POST") {
         if (!me) return json({ ok: false, err: "auth" }, 401);
@@ -3581,7 +3588,7 @@ export default {
         const rec = Object.assign({}, old, { qty, at: now, by: "مجرود (" + who + ")", name: old.name || it.n, src: "chk", pend: false });
         await env.DB.prepare("UPDATE docs SET data=json_set(data,?,json(?),'$.at',?), at=?, v=v+1 WHERE col='stock' AND id='main'").bind('$.items."' + k + '"', JSON.stringify(rec), now, now).run();
         await writeDoc(env, "shortchk", "sc" + now.toString(36) + "-" + k, { code: it.c, name: it.n, before: it.left, after: qty, why: it.st === "nc" ? "ما كان مجرود" : (differs ? why : "مطابق"), by: who, at: now });
-        SHORTC = null; return json({ ok: true, by: who });
+        await shortDrop(env); return json({ ok: true, by: who });
       }
       if (p === "/api/exp/costs" && req.method === "POST") {
         if (!me) return json({ ok: false }, 401);
