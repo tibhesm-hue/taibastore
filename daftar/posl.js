@@ -1127,9 +1127,10 @@
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function num(s) { return String(s == null ? "" : s).replace(/[٠-٩]/g, function (d) { return "٠١٢٣٤٥٦٧٨٩".indexOf(d); }).replace(/٫/g, ".").replace(/[^0-9.]/g, ""); }
   function say(t) { try { toast(t); } catch (e) { alert(t); } }
-  function ready() { try { return typeof S !== "undefined" && !!S.me; } catch (e) { return false; } }
+  /* the owner has no staff record (S.me is null for him), so waiting for S.me hid the square from him */
+  function ready() { try { return typeof S !== "undefined" && (!!S.owner || !!S.me); } catch (e) { return false; } }
   /* owner 28 Dec («بشاشة الأصناف حطها»): a square among the item squares (cashier: الأصناف · owner: his top squares); its card opens under the squares */
-  function cont() { var v = document.getElementById("sxV"), c = document.getElementById("sxCl"); if (c && c.offsetParent) return c; return v && v.offsetParent ? v : null; }
+  function cont() { var v = document.getElementById("sxV"), c = document.getElementById("sxCl"); if (c && c.offsetParent) return c; if (!v || !v.offsetParent) return null; if (S.owner && S.tab !== "home") { var x = v.querySelector("[data-shsq]"); if (x) x.remove(); return null; } return v; }
   function square() {
     var c = cont(); if (!c) return null;
     var e = c.querySelector("[data-shsq]");
