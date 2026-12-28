@@ -1349,7 +1349,8 @@ document.addEventListener('click',function(e){try{var t=e.target;if(!t||!t.close
   /* owner 25 Dec («ابنه ولا يحتاج يجي عندي»): a «تعديل التاريخ» button on every line of صلاحية المنتجات, for the cashier and the owner — day / month / year, saved at once; the old date stays on the record (expWas) and nothing is sent to the owner */
   /* owner 28 Dec («اللي غيرها العامل لا تغيرها… خط أحمر»): an existing item keeps its name — an invoice never writes over it; only a name somebody typed is sent as a new name */
   { const XE = [
-    ["e-=stkLiveSold(pr.cc,from)*(+pr.n||0)", "e-=stkLiveSold(pr.cc,from)*(+pr.sn||+pr.n||0)"],
+    ["  try{const t=todayISO(),days=[t];if(rydHour()<3){", "  try{const a0=Object.values(S.stk||{}).filter(c=>c&&(c.src==='auto'||c.src==='chk'||c.src==='jard'||c.src==='cnt'||c.jd)&&c.at).map(c=>+c.at);if(S.slp&&S.slp.r&&S.slp.r.at)a0.push(+S.slp.r.at);if(a0.length){const r=await fetch('/api/sold?from='+a0.reduce((m,x)=>x<m?x:m),{credentials:'same-origin',cache:'no-store'});const j=await r.json();if(j&&j.ok){S.stLive={idx:j.idx,n:j.n,at:j.at};return}}}catch(e){}\n  try{const t=todayISO(),days=[t];if(rydHour()<3){"],
+    ["try{const car=S.stcar,k=slBc(q.code),pr=car&&(car.pairs||[]).find(p=>slBc(p.pc)===k);if(pr)e-=stkLiveSold(pr.cc,from)*(+pr.n||0)}catch(x){}", "try{const k=slBc(q.code);((S.stcar&&S.stcar.pairs)||[]).forEach(pr=>{if(slBc(pr.pc)===k)e-=stkLiveSold(pr.cc,from)*(+pr.sn||+pr.n||0)})}catch(x){}"],
     ["return slNmScore(sl)>slNmScore(inv)?sl.slice(0,120):inv}", "return sl.slice(0,120)}"],
     ["...(x.on&&x.newName&&slPcName(x.newName)!==x.p.name?{newName:slPcName(x.newName)}:{})", "...(x.on&&x.nmEd&&x.newName&&slPcName(x.newName)!==x.p.name?{newName:slPcName(x.newName),nmEd:true}:{})"],
     ["...(slWName(x)&&slWName(x)!==q.name?{newName:slWName(x)}:{})", "...(x.w.nmEd&&slWName(x)&&slWName(x)!==q.name?{newName:slWName(x),nmEd:true}:{})"],
@@ -1754,6 +1755,17 @@ let SHORTC = null;
 const nqQas = (cfg, s) => !s || (cfg.q && s in cfg.q ? !!cfg.q[s] : /المعتق|فتافيت|^بدر العالمية|ربوع القمة/.test(s));
 const nqCat = n => /[اأآ]يس *كريم|حليب|بطاطس/.test(n) ? "مواد غذائية" : /حلاو[ةه] قطن|جيلي/.test(n) ? "حلويات" : /صابون|شامبو|بلسم|مناديل|منديل|حفاض|بامبرز|بيبي جوي|ببي جوي|كلوركس|فيري|اريال|أريال|تايد|برسيل|كلين|مطهر|ديتول|داك|معجون اسنان|معجون أسنان|فرشا|كريم (?!كراميل)|لوشن|فازلين|جليسوليد|مزيل|عطر|بخور|فحم|ولاع|كبريت|بطاري|شفر|حلاق|موس |اكياس|أكياس|كيس نفايات|سفر[ةه] |قصدير|تغليف|صحون|كاسات|كاس ورق|ملاعق|اسفنج|إسفنج|ليف[ةه]|مكنس|مساح|مبيد|معطر|غسيل|منظف|فوط|قطن|اعواد|أعواد|لصق|شريط|قلم|دفتر|لعب|بالون|كور[ةه] |شاحن|سماع|كيبل|سلك/.test(n) ? "كماليات"
   : /شوكول|شكول|شوكلا|حلو(ى|ي|يات)|حلاو[ةه] |علك|لبان|مصاص|توفي|كراميل|جلي|مارشميلو|بسكو|بسكت|ويفر|كيك|كوكيز|جالكسي|جلكسي|كي?ت ?كات|سنيكرز|مارس |تويكس|كندر|نوتيلا|ديري ميلك|كادبوري|مالتيزر|باونتي|سكيتلز|مينتوس|هالز|ترولي|جيلي/.test(n) ? "حلويات" : "مواد غذائية";
+let SOLDC = null;
+async function soldSince(env, from) {
+  if (SOLDC && SOLDC.from === from && Date.now() - SOLDC.t < 30000) return SOLDC.v;
+  const idx = {}, first = "2026-11-24", day = posDay(Math.max(from, Date.UTC(2026, 9, 1))); let at = 0, n = 0;
+  const put = (code, t, q) => { const k = nqNorm(String(code || "").replace(/-u\d+$/, "")); if (!k || !q) return; (idx[k] || (idx[k] = [])).push([t, q]); n++; };
+  /* POS invoices from 24 Nov; a return carries its own sign */
+  for (const r of (await env.DB.prepare("SELECT json_extract(l.value,'$[0]') c, json_extract(l.value,'$[3]') q, json_extract(d.data,'$.at') t, json_extract(d.data,'$.kind') k FROM docs d, json_each(d.data,'$.lines') l WHERE d.col>=? AND d.col<'posinv0' AND json_extract(d.data,'$.at')>?").bind("posinv/" + (day > first ? day : first), from).all()).results || []) { const t = +r.t || 0, q = Math.abs(+r.q || 0); put(r.c, t, r.k === "ret" ? -q : q); at = Math.max(at, t); }
+  /* before that, the Smart Life day files */
+  if (day < first) for (const r of (await env.DB.prepare("SELECT id, data FROM docs WHERE col='slday' AND ((id>=? AND id<?) OR (id>=? AND id<?))").bind("shop-" + day, "shop-" + first, "del-" + day, "del-" + first).all()).results || []) { let v; try { v = JSON.parse(r.data); } catch (e) { continue; } for (const z of (v.sales || [])) { const t = Date.parse(String(z.date || "").replace(" ", "T") + "+03:00") || 0; if (!(t > from)) continue; const neg = (+z.total || 0) < 0; for (const i of (z.items || [])) { const q = Math.abs(+i[2] || 0); put(i[1], t, neg ? -q : q); } at = Math.max(at, t); } }
+  const out = { idx, at, n }; SOLDC = { from, t: Date.now(), v: out }; return out;
+}
 async function shortData(env) {
   if (SHORTC && Date.now() - SHORTC.t < 180000) return SHORTC.v;
   const all = async (q, ...a) => (await env.DB.prepare(q).bind(...a).all()).results || [], now = Date.now(), m30 = now - 30 * 864e5;
@@ -3432,6 +3444,11 @@ export default {
         await env.DB.batch([line("-o", d.from, d.fromSh, -d.amt, "إلى " + d.to + " " + d.toSh), line("-i", d.to, d.toSh, d.amt, "من " + d.from + " " + d.fromSh),
           env.DB.prepare("UPDATE docs SET data=json_set(data,'$.st','done','$.doneAt',?), at=?, v=v+1 WHERE col='cashx' AND id=?").bind(now, now, id)]);
         return json({ ok: true });
+      }
+      /* owner 28 Dec («صلحوا ولا نبي مثل الأخطاء هذه»): the phone only loaded the last 21 days of sales, so an older count kept goods that were already sold */
+      if (p === "/api/sold" && req.method === "GET") {
+        if (!me) return json({ ok: false, err: "auth" }, 401);
+        return json(Object.assign({ ok: true }, await soldSince(env, +new URL(req.url).searchParams.get("from") || 0)));
       }
       if (p === "/api/short" && req.method === "GET") {
         if (!me) return json({ ok: false, err: "auth" }, 401);
