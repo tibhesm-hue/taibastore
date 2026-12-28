@@ -1127,6 +1127,9 @@
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function num(s) { return String(s == null ? "" : s).replace(/[٠-٩]/g, function (d) { return "٠١٢٣٤٥٦٧٨٩".indexOf(d); }).replace(/٫/g, ".").replace(/[^0-9.]/g, ""); }
   function say(t) { try { toast(t); } catch (e) { alert(t); } }
+  /* owner 29 Dec («ما نطلبه الحين»): an item left out stays out until this list is sent, even after closing the app; then it comes back for the next order */
+  try { X = JSON.parse(localStorage.getItem("daftar-shortx") || "{}") || {}; } catch (e) { X = {}; }
+  function keepX() { try { localStorage.setItem("daftar-shortx", JSON.stringify(X)); } catch (e) { } }
   /* the owner has no staff record (S.me is null for him), so waiting for S.me hid the square from him */
   function ready() { try { return typeof S !== "undefined" && (!!S.owner || !!S.me); } catch (e) { return false; } }
   /* owner 28 Dec («بشاشة الأصناف حطها»): a square among the item squares (cashier: الأصناف · owner: his top squares); its card opens under the squares */
@@ -1189,7 +1192,7 @@
       var diff = x.left != null && F.qty !== "" && Math.abs(+F.qty - x.left) > 0.001;
       h += '<div style="margin-top:6px;padding:8px;background:#f5f5f5;border-radius:10px"><div style="display:flex;gap:6px;align-items:center"><span class="small">كم في المحل؟</span><input inputmode="decimal" data-shn="1" value="' + esc(F.qty) + '" style="width:90px;height:40px;text-align:center;font-size:18px;border:2px solid #888;border-radius:8px"><button type="button" class="btn sm" data-shok="' + esc(x.c) + '">حفظ</button></div><div data-shwhy="1" style="' + (diff ? "" : "display:none;") + 'margin-top:6px"><div class="small">السبب:</div>' + WHY.map(function (w) { return '<button type="button" class="btn sm' + (F.why === w ? "" : " ghost") + '" data-shw="' + esc(w) + '" style="margin:3px 0 0 4px">' + w + "</button>"; }).join("") + "</div></div>";
     }
-    if (S.owner) h += '<div style="margin-top:4px;display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn sm ghost" data-shoff="' + esc(x.c) + '">ما نطلبه خلاص</button><button type="button" class="btn sm ghost" data-shrp="' + esc(x.c) + '">له مندوب</button></div>';
+    if (S.owner) h += '<div style="margin-top:4px;display:flex;gap:6px;flex-wrap:wrap">' + (X[x.c] ? '<button type="button" class="btn sm ghost" data-shoff="' + esc(x.c) + '">ما نطلبه خلاص</button>' : "") + '<button type="button" class="btn sm ghost" data-shrp="' + esc(x.c) + '">له مندوب</button></div>';
     if (S.owner && rp === x.c) h += '<div style="max-height:180px;overflow:auto;margin-top:4px;padding:6px;background:#f5f5f5;border-radius:10px">' + (D.reps || []).concat(["مندوب أولكر", "مندوب كيت كات"]).map(function (s) { return '<button type="button" class="btn sm ghost" data-shrs="' + esc(s) + '" data-shc="' + esc(x.c) + '" style="margin:3px 0 0 4px">' + esc(s) + "</button>"; }).join("") + "</div>";
     return h + "</div>";
   }
@@ -1316,14 +1319,14 @@
     if (t.closest('nav.tabs [data-go="home"]')) setTimeout(function () { var h = document.querySelector("#sxHome button:not(.ghost)"); if (h && h.dataset.sx2 === "sxHome|expiry") mtThen('[data-sx2="sxHome|sales"]', 0); }, 250);
   }, true);
   function send() {
-    var to = sup, L = ofSup(to).filter(function (x) { return !X[x.c]; }).map(function (x) { var o = +num(want(x)) || 0; return { c: x.c, n: x.n, order: o, t: words(x, o) }; }).filter(function (x) { return x.order > 0; });
+    var to = sup, skipped = ofSup(to).filter(function (x) { return X[x.c]; }).map(function (x) { return x.c; }), L = ofSup(to).filter(function (x) { return !X[x.c]; }).map(function (x) { var o = +num(want(x)) || 0; return { c: x.c, n: x.n, order: o, t: words(x, o) }; }).filter(function (x) { return x.order > 0; });
     var A = (D.adds || []).filter(function (a) { return a.g === to; });
     var all = L.concat(A.map(function (a) { return { n: a.n, order: a.q }; }));
     if (!all.length) return say("ما فيه عدد مطلوب — اكتب الطلب أول");
     var text = "السلام عليكم، طلبية أسواق طيبة (" + day(Date.now()) + "):\n" + all.map(function (x) { return "• " + x.n + " : " + (x.t || x.order); }).join("\n");
     if (!navigator.share) return say("هذا المتصفح ما يرسل — افتح الدفتر من الجوال");
     navigator.share({ text: text }).then(function () {
-      L.forEach(function (x) { delete Q[x.c]; });
+      L.forEach(function (x) { delete Q[x.c]; }); skipped.forEach(function (c) { delete X[c]; }); keepX();
       return fetch("/api/short/sent", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ sup: to, emp: (S.xId || {}).emp, adds: A.map(function (a) { return a.id; }), items: L.map(function (x) { return { code: x.c, qty: x.order }; }) }) }).then(load);
     }).catch(function () { });
   }
@@ -1343,7 +1346,7 @@
     if (b = t.closest("[data-shon]")) { cfg({ code: b.getAttribute("data-shon"), off: false }); return; }
     if (b = t.closest("[data-shrp]")) { var rc = b.getAttribute("data-shrp"); rp = rp === rc ? "" : rc; redraw(); return; }
     if (b = t.closest("[data-shrs]")) { rp = ""; cfg({ code: b.getAttribute("data-shc"), rep: b.getAttribute("data-shrs") }); return; }
-    if (t.dataset && t.dataset.shx != null) { X[t.dataset.shx] = !t.checked; return; }
+    if (t.dataset && t.dataset.shx != null) { if (t.checked) delete X[t.dataset.shx]; else X[t.dataset.shx] = 1; keepX(); setTimeout(redraw, 0); return; }
     if (b = t.closest("[data-shs]")) { sup = b.getAttribute("data-shs"); ed = ""; FD = { t: "", q: "", r: [] }; redraw(); return; }
     if (b = t.closest("[data-shed]")) { var c = b.getAttribute("data-shed"); ed = ed === c ? "" : c; F = { qty: "", why: "" }; redraw(); return; }
     if (b = t.closest("[data-shw]")) { F.why = b.getAttribute("data-shw"); redraw(); return; }
