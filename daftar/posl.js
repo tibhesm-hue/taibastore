@@ -1156,7 +1156,8 @@
   function status(x) {
     if (x.chk) return '<span style="color:#2e7d32">✓ ' + esc(x.by) + " " + day(x.at) + "</span>";
     if (x.st === "neg") return '<span style="color:#b71c1c">المبيع أكثر من المسجّل — تأكد من الرف</span>';
-    return '<span style="color:#8a6d00">باقي حسب النظام ' + x.left + " — تأكد من الرف</span>";
+    if (x.out) return '<span style="color:#b71c1c">خلص — يبيع تقريباً ' + x.m + " بالشهر</span>";
+    return '<span style="color:#8a6d00">باقي حسب النظام ' + x.left + (x.days != null ? " · يكفي " + x.days + " يوم" : "") + " — تأكد من الرف</span>";
   }
   function row(x) {
     var q = want(x), other = x.sl.filter(function (s) { return s !== sup; });

@@ -1756,23 +1756,48 @@ const nqQas = (cfg, s) => !s || (cfg.q && s in cfg.q ? !!cfg.q[s] : /المعت�
 const nqCat = n => /[اأآ]يس *كريم|حليب|بطاطس/.test(n) ? "مواد غذائية" : /حلاو[ةه] قطن|جيلي/.test(n) ? "حلويات" : /صابون|شامبو|بلسم|مناديل|منديل|حفاض|بامبرز|بيبي جوي|ببي جوي|كلوركس|فيري|اريال|أريال|تايد|برسيل|كلين|مطهر|ديتول|داك|معجون اسنان|معجون أسنان|فرشا|كريم (?!كراميل)|لوشن|فازلين|جليسوليد|مزيل|عطر|بخور|فحم|ولاع|كبريت|بطاري|شفر|حلاق|موس |اكياس|أكياس|كيس نفايات|سفر[ةه] |قصدير|تغليف|صحون|كاسات|كاس ورق|ملاعق|اسفنج|إسفنج|ليف[ةه]|مكنس|مساح|مبيد|معطر|غسيل|منظف|فوط|قطن|اعواد|أعواد|لصق|شريط|قلم|دفتر|لعب|بالون|كور[ةه] |شاحن|سماع|كيبل|سلك/.test(n) ? "كماليات"
   : /شوكول|شكول|شوكلا|حلو(ى|ي|يات)|حلاو[ةه] |علك|لبان|مصاص|توفي|كراميل|جلي|مارشميلو|بسكو|بسكت|ويفر|كيك|كوكيز|جالكسي|جلكسي|كي?ت ?كات|سنيكرز|مارس |تويكس|كندر|نوتيلا|ديري ميلك|كادبوري|مالتيزر|باونتي|سكيتلز|مينتوس|هالز|ترولي|جيلي/.test(n) ? "حلويات" : "مواد غذائية";
 let SOLDC = null;
+/* a wholesale barcode is sometimes rung as one piece (Break Time carton barcode at 0.75): priced under one and a half pieces, it is one piece */
+async function carFix(env) {
+  const map = new Map();
+  try { const cr = await env.DB.prepare("SELECT data FROM docs WHERE col='stockq' AND id='car'").first(), price = new Map(); for (const [c, w] of (await posCat(env)).by) price.set(nqNorm(c), +w[2] || 0);
+    for (const p of (cr ? JSON.parse(cr.data).pairs || [] : [])) { const cc = nqNorm(p.cc), pc = nqNorm(p.pc), pp = price.get(pc) || 0; if (cc && pc && cc !== pc && pp > 0) map.set(cc, [pc, 1.5 * pp]); } } catch (e) { }
+  return (code, price) => { const k = nqNorm(String(code || "").replace(/-u\d+$/, "")), m = map.get(k); return m && +price > 0 && +price < m[1] ? m[0] : k; };
+}
 async function soldSince(env, from) {
   if (SOLDC && SOLDC.from === from && Date.now() - SOLDC.t < 30000) return SOLDC.v;
   const idx = {}, first = "2026-11-24", day = posDay(Math.max(from, Date.UTC(2026, 9, 1))); let at = 0, n = 0;
-  const put = (code, t, q) => { const k = nqNorm(String(code || "").replace(/-u\d+$/, "")); if (!k || !q) return; (idx[k] || (idx[k] = [])).push([t, q]); n++; };
+  const fix = await carFix(env), put = (code, t, q, price) => { const k = fix(code, price); if (!k || !q) return; (idx[k] || (idx[k] = [])).push([t, q]); n++; };
   /* POS invoices from 24 Nov; a return carries its own sign. One parse per invoice (json_each over every line took 6 s, this takes 0.3 s) */
-  for (const r of (await env.DB.prepare("SELECT json_extract(data,'$.at','$.kind','$.lines') x FROM docs WHERE col>=? AND col<'posinv0'").bind("posinv/" + (day > first ? day : first)).all()).results || []) { let v; try { v = JSON.parse(r.x); } catch (e) { continue; } const t = +v[0] || 0; if (!(t > from) || !Array.isArray(v[2])) continue; for (const l of v[2]) { const q = Math.abs(+l[3] || 0); put(l[0], t, v[1] === "ret" ? -q : q); } at = Math.max(at, t); }
+  for (const r of (await env.DB.prepare("SELECT json_extract(data,'$.at','$.kind','$.lines') x FROM docs WHERE col>=? AND col<'posinv0'").bind("posinv/" + (day > first ? day : first)).all()).results || []) { let v; try { v = JSON.parse(r.x); } catch (e) { continue; } const t = +v[0] || 0; if (!(t > from) || !Array.isArray(v[2])) continue; for (const l of v[2]) { const q = Math.abs(+l[3] || 0); put(l[0], t, v[1] === "ret" ? -q : q, l[2]); } at = Math.max(at, t); }
   /* before that, the Smart Life day files */
-  if (day < first) for (const r of (await env.DB.prepare("SELECT id, data FROM docs WHERE col='slday' AND ((id>=? AND id<?) OR (id>=? AND id<?))").bind("shop-" + day, "shop-" + first, "del-" + day, "del-" + first).all()).results || []) { let v; try { v = JSON.parse(r.data); } catch (e) { continue; } for (const z of (v.sales || [])) { const t = Date.parse(String(z.date || "").replace(" ", "T") + "+03:00") || 0; if (!(t > from)) continue; const neg = (+z.total || 0) < 0; for (const i of (z.items || [])) { const q = Math.abs(+i[2] || 0); put(i[1], t, neg ? -q : q); } at = Math.max(at, t); } }
+  if (day < first) for (const r of (await env.DB.prepare("SELECT id, data FROM docs WHERE col='slday' AND ((id>=? AND id<?) OR (id>=? AND id<?))").bind("shop-" + day, "shop-" + first, "del-" + day, "del-" + first).all()).results || []) { let v; try { v = JSON.parse(r.data); } catch (e) { continue; } for (const z of (v.sales || [])) { const t = Date.parse(String(z.date || "").replace(" ", "T") + "+03:00") || 0; if (!(t > from)) continue; const neg = (+z.total || 0) < 0; for (const i of (z.items || [])) { const q = Math.abs(+i[2] || 0); put(i[1], t, neg ? -q : q, i[3]); } at = Math.max(at, t); } }
   const out = { idx, at, n }; SOLDC = { from, t: Date.now(), v: out }; return out;
+}
+/* Smart Life day files before the POS (22 Oct - 23 Nov). They never change, so they are read once */
+let SLOLD = null;
+async function slOld(env) {
+  if (SLOLD) return SLOLD; const out = [];
+  for (const r of (await env.DB.prepare("SELECT data FROM docs WHERE col='slday' AND ((id>='shop-2026-10-01' AND id<'shop-2026-11-24') OR (id>='del-2026-10-01' AND id<'del-2026-11-24'))").all()).results || []) { let v; try { v = JSON.parse(r.data); } catch (e) { continue; } for (const z of (v.sales || [])) { const t = Date.parse(String(z.date || "").replace(" ", "T") + "+03:00") || 0, neg = (+z.total || 0) < 0; for (const i of (z.items || [])) { const k = nqNorm(String(i[1] || "").replace(/-u\d+$/, "")), q = Math.abs(+i[2] || 0); if (k && q && t) out.push([k, t, neg ? -q : q, +i[3] || 0]); } } }
+  return (SLOLD = out);
+}
+/* owner 28 Dec: the Qassim order is monthly. Daily rate = two thirds the last 30 days + one third the 30 before; an item with nothing left is measured up to its last sale, so being out of stock does not lower it */
+function nqRate(rows, left, now, start) {
+  const D = 864e5; let first = Infinity, last = 0; for (const [t] of rows) { if (t < first) first = t; if (t > last) last = t; }
+  if (!last) return { d: 0, out: false };
+  const out = left != null && left <= 0 && now - last > 3 * D, end = out ? last : now, a = end - 30 * D, b = Math.max(end - 60 * D, start);
+  let s1 = 0, s2 = 0; for (const [t, q] of rows) { if (t > a && t <= end) s1 += q; else if (t > b && t <= a) s2 += q; }
+  const prev = (a - b) / D;
+  if (first > a) return { d: Math.max(0, s1) / Math.max(7, (end - first) / D + 1), out };
+  return { d: Math.max(0, prev >= 14 ? (2 * s1 / 30 + s2 / prev) / 3 : s1 / 30), out };
 }
 async function shortData(env) {
   if (SHORTC && Date.now() - SHORTC.t < 180000) return SHORTC.v;
   const all = async (q, ...a) => (await env.DB.prepare(q).bind(...a).all()).results || [], now = Date.now(), m30 = now - 30 * 864e5;
   const one = async (col, id) => { const r = await env.DB.prepare("SELECT data FROM docs WHERE col=? AND id=?").bind(col, id).first(); try { return r ? JSON.parse(r.data) : {}; } catch (e) { return {}; } };
   const st = (await one("stock", "main")).items || {}, pairs = (await one("stockq", "car")).pairs || [];
-  const sales = new Map();
-  for (const l of await all("SELECT json_extract(j.value,'$[0]') c, SUM(json_extract(j.value,'$[3]')) n, MAX(json_extract(d.data,'$.at')) t FROM docs d, json_each(d.data,'$.lines') j WHERE d.col>='posinv/2026-11-24' AND d.col<'posinv0' GROUP BY c, CAST(json_extract(d.data,'$.at')/600000 AS INTEGER)")) { const k = nqNorm(l.c); if (!k) continue; let a = sales.get(k); if (!a) sales.set(k, a = []); a.push([+l.t, +l.n || 0]); }
+  const sales = new Map(), fix = await carFix(env);
+  for (const l of await all("SELECT json_extract(j.value,'$[0]') c, json_extract(j.value,'$[2]') p, SUM(json_extract(j.value,'$[3]')) n, MAX(json_extract(d.data,'$.at')) t FROM docs d, json_each(d.data,'$.lines') j WHERE d.col>='posinv/2026-11-24' AND d.col<'posinv0' GROUP BY c, p, CAST(json_extract(d.data,'$.at')/600000 AS INTEGER)")) { const k = fix(l.c, l.p); if (!k) continue; let a = sales.get(k); if (!a) sales.set(k, a = []); a.push([+l.t, +l.n || 0]); }
+  for (const [c, t, q, p] of await slOld(env)) { const k = fix(c, p); let a = sales.get(k); if (!a) sales.set(k, a = []); a.push([t, q]); }
   const sold = (k, from) => (sales.get(k) || []).reduce((s, x) => x[0] > from ? s + x[1] : s, 0);
   const led = new Map(), seen = new Map();
   for (const r of await all("SELECT id, json_extract(data,'$.supplierId') s, json_extract(data,'$.deleted') x, json_extract(data,'$.type') ty, json_extract(data,'$.at') a FROM docs WHERE col='ledger'")) if (!r.x && r.s) { led.set(r.id, r.s); if (r.ty === "invoice" && +r.a > (seen.get(r.s) || 0)) seen.set(r.s, +r.a); }
@@ -1800,7 +1825,6 @@ async function shortData(env) {
     /* owner 28 Dec («اللي ما جردت لا تتعرض لها»): shortages only for items the jard (or a shelf check here) has counted */
     if (!v || v.qty == null || !(v.jd || v.src === "jard" || v.src === "chk")) continue;
     const sid = (sup.get(k) || [""])[0], sname = sn.get(sid) || "";
-    if (!m) { if (sname) idle[sname] = (idle[sname] || 0) + 1; continue; }
     let left = null, state = "nc", by = "", at = 0;
     if (v && v.qty != null) {
       at = +v.at || 0; by = String(v.by || "");
@@ -1808,11 +1832,15 @@ async function shortData(env) {
       left = Math.round(left * 100) / 100; state = left < 0 ? "neg" : "ok";
     }
     if (state === "neg" && mine.some(doubt)) continue;
-    if (state === "ok" && !(left < m / 4)) continue;
     const chk = !!(v && v.src === "chk" && now - at < 3 * 864e5);
     const sl = [...new Set([...(has.get(k) || [])].map(i => sn.get(i)).filter(Boolean))], o = ords[k], sent = o && now - o.at < 5 * 864e5 && !(arr.get(k) || []).some(x => x[0] > o.at) ? { s: o.s, q: o.q, at: o.at } : null;
     const iname = String((v && v.name) || nm[1]), local = sl.filter(x => !nqQas(cfg, x)), reps = local.filter(regular), qas = !reps.length, cat = (cfg.it || {})[k] || nqCat(iname), late = qas && local.length ? local[0] : "";
-    items.push({ c: nm[0], n: iname, s: sname, qas, cat, late, lateD: late && last.get(late) ? Math.floor((now - last.get(late)) / 864e5) : 0, sl: qas ? [cat] : reps, o: sent, left, m, st: state, chk, by, at, q: state === "ok" ? Math.max(0, Math.ceil(m - left)) : 0 });
+    /* Qassim: must last a month plus a reserve (two weeks for one a day or more, else one week). Local reps: as before */
+    const rows = [...(sales.get(k) || []), ...also.flatMap(a => sales.get(a) || []), ...mine.flatMap(p => (sales.get(nqNorm(p.cc)) || []).map(x => [x[0], x[1] * carSn(p)]))];
+    const rt = qas ? nqRate(rows, left, now, Date.parse("2026-10-22T00:00:00+03:00")) : null, need = rt ? rt.d * (30 + (rt.d >= 1 ? 14 : 7)) : 0;
+    if (qas ? !rt.d : !m) { if (sname) idle[sname] = (idle[sname] || 0) + 1; continue; }
+    if (state === "ok" && !(left < (qas ? need : m / 4))) continue;
+    items.push({ c: nm[0], n: iname, s: sname, qas, cat, late, lateD: late && last.get(late) ? Math.floor((now - last.get(late)) / 864e5) : 0, sl: qas ? [cat] : reps, o: sent, left, m: rt ? Math.round(rt.d * 30) : m, days: rt && rt.d && left > 0 ? Math.floor(left / rt.d) : null, out: !!(rt && rt.out), st: state, chk, by, at, q: state === "ok" ? Math.max(0, Math.ceil((qas ? need : m) - left)) : 0 });
   }
   items.sort((a, b) => b.m - a.m);
   const all_ = [...new Set([...sup.values()].map(x => sn.get(x[0])).filter(Boolean))].sort();
@@ -2538,9 +2566,9 @@ async function xpAdj(env, code, delta, who, ref) {
 }
 /* owner 28 Dec: the Lays 20.5 barcode sells a 14-pack while the supplier carton holds 84; sn = pieces per SALE, n = per supplier carton */
 const carSn = p => +(p && p.sn) || +(p && p.n) || 0;
-async function jdSold(env, code, at) { const one = async c => { const r = await env.DB.prepare("SELECT COALESCE(SUM(json_extract(l.value,'$[3]')),0) s FROM docs d, json_each(d.data,'$.lines') l WHERE d.col>=? AND d.col<='posinv/9999' AND json_extract(d.data,'$.at')>? AND json_extract(l.value,'$[0]')=?").bind("posinv/" + posDay(at), at, String(c)).first(); return +(r && r.s) || 0; }; let s = await one(code);
+async function jdSold(env, code, at) { const one = async (c, under) => { const r = await env.DB.prepare("SELECT COALESCE(SUM(json_extract(l.value,'$[3]')),0) s, COALESCE(SUM(CASE WHEN json_extract(l.value,'$[2]')>0 AND json_extract(l.value,'$[2]')<? THEN json_extract(l.value,'$[3]') ELSE 0 END),0) u FROM docs d, json_each(d.data,'$.lines') l WHERE d.col>=? AND d.col<='posinv/9999' AND json_extract(d.data,'$.at')>? AND json_extract(l.value,'$[0]')=?").bind(under || 0, "posinv/" + posDay(at), at, String(c)).first(); return under == null ? +(r && r.s) || 0 : [+(r && r.s) || 0, +(r && r.u) || 0]; }; let s = await one(code);
   /* owner 9 Dec: «اربط الحبة بالكرتون» — a carton sold takes its pieces off the piece item (pairs in stockq/car: cc carton, pc piece, n pieces) */
-  try { const cr = await env.DB.prepare("SELECT data FROM docs WHERE col='stockq' AND id='car'").first(), prs = cr ? (JSON.parse(cr.data).pairs || []) : []; for (const p of prs) if (String(p.pc) === String(code) && +p.n > 0 && String(p.cc) !== String(code)) s += (await one(p.cc)) * carSn(p); } catch (e) { }
+  try { const cr = await env.DB.prepare("SELECT data FROM docs WHERE col='stockq' AND id='car'").first(), prs = cr ? (JSON.parse(cr.data).pairs || []) : []; for (const p of prs) if (String(p.pc) === String(code) && +p.n > 0 && String(p.cc) !== String(code)) { const w = (await posCat(env)).by.get(String(code)), [all, units] = await one(p.cc, 1.5 * (w ? +w[2] || 0 : 0)); s += (all - units) * carSn(p) + units; } } catch (e) { }
   return Math.round(s * 1000) / 1000; }
 /* a carton item sent from an invoice line is paired with the piece item of the same line, so the pair list keeps itself up to date */
 async function carPair(env, d) { if (!d || !d.invId || !Array.isArray(d.items) || !d.items.some(it => it && it.line != null)) return; const rs = (await env.DB.prepare("SELECT data FROM docs WHERE col='slq' AND json_extract(data,'$.invId')=?").bind(String(d.invId)).all()).results || []; const car = [], pc = {}; for (const r of rs) { let x; try { x = JSON.parse(r.data); } catch (e) { continue; } if (x.status === "rejected" || x.status === "cancelled") continue; for (const it of (x.items || [])) { if (!it || !it.code || it.line == null) continue; if (it.carton) { if (+it.ppu > 1) car.push(it); } else (pc[it.line] = pc[it.line] || new Set()).add(String(it.code)); } } if (!car.length) return; const cr = await env.DB.prepare("SELECT data FROM docs WHERE col='stockq' AND id='car'").first(), doc = cr ? JSON.parse(cr.data) : { pairs: [] }; doc.pairs = doc.pairs || []; let ch = 0; for (const c of car) { const P = [...(pc[c.line] || [])].filter(z => z !== String(c.code)); if (P.length !== 1) continue; const ex = doc.pairs.find(p => String(p.cc) === String(c.code)); if (ex) { if (String(ex.pc) !== P[0] || +ex.n !== +c.ppu) { ex.pc = P[0]; ex.n = +c.ppu; ch++; } } else { doc.pairs.push({ cc: String(c.code), pc: P[0], n: +c.ppu }); ch++; } } if (ch) { doc.at = Date.now(); await writeDoc(env, "stockq", "car", doc); } }
