@@ -1769,6 +1769,7 @@ const EXPEMPS = ["أحمد", "عاصف", "فوزي", "محمد اليمني"];
 const nqNorm = c => String(c == null ? "" : c).replace(/\D/g, "").replace(/^0+/, "");
 let SHORTC = null;
 /* owner 28 Dec: اللي نطلبه من القصيم (البدر، ربوع القمة، واللي بدون فاتورة مندوب) يتقسّم كماليات / مواد غذائية / حلويات بالاسم؛ والمالك يصحّح أي صنف */
+const NQ_SHORT = /كيك|كروسو|كرواس|خبز|صامولي|صمولي|توست|تورتيلا|فطير[ةه]|دونات|مفن|(^|\s)لبن(\s|$)|زبادي/, NQ_LONG = /بي?تي (كوي?كر|كروكر)|خليط|قوالب|قالب|لبان|لوتس|جيلي|أوريون|اوريون/;
 const nqQas = (cfg, s) => !s || (cfg.q && s in cfg.q ? !!cfg.q[s] : /المعتق|فتافيت|^بدر العالمية|ربوع القمة/.test(s));
 const nqCat = n => /[اأآ]يس *كريم|^حليب|بطاطس/.test(n) ? "مواد غذائية" : /معمول|كيك|كعك|بسكو|ويفر|شوكولا|شوكلا|شكولا|شكلاط|شيكولا|كروسو|حلاو|حلوى|جيلي|مارشم|توفي|شكلات|شوكلت|سن[يي]?كرس|مالتيز|باونتي|تويكس|توكس|(^|\s)مارس(\s|$)|كند[رر]|كيندر|كت كات|سكيتلز/.test(n) && !/صحون|قوالب|قالب|صابون|شامبو/.test(n) ? "حلويات" : /صابون|شامبو|بلسم|مناديل|منديل|حفاض|بامبرز|بيبي جوي|ببي جوي|كلوركس|فيري|اريال|أريال|تايد|برسيل|كلين|مطهر|ديتول|داك|معجون اسنان|معجون أسنان|فرشا|كريم (?!كراميل)|لوشن|فازلين|جليسوليد|مزيل|عطر|بخور|فحم|ولاع|كبريت|بطاري|شفر|حلاق|موس |اكياس|أكياس|كيس نفايات|سفر[ةه] |قصدير|تغليف|صحون|كاسات|كاس ورق|ملاعق|اسفنج|إسفنج|ليف[ةه]|مكنس|مساح|مبيد|معطر|غسيل|منظف|فوط|قطن|اعواد|أعواد|لصق|شريط|قلم|دفتر|لعب|بالون|كور[ةه] |شاحن|سماع|كيبل|سلك/.test(n) ? "كماليات"
   : /شوكول|شكول|شوكلا|حلو(ى|ي|يات)|حلاو[ةه] |علك|لبان|مصاص|توفي|كراميل|جلي|مارشميلو|بسكو|بسكت|ويفر|كيك|كوكيز|جالكسي|جلكسي|كي?ت ?كات|سنيكرز|مارس |تويكس|كندر|نوتيلا|ديري ميلك|كادبوري|مالتيزر|باونتي|سكيتلز|مينتوس|هالز|ترولي|جيلي/.test(n) ? "حلويات" : "مواد غذائية";
@@ -1942,10 +1943,10 @@ async function shortData(env) {
     const src = [...(who1.get(k) || [])].sort((a, b) => b[1] - a[1]).map(([n, t]) => [n, t, nqQas(cfg, n) ? 1 : 0]); if (lp && lp.n && !src.some(x => x[0] === lp.s)) src.push([lp.s, lp.at, nqQas(cfg, lp.s) ? 1 : 0, "n"]); if (W.r && !src.some(x => x[0] === W.r)) src.push([W.r, 0, 0, W.own ? "h" : "b"]);
     const both = !!(W.r && !W.own && src.some(x => x[2] && x[3] !== "n"));
     if ((cfg.off || {})[k]) { off.push({ c: nm[0], n: iname, cat }); continue; }
-    /* Qassim: must last a month plus a reserve (two weeks for one a day or more, else one week). Local reps: as before */
+    /* owner 29 Dec («حق شهر ونص»): Qassim is ordered once a month and must last 45 days; cakes, croissants and the like 37. Local reps: as before */
     const rows = [...(sales.get(k) || []), ...also.flatMap(a => sales.get(a) || []), ...mine.flatMap(p => (sales.get(nqNorm(p.cc)) || []).map(x => [x[0], x[1] * carSn(p)]))];
     /* a rep who does not come often (or has no invoice yet) is ordered by the month like Qassim, so his items do not drop out */
-    const far = qas || both || !reps.some(regular), rt = far ? nqRate(rows, left, now, Date.parse("2026-10-22T00:00:00+03:00")) : null, rm = far ? nqRmd(iname, now) : 0, extra = rm ? Math.ceil(rt.d * 30 * rm) : 0, need = rt ? rt.d * (30 + (rt.d >= 1 ? 14 : 7)) + extra : 0;
+    const far = qas || both || !reps.some(regular), rt = far ? nqRate(rows, left, now, Date.parse("2026-10-22T00:00:00+03:00")) : null, rm = far ? nqRmd(iname, now) : 0, extra = rm ? Math.ceil(rt.d * 30 * rm) : 0, need = rt ? rt.d * (NQ_SHORT.test(iname) && !NQ_LONG.test(iname) ? 37 : 45) + extra : 0;
     if (far ? !rt.d && !rm : !m) { if (sname) idle[sname] = (idle[sname] || 0) + 1; continue; }
     if (state === "ok" && !(left < (far ? need : m / 4)) && !(rm && !rt.d)) continue;
     items.push({ c: nm[0], n: iname, s: sname, qas, both, src, cat, lp, g, late, lateD: late && last.get(late) ? Math.floor((now - last.get(late)) / 864e5) : 0, sl: [...(qas || both ? [cat] : []), ...reps, ...(rm ? ["رمضان"] : [])], o: sent, left, m: rt ? Math.round(rt.d * 30) : m, days: rt && rt.d && left > 0 ? Math.floor(left / rt.d) : null, out: !!(rt && rt.out), st: state, chk, by, at, q: state === "ok" ? Math.max(0, Math.ceil((far ? need : m) - left)) : 0, rm: !!rm, rx: state === "ok" && extra ? Math.min(extra, Math.max(0, Math.ceil(need - left))) : 0 });
