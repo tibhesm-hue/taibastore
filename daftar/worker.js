@@ -175,7 +175,7 @@ async function slqAutoOk(env, id, d) {
     if (it.add || it.photoOnly || it.offerOnly) continue;
     const code = String(it.code), w = c.by.get(code), pr = +it.newPrice; if (!w || !(pr > 0 && pr <= 5000)) continue;
     if (pr !== +w[2]) { if (no.p[code] === undefined || +w[2] !== +no.p[code]) { if (no.n[code]) delete no.pb[code]; else no.pb[code] = +w[2]; } no.p[code] = pr; if (no.n[code]) no.n[code][2] = no.n[code][6] = pr; ch++; }
-    const nm = String(it.newName || "").replace(/\s+/g, " ").trim(); if (nm.length >= 2 && nm !== String(w[1] || "")) { no.m[code] = nm; if (no.n[code]) no.n[code][1] = nm; ch++; }
+    const nm = String(it.newName || "").replace(/\s+/g, " ").trim(); if (nqHand(it) && nm.length >= 2 && nm !== String(w[1] || "")) { no.m[code] = nm; if (no.n[code]) no.n[code][1] = nm; ch++; }
     /* owner 9 Dec: the approved purchase cost is kept with the price (see posCat) */
     if (it.newCost != null && it.newCost !== "") { const co = Math.round(+it.newCost * 10000) / 10000, bc = +w[3] || 0; if (co >= 0 && co <= 100000 && Math.abs(co - bc) > 0.0049) { if (no.c[code] === undefined || Math.abs(bc - (+no.c[code] || 0)) > 0.0049) { if (no.n[code]) delete no.cb[code]; else no.cb[code] = bc; } no.c[code] = co; if (no.n[code]) no.n[code][3] = co; ch++; } }
   }
@@ -470,7 +470,7 @@ async function ppUpdate(env) {
         } else if (idx < 0) continue;
       } else if (idx < 0) { c.miss++; continue; }
       else if (!it.photoOnly && execd) {
-        if (it.newName && ppNorm(it.newName) !== ppNorm(D.items[idx][0])) {
+        if (nqHand(it) && it.newName && ppNorm(it.newName) !== ppNorm(D.items[idx][0])) {
           const o = D.items[idx][0], nn = ppNorm(it.newName);
           D.items[idx][0] = nn; any = true;
           if (o in U) { U[nn] = U[o]; delete U[o]; } if (o in P) { P[nn] = P[o]; delete P[o]; }
@@ -1347,7 +1347,13 @@ document.addEventListener('click',function(e){try{var t=e.target;if(!t||!t.close
   ];
   for (const [x, y] of PPA) { if (html.split(x).length !== 2) APPMISS.push("pp:" + x.slice(0, 60)); else html = html.replace(x, () => y); } }
   /* owner 25 Dec («ابنه ولا يحتاج يجي عندي»): a «تعديل التاريخ» button on every line of صلاحية المنتجات, for the cashier and the owner — day / month / year, saved at once; the old date stays on the record (expWas) and nothing is sent to the owner */
+  /* owner 28 Dec («اللي غيرها العامل لا تغيرها… خط أحمر»): an existing item keeps its name — an invoice never writes over it; only a name somebody typed is sent as a new name */
   { const XE = [
+    ["return slNmScore(sl)>slNmScore(inv)?sl.slice(0,120):inv}", "return sl.slice(0,120)}"],
+    ["...(x.on&&x.newName&&slPcName(x.newName)!==x.p.name?{newName:slPcName(x.newName)}:{})", "...(x.on&&x.nmEd&&x.newName&&slPcName(x.newName)!==x.p.name?{newName:slPcName(x.newName),nmEd:true}:{})"],
+    ["...(slWName(x)&&slWName(x)!==q.name?{newName:slWName(x)}:{})", "...(x.w.nmEd&&slWName(x)&&slWName(x)!==q.name?{newName:slWName(x),nmEd:true}:{})"],
+    ["nn&&nn!==cur.name?{newName:nn}:{},extra||{}", "nn&&nn!==cur.name?{newName:nn,nmEd:true}:{},extra||{}"],
+    ["...(on&&o.newName&&o.newName!==p.name?{newName:o.newName}:{})", "...(on&&o.nmEd&&o.newName&&o.newName!==p.name?{newName:o.newName,nmEd:true}:{})"],
 ["async function addTo(colPath,data){", "async function addTo(colPath,data){if(!S.owner&&data&&data.cashier&&!data.ownerOnly&&(colPath==='ledger'||data.drawer===true)&&typeof regOpen==='function'){const ro=await regOpen(data.cashier,data.shift);if(!ro.ok&&/مقفل/.test(ro.msg)){toast(ro.msg);throw new Error('reg')}}"],
 ["if(!S.owner&&cashier!==OWN&&(pay==='نقد'||(pay==='آجل جزئي'&&partPay==='نقد')||isRet)){", "if(!S.owner&&cashier!==OWN){"],
     ["(x.removed?'':'<button class=\"btn sm\" type=\"button\" data-xrm=\"'+esc(x.id)+'\">✓ سُحب/بيع</button>')+", "(x.removed?'':'<button class=\"btn sm\" type=\"button\" data-xrm=\"'+esc(x.id)+'\">سُحب</button>')+(x.removed?'':'<button class=\"btn sm ghost\" type=\"button\" data-xed=\"'+esc(x.id)+'\">تعديل التاريخ</button>')+(x.removed&&!x.taken&&x.jardOut!==undefined?'<button class=\"btn sm\" type=\"button\" data-xtk=\"'+esc(x.id)+'\">استلام التبديل</button>':'')+"],
@@ -1556,6 +1562,8 @@ async function posOfSet(env, list) {
   return ch;
 }
 function posSellP(c, w, B) { const cp = +w[B.pi] || +w[6] || 0, of = c.of ? +c.of[String(w[0])] : 0; return of > 0 && of < cp ? of : cp; }
+/* a rename counts only when a person typed it (invoice screen, owner edit, direct edit) */
+function nqHand(it) { return !!(it && (it.nmEd || it.ownerEd || it.ownerEdit || /^(✏️|تعديل مباشر)/.test(String(it.invName || "")))); }
 async function posCat(env) {
   const m = await env.DB.prepare("SELECT data FROM docs WHERE col='slcat' AND id='meta'").first();
   const nmr = await env.DB.prepare("SELECT data FROM docs WHERE col='posnm' AND id='main'").first();
