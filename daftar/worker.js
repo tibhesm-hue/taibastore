@@ -1823,6 +1823,11 @@ async function shortData(env) {
   const regular = n => now - (last.get(n) || 0) < 14 * 864e5;
   const cat = await posCat(env), names = new Map(); for (const [code, w] of cat.by) { const k = nqNorm(code); if (k && !names.has(k)) names.set(k, [String(code), String(w[1] || "")]); }
   const car = new Set(pairs.map(p => nqNorm(p.cc))), items = [], idle = {};
+  /* cartons on an invoice link their piece item too */
+  for (const p of pairs) { const c = sup.get(nqNorm(p.cc)), pc = nqNorm(p.pc); if (c && +p.n > 0 && (!sup.get(pc) || c[1] > sup.get(pc)[1])) sup.set(pc, c); }
+  /* owner 28 Dec («يتعرف عليها عن طريق المناديب والأصناف»): an item never seen on an invoice takes the supplier of the same maker (same first 7 digits of the barcode) when at least two of its items and 70% of them came from one supplier */
+  const maker = new Map(); for (const [k, v] of sup) { const name = sn.get(v[0]); if (!name || k.length < 12) continue; const pre = k.slice(0, 7); let m = maker.get(pre); if (!m) maker.set(pre, m = new Map()); m.set(name, (m.get(name) || 0) + 1); }
+  const makerOf = k => { const m = k.length >= 12 && maker.get(k.slice(0, 7)); if (!m) return ""; const a = [...m].sort((x, y) => y[1] - x[1]), n = a.reduce((s, x) => s + x[1], 0); return n >= 2 && a[0][1] / n >= 0.7 ? a[0][0] : ""; };
   /* a brand's rep is learned from the newest invoice of any item of that brand that did not come from Qassim */
   const brandRep = new Map(); for (const [k, v] of sup) { const nm = names.get(k), name = sn.get(v[0]); if (!nm || !name || nqQas(cfg, name)) continue; const b = NQ_BRAND.find(x => x[1].test(String((st[k] || {}).name || nm[1]))); if (b && (!brandRep.has(b[0]) || v[1] > brandRep.get(b[0])[1])) brandRep.set(b[0], [name, v[1]]); }
   /* a wholesale barcode priced far too low for its pieces and with no per-sale count yet: a negative result cannot be trusted */
@@ -1848,7 +1853,8 @@ async function shortData(env) {
     const iname = String((v && v.name) || nm[1]), bought = sup.get(k), lp = bought && sn.get(bought[0]) ? { s: sn.get(bought[0]), at: bought[1] } : null;
     /* owner 28 Dec («تعرف على آخر فاتورة»): the newest invoice decides; a choice made by hand holds until a newer invoice arrives */
     const hand = (cfg.rep || {})[k], own = hand && hand.s && !(lp && lp.at > hand.at) ? hand.s : "", brand = (NQ_BRAND.find(x => x[1].test(iname) && !(cfg.q || {})[x[0]]) || [])[0];
-    const reps = own ? [own] : lp ? (nqQas(cfg, lp.s) ? [] : [lp.s]) : brand ? [(brandRep.get(brand) || [brand])[0]] : [], qas = !reps.length, cat = (cfg.it || {})[k] || nqCat(iname), late = reps.length && last.get(reps[0]) && !regular(reps[0]) ? reps[0] : "";
+    const g = !own && !lp ? makerOf(k) : "";
+    const reps = own ? [own] : lp ? (nqQas(cfg, lp.s) ? [] : [lp.s]) : g && !nqQas(cfg, g) ? [g] : brand ? [(brandRep.get(brand) || [brand])[0]] : [], qas = !reps.length, cat = (cfg.it || {})[k] || nqCat(iname), late = reps.length && last.get(reps[0]) && !regular(reps[0]) ? reps[0] : "";
     if ((cfg.off || {})[k]) { off.push({ c: nm[0], n: iname, cat }); continue; }
     /* Qassim: must last a month plus a reserve (two weeks for one a day or more, else one week). Local reps: as before */
     const rows = [...(sales.get(k) || []), ...also.flatMap(a => sales.get(a) || []), ...mine.flatMap(p => (sales.get(nqNorm(p.cc)) || []).map(x => [x[0], x[1] * carSn(p)]))];
@@ -1856,7 +1862,7 @@ async function shortData(env) {
     const far = qas || !reps.some(regular), rt = far ? nqRate(rows, left, now, Date.parse("2026-10-22T00:00:00+03:00")) : null, rm = far ? nqRmd(iname, now) : 0, extra = rm ? Math.ceil(rt.d * 30 * rm) : 0, need = rt ? rt.d * (30 + (rt.d >= 1 ? 14 : 7)) + extra : 0;
     if (far ? !rt.d && !rm : !m) { if (sname) idle[sname] = (idle[sname] || 0) + 1; continue; }
     if (state === "ok" && !(left < (far ? need : m / 4)) && !(rm && !rt.d)) continue;
-    items.push({ c: nm[0], n: iname, s: sname, qas, cat, lp, late, lateD: late && last.get(late) ? Math.floor((now - last.get(late)) / 864e5) : 0, sl: qas ? (rm ? [cat, "رمضان"] : [cat]) : rm ? [...reps, "رمضان"] : reps, o: sent, left, m: rt ? Math.round(rt.d * 30) : m, days: rt && rt.d && left > 0 ? Math.floor(left / rt.d) : null, out: !!(rt && rt.out), st: state, chk, by, at, q: state === "ok" ? Math.max(0, Math.ceil((far ? need : m) - left)) : 0, rm: !!rm, rx: state === "ok" && extra ? Math.min(extra, Math.max(0, Math.ceil(need - left))) : 0 });
+    items.push({ c: nm[0], n: iname, s: sname, qas, cat, lp, g, late, lateD: late && last.get(late) ? Math.floor((now - last.get(late)) / 864e5) : 0, sl: qas ? (rm ? [cat, "رمضان"] : [cat]) : rm ? [...reps, "رمضان"] : reps, o: sent, left, m: rt ? Math.round(rt.d * 30) : m, days: rt && rt.d && left > 0 ? Math.floor(left / rt.d) : null, out: !!(rt && rt.out), st: state, chk, by, at, q: state === "ok" ? Math.max(0, Math.ceil((far ? need : m) - left)) : 0, rm: !!rm, rx: state === "ok" && extra ? Math.min(extra, Math.max(0, Math.ceil(need - left))) : 0 });
   }
   items.sort((a, b) => b.m - a.m);
   const all_ = [...new Set([...sup.values()].map(x => sn.get(x[0])).filter(Boolean))].sort();
