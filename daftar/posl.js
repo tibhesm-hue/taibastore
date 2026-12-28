@@ -1212,6 +1212,11 @@
     if (h && !h.classList.contains("shHost")) h.classList.add("shHost");
   }
   setInterval(solo, 300);
+  /* owner 28 Dec («رتبها زين… الجديد ما له فايدة شله»): owner's home squares in rows of three: money · receipts · stock · prices · companies. «الجديد» is removed */
+  var ORD = document.createElement("style");
+  ORD.textContent = ["h|sales", "c|drw", "c|mon", "h|rcpt", "t|exp", "t|sup", "c|sk", "", "h|expiry", "h|prices", "q|sl", "c|ib", "x|dsc"].map(function (k, i) { return "body.sxOwn #sxV " + (k ? '[data-sxv="' + k + '"]' : "[data-shsq]") + "{order:" + (i + 1) + "!important}"; }).join("")
+    + 'body.sxOwn #sxV [data-jx="z"]{order:14!important}body.sxOwn #sxV [data-jcsq]{order:15!important}body.sxOwn #sxV [data-sxv="h|new"]{display:none!important}body.sxOwn #sxV .btn{min-height:54px!important;padding-top:13px!important;position:relative}body.sxOwn #sxV .sxB{top:-9px!important}';
+  document.head.appendChild(ORD);
   function send() {
     var to = sup, L = ofSup(to).map(function (x) { return { c: x.c, n: x.n, order: +num(want(x)) || 0 }; }).filter(function (x) { return x.order > 0; });
     var A = (D.adds || []).filter(function (a) { return a.g === to; });
