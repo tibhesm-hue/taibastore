@@ -1134,7 +1134,7 @@
   function square() {
     var c = cont(); if (!c) return null;
     var e = c.querySelector("[data-shsq]");
-    if (!e) { var ref = c.querySelector(".btn"); e = document.createElement("button"); e.type = "button"; e.className = (ref ? ref.className.replace(/\b(on|cur|sel|f)\b/g, "") : "btn").trim(); if (!/ghost/.test(e.className)) e.className += " ghost"; e.setAttribute("data-shsq", "1"); e.setAttribute("data-sx3", "sxCl|nbx-sh"); e.style.position = "relative"; c.appendChild(e); }
+    if (!e) { var ref = c.querySelector(".btn"); e = document.createElement("button"); e.type = "button"; e.className = (ref ? ref.className.replace(/\b(on|cur|sel|f)\b/g, "") : "btn").trim(); if (!/ghost/.test(e.className)) e.className += " ghost"; e.setAttribute("data-shsq", "1"); if (!S.owner) e.setAttribute("data-sx3", "sxCl|nbx-sh"); e.style.position = "relative"; c.appendChild(e); }
     var n = todo(), h = "النواقص" + (n ? '<span style="position:absolute;top:-6px;inset-inline-end:-4px;background:#d32f2f;color:#fff;border-radius:20px;padding:0 7px;font-size:12px;font-weight:800">' + n + "</span>" : "");
     if (e.__h !== h) { e.innerHTML = h; e.__h = h; }
     e.style.outline = open ? "2px solid #b8860b" : "";
@@ -1148,7 +1148,9 @@
     el.style.display = "";
     return el;
   }
-  function load() { if (busy) return; busy = true; at = Date.now(); fetch("/api/short", { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) { busy = false; if (j && j.ok) { D = j; square(); draw(); } }).catch(function () { busy = false; }); }
+  function cached() { if (D) return; try { D = JSON.parse(localStorage.getItem("daftar-short") || "null"); } catch (e) { } }
+  function load() { cached(); if (busy) return; busy = true; at = Date.now(); fetch("/api/short", { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) { busy = false; if (j && j.ok) { D = j; try { localStorage.setItem("daftar-short", JSON.stringify(j)); } catch (e) { } square(); draw(); } }).catch(function () { busy = false; }); }
+  function stale() { return !D || Date.now() - at > 180000; }
   function todo() { return D ? D.items.filter(function (x) { return !x.chk; }).length : 0; }
   /* owner 28 Dec: an item bought from two reps shows under both until it is ordered from one; then it leaves the other. A recently ordered line is not sent again unless a number is typed */
   function ofSup(s) { return D.items.filter(function (x) { return x.sl.indexOf(s) >= 0 && (!x.o || x.o.s === s); }); }
@@ -1278,7 +1280,7 @@
     if ((b = t.closest("#mtRow [data-mtgo], #mtRow [data-shsq], #mtRow [data-jdgo]"))) {
       e.preventDefault(); e.stopImmediatePropagation();
       var k = b.getAttribute("data-mtgo"); go("apv");
-      if (k) mtThen('#sxApv [data-sx3="sxApv|' + k + '"]', 0); else if (b.hasAttribute("data-jdgo")) mtThen("#sxApv [data-jdgo]", 0); else { open = true; load(); redraw(); }
+      if (k) mtThen('#sxApv [data-sx3="sxApv|' + k + '"]', 0); else if (b.hasAttribute("data-jdgo")) mtThen("#sxApv [data-jdgo]", 0); else { open = true; cached(); if (stale()) load(); redraw(); }
       return;
     }
     if (t.closest('nav.tabs [data-go="home"]')) setTimeout(function () { var h = document.querySelector("#sxHome button:not(.ghost)"); if (h && h.dataset.sx2 === "sxHome|expiry") mtThen('[data-sx2="sxHome|sales"]', 0); }, 250);
@@ -1304,7 +1306,7 @@
   });
   document.addEventListener("click", function (e) {
     var t = e.target; if (!t || !t.closest) return; var b;
-    if (t.closest("[data-shsq]")) { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); open = !open; ed = ""; if (open) load(); square(); redraw(); return; }
+    if (t.closest("[data-shsq]")) { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); open = !open; ed = ""; if (open) { cached(); if (stale()) load(); } square(); redraw(); return; }
     if (open && t.closest("#sxCl button, #sxV button, #sxApv button, #mtRow button, nav.tabs button")) { open = false; redraw(); return; }
     if (!t.closest("#shBox")) return;
     if (b = t.closest("[data-shoff]")) { cfg({ code: b.getAttribute("data-shoff"), off: true }); return; }
