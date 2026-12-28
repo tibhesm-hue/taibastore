@@ -1753,7 +1753,7 @@ const nqNorm = c => String(c == null ? "" : c).replace(/\D/g, "").replace(/^0+/,
 let SHORTC = null;
 /* owner 28 Dec: اللي نطلبه من القصيم (البدر، ربوع القمة، واللي بدون فاتورة مندوب) يتقسّم كماليات / مواد غذائية / حلويات بالاسم؛ والمالك يصحّح أي صنف */
 const nqQas = (cfg, s) => !s || (cfg.q && s in cfg.q ? !!cfg.q[s] : /المعتق|فتافيت|^بدر العالمية|ربوع القمة/.test(s));
-const nqCat = n => /[اأآ]يس *كريم|حليب|بطاطس/.test(n) ? "مواد غذائية" : /حلاو[ةه] قطن|جيلي/.test(n) ? "حلويات" : /صابون|شامبو|بلسم|مناديل|منديل|حفاض|بامبرز|بيبي جوي|ببي جوي|كلوركس|فيري|اريال|أريال|تايد|برسيل|كلين|مطهر|ديتول|داك|معجون اسنان|معجون أسنان|فرشا|كريم (?!كراميل)|لوشن|فازلين|جليسوليد|مزيل|عطر|بخور|فحم|ولاع|كبريت|بطاري|شفر|حلاق|موس |اكياس|أكياس|كيس نفايات|سفر[ةه] |قصدير|تغليف|صحون|كاسات|كاس ورق|ملاعق|اسفنج|إسفنج|ليف[ةه]|مكنس|مساح|مبيد|معطر|غسيل|منظف|فوط|قطن|اعواد|أعواد|لصق|شريط|قلم|دفتر|لعب|بالون|كور[ةه] |شاحن|سماع|كيبل|سلك/.test(n) ? "كماليات"
+const nqCat = n => /[اأآ]يس *كريم|^حليب|بطاطس/.test(n) ? "مواد غذائية" : /معمول|كيك|كعك|بسكو|ويفر|شوكولا|شوكلا|شكولا|شكلاط|شيكولا|كروسو|حلاو|حلوى|جيلي|مارشم|توفي/.test(n) && !/صحون|قوالب|قالب|صابون|شامبو/.test(n) ? "حلويات" : /صابون|شامبو|بلسم|مناديل|منديل|حفاض|بامبرز|بيبي جوي|ببي جوي|كلوركس|فيري|اريال|أريال|تايد|برسيل|كلين|مطهر|ديتول|داك|معجون اسنان|معجون أسنان|فرشا|كريم (?!كراميل)|لوشن|فازلين|جليسوليد|مزيل|عطر|بخور|فحم|ولاع|كبريت|بطاري|شفر|حلاق|موس |اكياس|أكياس|كيس نفايات|سفر[ةه] |قصدير|تغليف|صحون|كاسات|كاس ورق|ملاعق|اسفنج|إسفنج|ليف[ةه]|مكنس|مساح|مبيد|معطر|غسيل|منظف|فوط|قطن|اعواد|أعواد|لصق|شريط|قلم|دفتر|لعب|بالون|كور[ةه] |شاحن|سماع|كيبل|سلك/.test(n) ? "كماليات"
   : /شوكول|شكول|شوكلا|حلو(ى|ي|يات)|حلاو[ةه] |علك|لبان|مصاص|توفي|كراميل|جلي|مارشميلو|بسكو|بسكت|ويفر|كيك|كوكيز|جالكسي|جلكسي|كي?ت ?كات|سنيكرز|مارس |تويكس|كندر|نوتيلا|ديري ميلك|كادبوري|مالتيزر|باونتي|سكيتلز|مينتوس|هالز|ترولي|جيلي/.test(n) ? "حلويات" : "مواد غذائية";
 let SOLDC = null;
 /* a wholesale barcode is sometimes rung as one piece (Break Time carton barcode at 0.75): priced under one and a half pieces, it is one piece */
@@ -1788,8 +1788,11 @@ function nqRate(rows, left, now, start) {
   let s1 = 0, s2 = 0; for (const [t, q] of rows) { if (t > a && t <= end) s1 += q; else if (t > b && t <= a) s2 += q; }
   const prev = (a - b) / D;
   if (first > a) return { d: Math.max(0, s1) / Math.max(7, (end - first) / D + 1), out };
-  return { d: Math.max(0, prev >= 14 ? (2 * s1 / 30 + s2 / prev) / 3 : s1 / 30), out };
+  /* a one-off bulk sale a month ago (KitKat: 90 cartons in a week) must not set this month's order: the older month counts at most one and a half times the recent one */
+  return { d: Math.max(0, prev >= 14 ? (2 * s1 / 30 + (s1 > 0 ? Math.min(s2 / prev, 1.5 * s1 / 30) : s2 / prev)) / 3 : s1 / 30), out };
 }
+/* owner 28 Dec: «أولكر له مندوب، كيت كات لهم مندوب… اللي له مندوب لا تحطه مع القصيم» */
+const NQ_BRAND = [["مندوب أولكر", /[أا]ولكر/], ["مندوب كيت كات", /كيت ?كات|كت ?كات|كات ?كات/]];
 /* owner 28 Dec («سوها… نطلبها الحين مع الطلبية»): Ramadan items go with this Qassim order. The share is an estimate (no earlier Ramadan in the records); it stops by itself on 1 March 2027 */
 const NQ_RMD = [
   [1, /^تمر |^علب تمر|^تمر المراعي/], [1, /فيمتو|فميتو|تانج|تانغ|قمر الدين/], [1, /^شورب|^جريش|شوفان.*شورب/], [1, /سمبوس|رقائق بف|لقيمات/],
@@ -1815,6 +1818,7 @@ async function shortData(env) {
   const sn = new Map(); for (const r of await all("SELECT id, json_extract(data,'$.name') n FROM docs WHERE col='suppliers'")) sn.set(r.id, String(r.n || "").replace(/\(.*?\)/g, "").split(" / ")[0].replace(/\s*-\s*\d+\s*$/, "").trim());
   const cfg = await one("shortcat", "main"), adds = Object.values((await one("shortadd", "main")).m || {}), ords = (await one("shortord", "main")).m || {};
   const last = new Map(); for (const [id, t] of seen) { const n = sn.get(id); if (n && t > (last.get(n) || 0)) last.set(n, t); }
+  const off = [];
   /* owner 28 Dec: اللي ما لها مندوب أو مندوبها ما يجي بشكل متكرر (ما له فاتورة من 14 يوم) تنزل مع القصيم */
   const regular = n => now - (last.get(n) || 0) < 14 * 864e5;
   const cat = await posCat(env), names = new Map(); for (const [code, w] of cat.by) { const k = nqNorm(code); if (k && !names.has(k)) names.set(k, [String(code), String(w[1] || "")]); }
@@ -1839,17 +1843,19 @@ async function shortData(env) {
     if (state === "neg" && mine.some(doubt)) continue;
     const chk = !!(v && v.src === "chk" && now - at < 3 * 864e5);
     const sl = [...new Set([...(has.get(k) || [])].map(i => sn.get(i)).filter(Boolean))], o = ords[k], sent = o && now - o.at < 5 * 864e5 && !(arr.get(k) || []).some(x => x[0] > o.at) ? { s: o.s, q: o.q, at: o.at } : null;
-    const iname = String((v && v.name) || nm[1]), local = sl.filter(x => !nqQas(cfg, x)), reps = local.filter(regular), qas = !reps.length, cat = (cfg.it || {})[k] || nqCat(iname), late = qas && local.length ? local[0] : "";
+    const iname = String((v && v.name) || nm[1]), local = sl.filter(x => !nqQas(cfg, x)), own = (cfg.rep || {})[k], brand = (NQ_BRAND.find(x => x[1].test(iname) && !(cfg.q || {})[x[0]]) || [])[0], reps = own ? [own] : local.length ? local : brand ? [brand] : [], qas = !reps.length, cat = (cfg.it || {})[k] || nqCat(iname), late = reps.length && last.get(reps[0]) && !regular(reps[0]) ? reps[0] : "", bought = sup.get(k), lp = bought && sn.get(bought[0]) ? { s: sn.get(bought[0]), at: bought[1] } : null;
+    if ((cfg.off || {})[k]) { off.push({ c: nm[0], n: iname, cat }); continue; }
     /* Qassim: must last a month plus a reserve (two weeks for one a day or more, else one week). Local reps: as before */
     const rows = [...(sales.get(k) || []), ...also.flatMap(a => sales.get(a) || []), ...mine.flatMap(p => (sales.get(nqNorm(p.cc)) || []).map(x => [x[0], x[1] * carSn(p)]))];
-    const rt = qas ? nqRate(rows, left, now, Date.parse("2026-10-22T00:00:00+03:00")) : null, rm = qas ? nqRmd(iname, now) : 0, extra = rm ? Math.ceil(rt.d * 30 * rm) : 0, need = rt ? rt.d * (30 + (rt.d >= 1 ? 14 : 7)) + extra : 0;
-    if (qas ? !rt.d && !rm : !m) { if (sname) idle[sname] = (idle[sname] || 0) + 1; continue; }
-    if (state === "ok" && !(left < (qas ? need : m / 4)) && !(rm && !rt.d)) continue;
-    items.push({ c: nm[0], n: iname, s: sname, qas, cat, late, lateD: late && last.get(late) ? Math.floor((now - last.get(late)) / 864e5) : 0, sl: qas ? (rm ? [cat, "رمضان"] : [cat]) : reps, o: sent, left, m: rt ? Math.round(rt.d * 30) : m, days: rt && rt.d && left > 0 ? Math.floor(left / rt.d) : null, out: !!(rt && rt.out), st: state, chk, by, at, q: state === "ok" ? Math.max(0, Math.ceil((qas ? need : m) - left)) : 0, rm: !!rm, rx: state === "ok" && extra ? Math.min(extra, Math.max(0, Math.ceil(need - left))) : 0 });
+    /* a rep who does not come often (or has no invoice yet) is ordered by the month like Qassim, so his items do not drop out */
+    const far = qas || !reps.some(regular), rt = far ? nqRate(rows, left, now, Date.parse("2026-10-22T00:00:00+03:00")) : null, rm = far ? nqRmd(iname, now) : 0, extra = rm ? Math.ceil(rt.d * 30 * rm) : 0, need = rt ? rt.d * (30 + (rt.d >= 1 ? 14 : 7)) + extra : 0;
+    if (far ? !rt.d && !rm : !m) { if (sname) idle[sname] = (idle[sname] || 0) + 1; continue; }
+    if (state === "ok" && !(left < (far ? need : m / 4)) && !(rm && !rt.d)) continue;
+    items.push({ c: nm[0], n: iname, s: sname, qas, cat, lp, late, lateD: late && last.get(late) ? Math.floor((now - last.get(late)) / 864e5) : 0, sl: qas ? (rm ? [cat, "رمضان"] : [cat]) : rm ? [...reps, "رمضان"] : reps, o: sent, left, m: rt ? Math.round(rt.d * 30) : m, days: rt && rt.d && left > 0 ? Math.floor(left / rt.d) : null, out: !!(rt && rt.out), st: state, chk, by, at, q: state === "ok" ? Math.max(0, Math.ceil((far ? need : m) - left)) : 0, rm: !!rm, rx: state === "ok" && extra ? Math.min(extra, Math.max(0, Math.ceil(need - left))) : 0 });
   }
   items.sort((a, b) => b.m - a.m);
   const all_ = [...new Set([...sup.values()].map(x => sn.get(x[0])).filter(Boolean))].sort();
-  const v = { items, idle, adds, qreps: all_.filter(n => nqQas(cfg, n)), reps: all_.filter(n => !nqQas(cfg, n)) }; SHORTC = { t: Date.now(), v }; return v;
+  const v = { items, idle, adds, off, last: Object.fromEntries(last), qreps: all_.filter(n => nqQas(cfg, n)), reps: all_.filter(n => !nqQas(cfg, n)) }; SHORTC = { t: Date.now(), v }; return v;
 }
 async function expFresh(env, codes) {
   const list = codes.map(x => String(x || "")).filter(Boolean), out = {};
@@ -3491,8 +3497,8 @@ export default {
         if (!me || !me.owner || me.viewAs) return json({ ok: false, err: "owner" }, 403);
         const o = await req.json().catch(() => ({})), sup = String(o.sup || "").slice(0, 80), k = shNorm(o.code);
         const r = await env.DB.prepare("SELECT data FROM docs WHERE col='shortcat' AND id='main'").first(); let d = {}; try { d = JSON.parse(r.data); } catch (e) { }
-        d.q = d.q || {}; d.it = d.it || {};
-        if (sup) d.q[sup] = !!o.qas; else if (k && ["كماليات", "مواد غذائية", "حلويات"].includes(o.cat)) d.it[k] = o.cat; else return json({ ok: false }, 400);
+        d.q = d.q || {}; d.it = d.it || {}; d.off = d.off || {}; d.rep = d.rep || {};
+        if (k && typeof o.off === "boolean") { if (o.off) d.off[k] = Date.now(); else delete d.off[k]; } else if (k && typeof o.rep === "string") { if (o.rep) d.rep[k] = o.rep.slice(0, 80); else delete d.rep[k]; } else if (sup) d.q[sup] = !!o.qas; else if (k && ["كماليات", "مواد غذائية", "حلويات"].includes(o.cat)) d.it[k] = o.cat; else return json({ ok: false }, 400);
         d.at = Date.now(); await writeDoc(env, "shortcat", "main", d); SHORTC = null; return json({ ok: true });
       }
       if (p === "/api/short/find" && req.method === "GET") {
