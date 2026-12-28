@@ -1837,11 +1837,13 @@ function nqMatcher(lines) { /* lines: [supplier, at, name] */
   };
 }
 /* owner 28 Dec: «أولكر له مندوب، كيت كات لهم مندوب… اللي له مندوب لا تحطه مع القصيم» */
-const NQ_BRAND = [["مندوب أولكر", /[أا]ولكر/], ["مندوب كيت كات", /كيت ?كات|كت ?كات|كات ?كات/]];
+const NQ_BRAND = [["مندوب أولكر", /[أا]ولكر/], ["مندوب كيت كات", /(كيت ?كات|كت ?كات|كات ?كات)(?! ?تات)/]];
+/* owner 29 Dec («لهم مناديب ليش ما ربطتهم»): a brand that a rep brings (seen on his invoices) belongs to that rep even when the last box came from Qassim. The rep is not written here: it is learned from the invoice lines (most lines of the brand, Qassim shops not counted) */
+const NQ_BR2 = [/جال?كسي|جلا?كسي|سن[يي]?ك[ي]?ر[زس]|(^|\s)مارس(\s|$)|تويكس|توكس|باونتي|مالتيز|سكيتلز|ام ?(اند|&) ?ام|علك[ةه]? اكسترا|[إا]كسترا علك|galaxy|snicker|twix|bounty|skittles|m&m/i, /برينجلز|برنجلز|برنقلز|pringles/i, /فيمتو|فميتو|vimto/i, /(^|\s)kdd|كي دي دي|قيمر|الباشميل.*kdd/i, /[أا]ندومي|indomie/i, /لواكر|loacker/i, /هالي (سنجل|صغير|كبير)|مكفيت|ماكفيت|مكتيف/, /شوبا ?شوبس|تشوبا ?تشبس|منتوس|mentos|chupa/i, /قودي|goody/i, /(^|\s)رنا(\s|$)/, /(^|\s)لونا(\s|$)/, /ليبتون|لبتون|lipton/i, /كرافت|(^|\s)بوك(\s|$)|لورباك|لورپاك|lurpak/i, /كيري|kiri/i, /بريزيدنت|president/i, /كوبوليفا/, /لانج ?(لانس|نيز)|langnese/i, /كنوبرز|knoppers/i, /بي?تي (كوي?كر|كروكر)|betty/i, /فوم/, /سكر.*[أا]سر[ةه]|[أا]سر[ةه].*سكر|^سكر \d/, /البطل|أبو ولد|ابو ولد|ميموريز/, /باج[ةه](\s|$)/, /لول[وؤ]ه? ?التاج/, /حلواني اخوان|حلواني إخوان/, /غندور/, /كيلوقز|كورن ?فليكس/, /عافي[ةه]/, /ديم[ةه]/, /ليز|شيتوس|دوريتوس/];
 /* the key the invoice screens save their hand-made links under (slKey/normAr in the page): the two must stay the same */
 const nqLineKey = n => String(n || "").replace(/\(\s*فاتور[^)]*\)/g, "").replace(/[\u064B-\u0652]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/(^|\s)ال/g, "$1").replace(/(شركه|مؤسسه|موسسه|مصنع|مندوب|للتجاره|التجاريه|المحدوده)/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim().toLowerCase().replace(/\s+/g, " ").trim().slice(0, 80);
 /* one rep written under several names on his invoices is one rep (owner 28 Dec: «مندوب المراعي واحد») */
-const NQ_SAME = [["المراعي", /المراعي|^almarai/i], ["ديمة", /^(بسكويت |بسكوت |بطاطس )?ديم[ةه]$|^صناعات الأغذية المتحدة|^united food industries/i], ["لونا", /^لونا|^الشركة الوطنية للصناعات الغذائية/], ["كودو", /كودو|^kudu|^complete food production/i], ["السهم", /^السهم لتوزيع|^arrow food/i], ["باجة للصناعات الغذائية", /^باجة|^baja food/i], ["بيلاديس العربية للصناعات الغذائية", /^بي?لاديس/], ["لولوه التاج", /^لول[وة]ه? التاج/], ["حليب السعودية", /^حليب السعودية|^الشركة السعودية لمنتجات الألبان والأغذية/], ["رايسون", /^رايسون|^raisoon/i], ["كوكا كولا", /كوكا كولا|^كاكولا/], ["ليز", /^ليز|pepsico saudi snack/i]];
+const NQ_SAME = [["المراعي", /المراعي|^almarai/i], ["ديمة", /^(بسكويت |بسكوت |بطاطس )?ديم[ةه]$|^صناعات الأغذية المتحدة|^united food industries/i], ["لونا", /^لونا|^الشركة الوطنية للصناعات الغذائية/], ["كودو", /كودو|^kudu|^complete food production/i], ["السهم", /^السهم لتوزيع|^arrow food/i], ["باجة للصناعات الغذائية", /^باجة|^baja food/i], ["بيلاديس العربية للصناعات الغذائية", /^بي?لاديس/], ["لولوه التاج", /^لول[وة]ه? التاج/], ["حليب السعودية", /^حليب السعودية|^الشركة السعودية لمنتجات الألبان والأغذية/], ["رايسون", /^رايسون|^raisoon/i], ["كوكا كولا", /كوكا كولا|^كاكولا/], ["ليز", /^ليز|pepsico saudi snack/i], ["العوجان", /العوجان|^الدوجان|^aujan/i], ["التموين العربي", /^التموين العربي|^جلكسي$/]];
 const nqOwn = /طيبة|taib|tybah/i;
 const nqSame = n => { n = String(n || "").replace(/ی/g, "ي").replace(/ک/g, "ك").trim(); const x = NQ_SAME.find(a => a[1].test(n)); return x ? x[0] : n; };
 /* owner 28 Dec («سوها… نطلبها الحين مع الطلبية»): Ramadan items go with this Qassim order. The share is an estimate (no earlier Ramadan in the records); it stops by itself on 1 March 2027 */
@@ -1866,13 +1868,14 @@ async function shortData(env) {
   const led = new Map(), seen = new Map(), ledAt = new Map();
   for (const r of await all("SELECT id, json_extract(data,'$.supplierId') s, json_extract(data,'$.deleted') x, json_extract(data,'$.type') ty, json_extract(data,'$.at') a FROM docs WHERE col='ledger'")) if (!r.x && r.s) { led.set(r.id, r.s); ledAt.set(r.id, +r.a || 0); if (r.ty === "invoice" && +r.a > (seen.get(r.s) || 0)) seen.set(r.s, +r.a); }
   const sn = new Map(); for (const r of await all("SELECT id, json_extract(data,'$.name') n FROM docs WHERE col='suppliers'")) sn.set(r.id, nqOwn.test(String(r.n || "")) ? "" : nqSame(String(r.n || "").replace(/\(.*?\)/g, "").split(" / ")[0].replace(/\s*-\s*\d+\s*$/, "").trim()));
+  const cfg = await one("shortcat", "main");
   const arr = new Map(), sup = new Map();
-  const has = new Map(), setSup = (k, s, t) => { if (!k || !s || !sn.get(s)) return; let h = has.get(k); if (!h) has.set(k, h = new Set()); h.add(s); const o = sup.get(k); if (!o || t > o[1]) sup.set(k, [s, t]); };
+  const has = new Map(), supR = new Map(), setSup = (k, s, t) => { if (!k || !s || !sn.get(s)) return; if (!nqQas(cfg, sn.get(s))) { const z = supR.get(k); if (!z || t > z[1]) supR.set(k, [s, t]); } let h = has.get(k); if (!h) has.set(k, h = new Set()); h.add(s); const o = sup.get(k); if (!o || t > o[1]) sup.set(k, [s, t]); };
   /* a received line saved without a barcode: the price request of the same invoice line knows it (only when it names exactly one piece barcode) */
   const byLine = new Map(); for (const r of await all("SELECT json_extract(d.data,'$.invId') i, json_extract(j.value,'$.line') ln, json_extract(j.value,'$.code') c, json_extract(j.value,'$.carton') car FROM docs d, json_each(d.data,'$.items') j WHERE d.col='slq' AND COALESCE(json_extract(d.data,'$.status'),'') NOT IN ('rejected','cancelled')")) { if (!r.c || !r.ln || r.car) continue; const key = r.i + "|" + (r.ln - 1); let z = byLine.get(key); if (!z) byLine.set(key, z = new Set()); z.add(String(r.c)); }
   for (const r of await all("SELECT d.id, json_extract(j.value,'$.i') i, json_extract(j.value,'$.code') c, json_extract(j.value,'$.q') q, json_extract(j.value,'$.at') t FROM docs d, json_each(d.data,'$.rcLines') j WHERE d.col='ledger' AND COALESCE(json_extract(d.data,'$.deleted'),0) IN (0,'')")) { const z = byLine.get(r.id + "|" + r.i), k = nqNorm(r.c || (z && z.size === 1 ? [...z][0] : "")); if (!k) continue; let a = arr.get(k); if (!a) arr.set(k, a = []); a.push([+r.t || 0, +r.q || 0]); setSup(k, led.get(r.id), ledAt.get(r.id) || +r.t || 0); }
   for (const r of await all("SELECT json_extract(j.value,'$.code') c, json_extract(d.data,'$.invId') i, d.at t FROM docs d, json_each(d.data,'$.items') j WHERE d.col='slq'")) setSup(nqNorm(r.c), led.get(r.i), ledAt.get(r.i) || +r.t || 0);
-  const cfg = await one("shortcat", "main"), adds = Object.values((await one("shortadd", "main")).m || {}), ords = (await one("shortord", "main")).m || {};
+  const adds = Object.values((await one("shortadd", "main")).m || {}), ords = (await one("shortord", "main")).m || {};
   const last = new Map(); for (const [id, t] of seen) { const n = sn.get(id); if (n && t > (last.get(n) || 0)) last.set(n, t); }
   const off = [];
   /* owner 28 Dec: اللي ما لها مندوب أو مندوبها ما يجي بشكل متكرر (ما له فاتورة من 14 يوم) تنزل مع القصيم */
@@ -1886,19 +1889,36 @@ async function shortData(env) {
   for (const k in bcl) { const c = nqNorm(bcl[k] && bcl[k].code); if (c && !sup.has(c)) setSup(c, k.slice(0, k.indexOf("|")), +bcl[k].at || 0); }
   const byName = nqMatcher(LN.map(r => [sn.get(r.s) || "", +r.t || 0, r.a || r.n]));
   /* cartons on an invoice link their piece item too */
-  for (const p of pairs) { const c = sup.get(nqNorm(p.cc)), pc = nqNorm(p.pc); if (c && +p.n > 0 && (!sup.get(pc) || c[1] > sup.get(pc)[1])) sup.set(pc, c); }
+  for (const p of pairs) { const c = sup.get(nqNorm(p.cc)), pc = nqNorm(p.pc); if (c && +p.n > 0 && (!sup.get(pc) || c[1] > sup.get(pc)[1])) sup.set(pc, c); const z = supR.get(nqNorm(p.cc)); if (z && (!supR.get(pc) || z[1] > supR.get(pc)[1])) supR.set(pc, z); }
   /* owner 28 Dec («يتعرف عليها عن طريق المناديب والأصناف»): an item never seen on an invoice takes the supplier of the same maker (same first 7 digits of the barcode) when at least two of its items and 70% of them came from one supplier */
   /* measured on 2,500 items whose supplier is certain (each hidden from its own vote): same maker with 3+ items and 90% → 97% right; a word of the name that belongs to one supplier → 95%; the name on an invoice → 89%. The surest answers first */
   const maker = new Map(), word = new Map(), add1 = (m, t, n) => { let q = m.get(t); if (!q) m.set(t, q = new Map()); q.set(n, (q.get(n) || 0) + 1); };
   for (const [k, v] of sup) { const name = sn.get(v[0]); if (!name) continue; if (k.length >= 12) add1(maker, k.slice(0, 7), name); const nm = String((st[k] || {}).name || (names.get(k) || [])[1] || ""); if (nm) for (const t of nqKey(nm).tok) add1(word, t, name); }
   const vote = (q, min, pur) => { if (!q) return null; let n = 0, b = "", bn = 0; for (const [x, c] of q) { n += c; if (c > bn) { bn = c; b = x; } } return n >= min && bn / n >= pur ? { s: b, w: bn / n * Math.log(1 + n) } : null; };
   const makerOf = (k, min, pur) => { const v = k.length >= 12 && vote(maker.get(k.slice(0, 7)), min, pur); return v ? v.s : ""; };
-  const wordOf = nm => { let b = null; for (const t of nqKey(nm).tok) { const v = vote(word.get(t), 3, 0.9); if (v && (!b || v.w > b.w)) b = v; } return b ? b.s : ""; };
+  const wordOf = nm => { let b = null; for (const t of nqKey(nm).tok) { if (/^(صف|صاف|اكتف|نعم|كبر|صغر|ابض|اسد|احمر|اصل)$/.test(t)) continue; const v = vote(word.get(t), 3, 0.9); if (v && (!b || v.w > b.w)) b = v; } return b ? b.s : ""; };
   /* a brand's rep is learned from the newest invoice of any item of that brand that did not come from Qassim */
   const brandRep = new Map(); for (const [k, v] of sup) { const nm = names.get(k), name = sn.get(v[0]); if (!nm || !name || nqQas(cfg, name)) continue; const b = NQ_BRAND.find(x => x[1].test(String((st[k] || {}).name || nm[1]))); if (b && (!brandRep.has(b[0]) || v[1] > brandRep.get(b[0])[1])) brandRep.set(b[0], [name, v[1]]); }
   /* a wholesale barcode priced far too low for its pieces and with no per-sale count yet: a negative result cannot be trusted */
   const price = new Map(); for (const [code, w] of cat.by) price.set(nqNorm(code), +w[2] || 0);
   const doubt = p => !p.sn && price.get(nqNorm(p.cc)) > 0 && price.get(nqNorm(p.pc)) > 0 && +p.n > 2 * price.get(nqNorm(p.cc)) / price.get(nqNorm(p.pc));
+  const br2 = NQ_BR2.map(() => new Map()); for (const x of LN) { const n = sn.get(x.s); if (!n || nqQas(cfg, n)) continue; const t = (x.a || "") + " " + (x.n || ""); NQ_BR2.forEach((q, i) => { if (q.test(t)) br2[i].set(n, (br2[i].get(n) || 0) + 1); }); }
+  const br2Of = nm => { const i = NQ_BR2.findIndex(q => q.test(nm)); if (i < 0 || !br2[i].size) return ""; return [...br2[i]].sort((a, b) => b[1] - a[1])[0][0]; };
+  /* who brings this item: his own choice → the newest invoice when it is a rep → a rep who brought it before → the brand's rep → same maker / word / name → Qassim */
+  const handL = Object.entries(cfg.rep || {}).filter(([k, h]) => h && h.s && k.length >= 12).map(([k, h]) => ({ p: k.slice(0, 7), t: new Set(nqKey(String((st[k] || {}).name || (names.get(k) || [])[1] || "")).tok), s: nqSame(h.s), at: +h.at || 0 }));
+  const whoOf = (k, iname) => {
+    const b = sup.get(k), sure = !!(b && sn.get(b[0])), lp0 = sure ? { s: sn.get(b[0]), at: b[1] } : null, hand = (cfg.rep || {})[k];
+    if (hand && hand.s && !(lp0 && lp0.at > hand.at)) return { r: nqSame(hand.s), lp: lp0, own: 1 };
+    if (lp0 && !nqQas(cfg, lp0.s)) return { r: lp0.s, lp: lp0 };
+    const z = supR.get(k); if (z) return { r: sn.get(z[0]), lp: lp0, g: "" };
+    const bb = NQ_BRAND.find(x => x[1].test(iname) && !(cfg.q || {})[x[0]]), b2 = br2Of(iname) || (bb ? (brandRep.get(bb[0]) || [bb[0]])[0] : ""); if (b2) return { r: b2, lp: lp0, g: lp0 ? "" : b2 };
+    /* a rep chosen by hand for one item serves its sisters too: same maker digits and a shared word of the name */
+    const hs = k.length >= 12 && handL.find(h => h.p === k.slice(0, 7) && nqKey(iname).tok.some(t => h.t.has(t))); if (hs && !(lp0 && lp0.at > hs.at)) return { r: hs.s, lp: lp0, g: lp0 ? "" : hs.s };
+    if (lp0) return { r: "", q: lp0.s, lp: lp0 };
+    const w = makerOf(k, 3, 0.9) || wordOf(iname); if (w) return nqQas(cfg, w) ? { r: "", q: w, g: w } : { r: w, g: w };
+    const n = byName(iname, 0.55, 0.34); if (n) return { r: nqQas(cfg, n.s) ? "" : n.s, q: n.s, lp: { s: n.s, at: n.at, n: 1 } };
+    const m2 = makerOf(k, 2, 0.7); return m2 ? { r: nqQas(cfg, m2) ? "" : m2, q: m2, g: m2 } : { r: "" };
+  };
   const keys = new Set([...Object.keys(st), ...sales.keys()]);
   for (const k of keys) {
     if (car.has(k)) continue; const nm = names.get(k); if (!nm) continue;
@@ -1916,11 +1936,8 @@ async function shortData(env) {
     if (state === "neg" && mine.some(doubt)) continue;
     const chk = !!(v && v.src === "chk" && now - at < 3 * 864e5);
     const sl = [...new Set([...(has.get(k) || [])].map(i => sn.get(i)).filter(Boolean))], o = ords[k], sent = o && now - o.at < 5 * 864e5 && !(arr.get(k) || []).some(x => x[0] > o.at) ? { s: nqSame(o.s), q: o.q, at: o.at } : null;
-    const iname = String((v && v.name) || nm[1]), bought = sup.get(k), sure = !!(bought && sn.get(bought[0])), br0 = NQ_BRAND.find(x => x[1].test(iname) && !(cfg.q || {})[x[0]]), g0 = sure ? "" : br0 ? (brandRep.get(br0[0]) || [br0[0]])[0] : makerOf(k, 3, 0.9) || wordOf(iname), named = sure || g0 ? null : byName(iname, 0.55, 0.34), lp = bought && sn.get(bought[0]) ? { s: sn.get(bought[0]), at: bought[1] } : named ? { s: named.s, at: named.at, n: 1 } : null;
-    /* owner 28 Dec («تعرف على آخر فاتورة»): the newest invoice decides; a choice made by hand holds until a newer invoice arrives */
-    const hand = (cfg.rep || {})[k], own = hand && hand.s && !(lp && lp.at > hand.at) ? nqSame(hand.s) : "", brand = (NQ_BRAND.find(x => x[1].test(iname) && !(cfg.q || {})[x[0]]) || [])[0];
-    const g = !own && !lp ? g0 || makerOf(k, 2, 0.7) : "";
-    const reps = own ? [own] : lp ? (nqQas(cfg, lp.s) ? [] : [lp.s]) : g && !nqQas(cfg, g) ? [g] : brand ? [(brandRep.get(brand) || [brand])[0]] : [], qas = !reps.length, cat = (cfg.it || {})[k] || nqCat(iname), late = reps.length && last.get(reps[0]) && !regular(reps[0]) ? reps[0] : "";
+    const iname = String((v && v.name) || nm[1]), W = whoOf(k, iname), lp = W.lp || null, g = W.g || "";
+    const reps = W.r ? [W.r] : [], qas = !reps.length, cat = (cfg.it || {})[k] || nqCat(iname), late = reps.length && last.get(reps[0]) && !regular(reps[0]) ? reps[0] : "";
     if ((cfg.off || {})[k]) { off.push({ c: nm[0], n: iname, cat }); continue; }
     /* Qassim: must last a month plus a reserve (two weeks for one a day or more, else one week). Local reps: as before */
     const rows = [...(sales.get(k) || []), ...also.flatMap(a => sales.get(a) || []), ...mine.flatMap(p => (sales.get(nqNorm(p.cc)) || []).map(x => [x[0], x[1] * carSn(p)]))];
@@ -1932,7 +1949,7 @@ async function shortData(env) {
   }
   items.sort((a, b) => b.m - a.m);
   /* the rep of every counted item (not only the short ones), so the stock screen shows the same link */
-  const rl = {}; for (const k of Object.keys(st)) { if (car.has(k)) continue; const b = sup.get(k), h = (cfg.rep || {})[k], nm = names.get(k); if (h && h.s && !(b && b[1] > h.at)) { rl[k] = [nqSame(h.s), 0]; continue; } if (b) { rl[k] = [sn.get(b[0]), b[1]]; continue; } const iname = String((st[k] || {}).name || (nm || [])[1] || ""), g = makerOf(k, 3, 0.9) || wordOf(iname); if (g) { rl[k] = [g, 0]; continue; } const n = byName(iname, 0.55, 0.34), g2 = n ? "" : makerOf(k, 2, 0.7); if (n) rl[k] = [n.s, n.at]; else if (g2) rl[k] = [g2, 0]; }
+  const rl = {}; for (const k of Object.keys(st)) { if (car.has(k)) continue; const W = whoOf(k, String((st[k] || {}).name || (names.get(k) || [])[1] || "")), n = W.r || W.q; if (n) rl[k] = [n, W.lp && W.lp.s === n ? W.lp.at : 0]; }
   const all_ = [...new Set([...sup.values()].map(x => sn.get(x[0])).filter(Boolean))].sort();
   const v = { items, idle, adds, off, rl, last: Object.fromEntries(last), qreps: all_.filter(n => nqQas(cfg, n)), reps: all_.filter(n => !nqQas(cfg, n)) }; SHORTC = { t: Date.now(), v }; return v;
 }
