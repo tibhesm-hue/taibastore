@@ -3087,7 +3087,12 @@ async function zRelayWatch(env) {
   } catch (e) { }
 }
 export default {
-  async scheduled(ev, env, ctx) { await init(env); ctx.waitUntil(zRelayWatch(env)); /* owner 1 Dec: Smart Life auto-pull stopped (the ledger/POS is used now) */ ctx.waitUntil(ppTick(env)); ctx.waitUntil(gemSelf(env)); ctx.waitUntil(gwTick(env)); ctx.waitUntil(oldCopy(env)); ctx.waitUntil(lateInvSweep(env, "", null)); ctx.waitUntil(shortTick(env)); },
+  /* owner 1 Dec: Smart Life auto-pull stopped (the ledger/POS is used now). 28 Dec: one task that fails no longer stops the others; its error is kept in meta cron_err */
+  async scheduled(ev, env, ctx) {
+    await init(env);
+    const run = (n, f) => ctx.waitUntil((async () => { try { await f(); } catch (e) { try { await env.DB.prepare("INSERT INTO meta (k,v) VALUES ('cron_err',?) ON CONFLICT(k) DO UPDATE SET v=json_patch(v,excluded.v)").bind(JSON.stringify({ [n]: { at: Date.now(), e: String(e && e.message || e).slice(0, 300) } })).run(); } catch (x) { } } })());
+    run("relay", () => zRelayWatch(env)); run("pp", () => ppTick(env)); run("gem", () => gemSelf(env)); run("gw", () => gwTick(env)); run("old", () => oldCopy(env)); run("late", () => lateInvSweep(env, "", null)); run("short", () => shortTick(env));
+  },
   async fetch(req, env, ctx) {
     if (req.method === "OPTIONS") return new Response(null, { headers: cors });
     const u = new URL(req.url), p = u.pathname, q = u.searchParams;
