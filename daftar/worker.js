@@ -1766,7 +1766,9 @@ async function shortData(env) {
   for (const r of await all("SELECT id, json_extract(data,'$.supplierId') s, json_extract(data,'$.deleted') x, json_extract(data,'$.type') ty, json_extract(data,'$.at') a FROM docs WHERE col='ledger'")) if (!r.x && r.s) { led.set(r.id, r.s); if (r.ty === "invoice" && +r.a > (seen.get(r.s) || 0)) seen.set(r.s, +r.a); }
   const arr = new Map(), sup = new Map();
   const has = new Map(), setSup = (k, s, t) => { if (!s) return; let h = has.get(k); if (!h) has.set(k, h = new Set()); h.add(s); const o = sup.get(k); if (!o || t > o[1]) sup.set(k, [s, t]); };
-  for (const r of await all("SELECT d.id, json_extract(j.value,'$.code') c, json_extract(j.value,'$.q') q, json_extract(j.value,'$.at') t FROM docs d, json_each(d.data,'$.rcLines') j WHERE d.col='ledger' AND COALESCE(json_extract(d.data,'$.deleted'),0) IN (0,'')")) { const k = nqNorm(r.c); if (!k) continue; let a = arr.get(k); if (!a) arr.set(k, a = []); a.push([+r.t || 0, +r.q || 0]); setSup(k, led.get(r.id), +r.t || 0); }
+  /* a received line saved without a barcode: the price request of the same invoice line knows it (only when it names exactly one piece barcode) */
+  const byLine = new Map(); for (const r of await all("SELECT json_extract(d.data,'$.invId') i, json_extract(j.value,'$.line') ln, json_extract(j.value,'$.code') c, json_extract(j.value,'$.carton') car FROM docs d, json_each(d.data,'$.items') j WHERE d.col='slq' AND COALESCE(json_extract(d.data,'$.status'),'') NOT IN ('rejected','cancelled')")) { if (!r.c || !r.ln || r.car) continue; const key = r.i + "|" + (r.ln - 1); let z = byLine.get(key); if (!z) byLine.set(key, z = new Set()); z.add(String(r.c)); }
+  for (const r of await all("SELECT d.id, json_extract(j.value,'$.i') i, json_extract(j.value,'$.code') c, json_extract(j.value,'$.q') q, json_extract(j.value,'$.at') t FROM docs d, json_each(d.data,'$.rcLines') j WHERE d.col='ledger' AND COALESCE(json_extract(d.data,'$.deleted'),0) IN (0,'')")) { const z = byLine.get(r.id + "|" + r.i), k = nqNorm(r.c || (z && z.size === 1 ? [...z][0] : "")); if (!k) continue; let a = arr.get(k); if (!a) arr.set(k, a = []); a.push([+r.t || 0, +r.q || 0]); setSup(k, led.get(r.id), +r.t || 0); }
   for (const r of await all("SELECT json_extract(j.value,'$.code') c, json_extract(d.data,'$.invId') i, d.at t FROM docs d, json_each(d.data,'$.items') j WHERE d.col='slq'")) setSup(nqNorm(r.c), led.get(r.i), +r.t || 0);
   const sn = new Map(); for (const r of await all("SELECT id, json_extract(data,'$.name') n FROM docs WHERE col='suppliers'")) sn.set(r.id, String(r.n || "").replace(/\(.*?\)/g, "").split(" / ")[0].replace(/\s*-\s*\d+\s*$/, "").trim());
   const cfg = await one("shortcat", "main"), adds = Object.values((await one("shortadd", "main")).m || {}), ords = (await one("shortord", "main")).m || {};
@@ -1781,7 +1783,7 @@ async function shortData(env) {
   const keys = new Set([...Object.keys(st), ...sales.keys()]);
   for (const k of keys) {
     if (car.has(k)) continue; const nm = names.get(k); if (!nm) continue;
-    const mine = pairs.filter(p => nqNorm(p.pc) === k && +p.n > 0), out = from => sold(k, from) + mine.reduce((s, p) => s + sold(nqNorm(p.cc), from) * carSn(p), 0);
+    const mine = pairs.filter(p => nqNorm(p.pc) === k && +p.n > 0), also = [...new Set(((st[k] || {}).alias || []).map(nqNorm))].filter(a => a && a !== k), out = from => sold(k, from) + also.reduce((s, a) => s + sold(a, from), 0) + mine.reduce((s, p) => s + sold(nqNorm(p.cc), from) * carSn(p), 0);
     const m = Math.round(out(m30)), v = st[k];
     /* owner 28 Dec («اللي ما جردت لا تتعرض لها»): shortages only for items the jard (or a shelf check here) has counted */
     if (!v || v.qty == null || !(v.jd || v.src === "jard" || v.src === "chk")) continue;
