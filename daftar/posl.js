@@ -1174,14 +1174,15 @@
   function want(x) { var e = E[nk(x.c)]; return Q[x.c] != null ? Q[x.c] : e ? up(x, e.q) : sysq(x); }
   /* owner 29 Dec («أبيها بالكرتون أو بالشد. مثلا 2 كرتون 11 حبة»): the order is shown, typed and sent in cartons, packs and pieces; it is kept in pieces */
   function sizes(p) { return (p[0] ? "الكرتون " + p[0] : "") + (p[0] && p[1] ? "، " : "") + (p[1] ? "الشد " + p[1] : ""); }
-  function units(x) { var p = x.pk || [], u = []; if (p[0]) u.push([p[0], "كرتون"]); if (p[1]) u.push([p[1], "شد"]); if (!u.length) u.push([1, "حبة"]); return u; }
+  var HALF = "نصف كرتون";
+  function units(x) { var p = x.pk || [], u = []; if (p[0]) u.push([p[0], "كرتون"]); /* owner 29 Dec: «حط كرتون نصف كرتون» */ if (p[0] && p[0] > 1 && p[0] % 2 === 0) u.push([p[0] / 2, HALF]); else if (p[1]) u.push([p[1], "شد"]); if (!u.length) u.push([1, "حبة"]); return u; }
   /* owner 29 Dec («لا تحط حبة، اجبر الحبات بالكرتون»): loose pieces are raised to a full pack or carton; pieces are used only when no size is known */
   function up(x, q) { if (q === "" || q == null) return q; var u = units(x), m = u[u.length - 1][0]; return Math.ceil((+q || 0) / m) * m; }
   function split(x, q) { q = Math.round(+q || 0); return units(x).map(function (u) { var n = Math.floor(q / u[0]); q -= n * u[0]; return [n, u[1], u[0]]; }); }
-  function words(x, q, bare) { var L = split(x, q).filter(function (a) { return a[0] > 0; }), p = x.pk || []; return L.map(function (a) { return a[0] + " " + a[1]; }).join(" و") + (x.pk && !bare ? " (" + sizes(p) + ")" : ""); }
+  function words(x, q, bare) { var L = split(x, q).filter(function (a) { return a[0] > 0; }), p = x.pk || []; return L.map(function (a, i) { return a[1] === HALF ? (i ? "نصف" : HALF) : a[0] + " " + a[1]; }).join(" و") + (x.pk && !bare ? " (" + sizes(p) + ")" : ""); }
   function qbox(x, q) {
     var e = String(q) === "", one = !x.pk;
-    return '<div data-shqb="' + esc(x.c) + '" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">' + split(x, q).map(function (a) { return '<label style="display:flex;gap:5px;align-items:center"><input inputmode="numeric" data-shu="' + a[2] + '" value="' + (e || (!a[0] && !one) ? "" : a[0]) + '" placeholder="0" aria-label="' + a[1] + '" style="width:' + (one ? 84 : 58) + 'px;height:42px;text-align:center;font-size:18px;font-weight:700;border:2px solid #1f6f54;border-radius:10px;background:#fff"><span style="font-weight:700">' + a[1] + "</span></label>"; }).join("") + "</div>";
+    return '<div data-shqb="' + esc(x.c) + '" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">' + split(x, q).map(function (a) { if (a[1] === HALF) { var on = !e && a[0] > 0; return '<span><input type="hidden" data-shu="' + a[2] + '" value="' + (on ? 1 : "") + '"><button type="button" data-shhalf="1" aria-pressed="' + on + '" style="height:42px;padding:0 14px;border-radius:10px;font-weight:700;font-size:15px;border:2px solid #1f6f54;' + (on ? "background:#1f6f54;color:#fff" : "background:#fff;color:#1f6f54") + '">' + (on ? "✓ " : "+ ") + HALF + "</button></span>"; } return '<label style="display:flex;gap:5px;align-items:center"><input inputmode="numeric" data-shu="' + a[2] + '" value="' + (e || (!a[0] && !one) ? "" : a[0]) + '" placeholder="0" aria-label="' + a[1] + '" style="width:' + (one ? 84 : 58) + 'px;height:42px;text-align:center;font-size:18px;font-weight:700;border:2px solid #1f6f54;border-radius:10px;background:#fff"><span style="font-weight:700">' + a[1] + "</span></label>"; }).join("") + "</div>";
   }
   function day(t) { var d = new Date(t); return d.getDate() + "/" + (d.getMonth() + 1); }
   function cell(l, v, c) { return '<div style="flex:1 1 0;min-width:0;text-align:center;background:#f6f5f1;border-radius:10px;padding:6px 2px"><div class="small muted">' + l + '</div><div style="font-weight:800;font-size:16px;color:' + (c || "#222") + '">' + v + "</div></div>"; }
@@ -1370,6 +1371,7 @@
     if (b = t.closest("[data-shrp]")) { var rc = b.getAttribute("data-shrp"); rp = rp === rc ? "" : rc; redraw(); return; }
     if (b = t.closest("[data-shrs]")) { rp = ""; cfg({ code: b.getAttribute("data-shc"), rep: b.getAttribute("data-shrs") }); return; }
     if (t.dataset && t.dataset.shx != null) { skipPost(t.dataset.shx, !t.checked); setTimeout(redraw, 0); return; }
+    if (b = t.closest("[data-shhalf]")) { var hi = b.parentNode.querySelector("[data-shu]"), hn = hi.value !== "1"; hi.value = hn ? "1" : ""; b.setAttribute("aria-pressed", hn); b.style.background = hn ? "#1f6f54" : "#fff"; b.style.color = hn ? "#fff" : "#1f6f54"; b.textContent = (hn ? "✓ " : "+ ") + HALF; hi.dispatchEvent(new Event("input", { bubbles: true })); return; }
     if (b = t.closest("[data-shqr]")) { qtyPost(b.getAttribute("data-shqr"), null); redraw(); return; }
     if (b = t.closest("[data-shpe]")) { var pc = b.getAttribute("data-shpe"), px = D.items.find(function (i) { return i.c === pc; }) || {}; pe = pe === pc ? "" : pc; PF = { c: (px.pk || [])[0] || "", s: (px.pk || [])[1] || "" }; redraw(); return; }
     if (b = t.closest("[data-shpok]")) {
