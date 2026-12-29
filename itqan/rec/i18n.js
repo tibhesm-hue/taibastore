@@ -16,8 +16,9 @@ function tr(s){if(!s||s.length>600||!AR.test(s)||quran(s))return null;var k=s.re
  return v}
 function zone(e){var t=e.tagName;return t==="SCRIPT"||t==="STYLE"||t==="TEXTAREA"||t==="CANVAS"||t==="svg"||(e.matches&&e.matches(ZS))}
 function inZone(e){for(;e&&e.nodeType===1;e=e.parentNode)if(zone(e))return 1;return 0}
-function tn(n){var s=n.nodeValue;if(!s||!AR.test(s))return;var v=tr(s);if(v!=null&&v!==s){var m=/^(\s*)[\s\S]*?(\s*)$/.exec(s);n.nodeValue=m[1]+v+m[2]}}
-function el(e){for(var i=0;i<ATTR.length;i++){var s=e.getAttribute(ATTR[i]);if(s&&AR.test(s)){var v=tr(s);if(v!=null&&v!==s)e.setAttribute(ATTR[i],v)}}}
+var DONE=typeof WeakMap==="function"?new WeakMap():{get:function(){},set:function(){}},ADN=typeof WeakMap==="function"?new WeakMap():{get:function(){},set:function(){}};
+function tn(n){var s=n.nodeValue;if(!s||!AR.test(s))return;if(DONE.get(n)===s)return;var v=tr(s);if(v!=null&&v!==s){var m=/^(\s*)[\s\S]*?(\s*)$/.exec(s),o=m[1]+v+m[2];DONE.set(n,o);n.nodeValue=o}}
+function el(e){for(var i=0;i<ATTR.length;i++){var s=e.getAttribute(ATTR[i]);if(s&&AR.test(s)){var d=ADN.get(e);if(d&&d[ATTR[i]]===s)continue;var v=tr(s);if(v!=null&&v!==s){if(!d){d={};ADN.set(e,d)}d[ATTR[i]]=v;e.setAttribute(ATTR[i],v)}}}}
 function walk(r){if(r.nodeType===3){if(r.parentNode&&!inZone(r.parentNode))tn(r);return}if(r.nodeType!==1||inZone(r))return;el(r);
  var w=document.createTreeWalker(r,5,{acceptNode:function(n){return n.nodeType===1&&zone(n)?2:1}}),n;while((n=w.nextNode())){if(n.nodeType===3)tn(n);else el(n)}}
 var started=0;
@@ -28,5 +29,5 @@ function start(rp){if(started)return;started=1;var main=jget("itqLP_"+lang);if(m
  new MutationObserver(function(L){for(var i=0;i<L.length;i++){var m=L[i];try{if(m.type==="characterData"){if(m.target.parentNode&&!inZone(m.target.parentNode))tn(m.target)}else if(m.type==="attributes"){if(!inZone(m.target))el(m.target)}else for(var j=0;j<m.addedNodes.length;j++){var a=m.addedNodes[j];if(a.isConnected!==false)walk(a)}}catch(e){}}}).observe(de,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:ATTR});
  if(document.body)boot();document.addEventListener("DOMContentLoaded",boot)}
 var key="itqLPR_"+lang,have=jget(key);if(have)start(have);
-fetch("lang/"+encodeURIComponent(lang)+".json",{cache:"no-cache"}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(p){if(!p||!p.x)return;try{LS.setItem(key,JSON.stringify(p))}catch(e){}start(p)}).catch(function(){});
+fetch("lang/"+encodeURIComponent(lang)+".json",{cache:"no-cache"}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(p){if(!p||!p.x)return;try{LS.setItem(key,JSON.stringify(p))}catch(e){}start(p)}).catch(function(){try{if(!started&&jget("itqLP_"+lang))start(null)}catch(e){}});
 }catch(e){}})();
