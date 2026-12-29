@@ -1364,7 +1364,7 @@ document.addEventListener('click',function(e){try{var t=e.target;if(!t||!t.close
   /* owner 28 Dec («اللي غيرها العامل لا تغيرها… خط أحمر»): an existing item keeps its name — an invoice never writes over it; only a name somebody typed is sent as a new name */
   { const XE = [
     ["  try{const t=todayISO(),days=[t];if(rydHour()<3){", "  try{const a0=Object.values(S.stk||{}).filter(c=>c&&(c.src==='auto'||c.src==='chk'||c.src==='jard'||c.src==='cnt'||c.jd)&&c.at).map(c=>+c.at);if(S.slp&&S.slp.r&&S.slp.r.at)a0.push(+S.slp.r.at);if(a0.length){const mn=a0.reduce((m,x)=>x<m?x:m),R=S.stRaw,inc=!!(R&&R.at&&R.from<=mn&&Date.now()-R.full<36e5);const r=await fetch('/api/sold?from='+(inc?R.at:mn),{credentials:'same-origin',cache:'no-store'});const j=await r.json();if(j&&j.ok){if(inc&&S.stRaw===R){const top=R.at;if(j.at>top){for(const k in j.idx){const a=R.idx[k]||(R.idx[k]=[]);for(const e of j.idx[k])if(e[0]>top)a.push(e)}R.at=j.at;R.n+=j.n}}else if(!inc)S.stRaw={from:mn,full:Date.now(),at:j.at,idx:j.idx,n:j.n};const W=S.stRaw;S.stLive={idx:W.idx,n:W.n,at:W.at};return}}}catch(e){}\n  try{const t=todayISO(),days=[t];if(rydHour()<3){"],
-    ["try{const car=S.stcar,k=slBc(q.code),pr=car&&(car.pairs||[]).find(p=>slBc(p.pc)===k);if(pr)e-=stkLiveSold(pr.cc,from)*(+pr.n||0)}catch(x){}", "try{const k=slBc(q.code);((S.stcar&&S.stcar.pairs)||[]).forEach(pr=>{if(slBc(pr.pc)===k)e-=stkLiveSold(pr.cc,from)*(+pr.sn||+pr.n||0)})}catch(x){}"],
+    ["try{const car=S.stcar,k=slBc(q.code),pr=car&&(car.pairs||[]).find(p=>slBc(p.pc)===k);if(pr)e-=stkLiveSold(pr.cc,from)*(+pr.n||0)}catch(x){}", "0"],
     ["return slNmScore(sl)>slNmScore(inv)?sl.slice(0,120):inv}", "return sl.slice(0,120)}"],
     ["...(x.on&&x.newName&&slPcName(x.newName)!==x.p.name?{newName:slPcName(x.newName)}:{})", "...(x.on&&x.nmEd&&x.newName&&slPcName(x.newName)!==x.p.name?{newName:slPcName(x.newName),nmEd:true}:{})"],
     ["...(slWName(x)&&slWName(x)!==q.name?{newName:slWName(x)}:{})", "...(x.w.nmEd&&slWName(x)&&slWName(x)!==q.name?{newName:slWName(x),nmEd:true}:{})"],
@@ -2064,7 +2064,6 @@ async function shortData(env) {
   const AL = await alMap(env), alOf = k => Object.keys(AL).filter(a => AL[a].k === k);
   const sales = new Map(), fix = await carFix(env);
   for (const l of await all("SELECT json_extract(j.value,'$[0]') c, json_extract(j.value,'$[2]') p, SUM(json_extract(j.value,'$[3]')) n, MAX(json_extract(d.data,'$.at')) t FROM docs d, json_each(d.data,'$.lines') j WHERE d.col>='posinv/2026-11-24' AND d.col<'posinv0' GROUP BY c, p, json_extract(d.data,'$.at')")) { const k = fix(l.c, l.p); if (!k) continue; let a = sales.get(k); if (!a) sales.set(k, a = []); a.push([+l.t, +l.n || 0]); }
-  for (const [c, t, q, p] of await slOld(env)) { const k = fix(c, p); let a = sales.get(k); if (!a) sales.set(k, a = []); a.push([t, q]); }
   const sold = (k, from) => (sales.get(k) || []).reduce((s, x) => x[0] > from ? s + x[1] : s, 0);
   const led = new Map(), seen = new Map(), ledAt = new Map();
   for (const r of await all("SELECT id, json_extract(data,'$.supplierId') s, json_extract(data,'$.deleted') x, json_extract(data,'$.type') ty, json_extract(data,'$.at') a FROM docs WHERE col='ledger'")) if (!r.x && r.s) { led.set(r.id, r.s); ledAt.set(r.id, +r.a || 0); if (r.ty === "invoice" && +r.a > (seen.get(r.s) || 0)) seen.set(r.s, +r.a); }
@@ -2132,7 +2131,7 @@ async function shortData(env) {
   const keys = new Set([...Object.keys(st), ...sales.keys()]);
   for (const k of keys) {
     if (car.has(k) || AL[k]) continue; const nm = names.get(k); if (!nm) continue;
-    const also = [...new Set([...((st[k] || {}).alias || []).map(nqNorm), ...alOf(k)])].filter(a => a && a !== k), mine = pairs.filter(p => (nqNorm(p.pc) === k || also.includes(nqNorm(p.pc))) && +p.n > 0), out = from => sold(k, from) + also.reduce((s, a) => s + sold(a, from), 0) + mine.reduce((s, p) => s + sold(nqNorm(p.cc), from) * carSn(p), 0);
+    const also = [...new Set([...((st[k] || {}).alias || []).map(nqNorm), ...alOf(k)])].filter(a => a && a !== k), out = from => sold(k, from) + also.reduce((s, a) => s + sold(a, from), 0);
     const m = Math.round(out(m30)), v = st[k];
     /* owner 28 Dec («اللي ما جردت لا تتعرض لها»): shortages only for items the jard (or a shelf check here) has counted */
     if (!v || v.qty == null || !(v.jd || v.src === "jard" || v.src === "chk")) continue;
@@ -2145,7 +2144,6 @@ async function shortData(env) {
       left = (+v.qty || 0) + aS - sS + xS;
       left = Math.round(left * 100) / 100; state = left < 0 ? "neg" : "ok";
     }
-    if (state === "neg" && mine.some(doubt)) continue;
     lf[k] = [left, +v.qty || 0, at, String(v.src || ""), aS, sS, xS];
     const chk = !!(v && v.src === "chk" && now - at < 3 * 864e5);
     const sl = [...new Set([...(has.get(k) || [])].map(i => sn.get(i)).filter(Boolean))], o = ords[k], sent = o && now - o.at < 5 * 864e5 && !(arr.get(k) || []).some(x => x[0] > o.at) ? { s: nqSame(o.s), q: o.q, at: o.at } : null;
@@ -2158,12 +2156,12 @@ async function shortData(env) {
     const cat = (cfg.it || {})[k] || nqSupCat((src.find(x => x[2]) || [W.q || W.g || ""])[0]) || nqCat(iname);
     if ((cfg.off || {})[k]) { off.push({ c: nm[0], n: iname, cat }); continue; }
     /* owner 29 Dec («حق شهر ونص»): Qassim is ordered once a month and must last 45 days; cakes, croissants and the like 37. Local reps: as before */
-    const rows = [...(sales.get(k) || []), ...also.flatMap(a => sales.get(a) || []), ...mine.flatMap(p => (sales.get(nqNorm(p.cc)) || []).map(x => [x[0], x[1] * carSn(p)]))];
+    const rows = [...(sales.get(k) || []), ...also.flatMap(a => sales.get(a) || [])];
     /* a rep who does not come often (or has no invoice yet) is ordered by the month like Qassim, so his items do not drop out */
     const far = qas || both || !reps.some(regular), rt = far ? nqRate(rows, left, now, Date.parse("2026-10-22T00:00:00+03:00")) : null, extra = rmdOf(k, iname, rt ? rt.d * 30 : m, far), rm = extra > 0, need = rt ? rt.d * (NQ_SHORT.test(iname) && !NQ_LONG.test(iname) ? 37 : 45) + extra : m + extra;
     if (far ? !rt.d && !rm : !m && !rm) { if (sname) idle[sname] = (idle[sname] || 0) + 1; continue; }
     if (state === "ok" && !(left < (far ? need : m / 4 + extra))) continue;
-    const hp = pkH[k], pk0 = hp ? { p: [hp.c || 0, hp.s || 0], src: ["hand", hp.by, hp.at] } : nqPack(packU.get(k) || [], mine.map(p => +p.n), iname), pk = pk0 && (pk0.p[0] || pk0.p[1]) ? pk0.p : null;
+    const hp = pkH[k], pk0 = hp ? { p: [hp.c || 0, hp.s || 0], src: ["hand", hp.by, hp.at] } : nqPack(packU.get(k) || [], [], iname), pk = pk0 && (pk0.p[0] || pk0.p[1]) ? pk0.p : null;
     items.push({ c: nm[0], n: iname, pk, pks: pk0 ? pk0.src : null, s: sname, qas, both, src, cat, lp, g, late, lateD: late && last.get(late) ? Math.floor((now - last.get(late)) / 864e5) : 0, sl: [...(qas || both ? [cat] : []), ...reps, ...(rm ? ["رمضان"] : [])], o: sent, left, m: rt ? Math.round(rt.d * 30) : m, days: rt && rt.d && left > 0 ? Math.floor(left / rt.d) : null, out: !!(rt && rt.out), st: state, chk, by, at, q: state === "ok" ? Math.max(0, Math.ceil(need - left)) : 0, rm: !!rm, rh: rm && rhM[k] && rhM[k][2] > m ? rhM[k][2] : 0, rx: state === "ok" && extra ? Math.min(extra, Math.max(0, Math.ceil(need - left))) : 0 });
   }
   items.sort((a, b) => b.m - a.m);
