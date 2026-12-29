@@ -41,10 +41,10 @@ if(["okids","okdel","operm","otree","oplanall","oren","olb","ope","odel","ocp"].
  if(a==="okdel"){const ch=String(o.c||"").toUpperCase();if(r<RK[dH(C)])return json({ok:false,err:"perm"});if(o.ck==="o"){const K=await one("SELECT * FROM ito WHERE o=? AND par=?",ch,O.o);if(!K)return json({ok:false,err:"noslot"});if(K.own||(await one("SELECT g FROM itg WHERE par=?",ch)))return json({ok:false,err:"used"});if(!SUP.includes(e))return await drqMk("o",ch,K.n);await run("INSERT OR REPLACE INTO itmeta (k,v) VALUES (?,?)","bak|org|"+ch,JSON.stringify({K,at:Date.now(),by:e}));await run("DELETE FROM ito WHERE o=?",ch)}else{const K=await one("SELECT * FROM itg WHERE g=? AND par=?",ch,O.o);if(!K)return json({ok:false,err:"noslot"});if(K.t||(await one("SELECT e FROM itm WHERE g=?",ch)))return json({ok:false,err:"used"});if(!SUP.includes(e))return await drqMk("g",ch,K.n);await run("INSERT OR REPLACE INTO itmeta (k,v) VALUES (?,?)","bak|grp|"+ch,JSON.stringify({K,at:Date.now(),by:e}));await run("DELETE FROM itg WHERE g=?",ch)}return json({ok:true})}
  if(a==="operm"){const ch=String(o.c||"").toUpperCase(),P=o.perm||{},S={};const V=(x,ok)=>ok.includes(String(x))?String(x):null;
   if(o.ck==="r"){if(!SUP.includes(e))return json({ok:false,err:"perm"});if(O.par)return json({ok:false,err:"noslot"});const cur=pj(O.perm),rp={};for(const k of ["addC","addH","addS","plan","free","cmp","inv"]){const v=V(P[k],["0","1"]);rp[k]=v==null?1:+v}cur.rp=rp;await run("UPDATE ito SET perm=? WHERE o=?",JSON.stringify(cur),O.o);return json({ok:true,perm:cur})}
-  if(o.ck==="o"){if(r<3)return json({ok:false,err:"perm"});const K=await one("SELECT o FROM ito WHERE o=? AND par=?",ch,O.o);if(!K)return json({ok:false,err:"noslot"});const m={addH:["a","c"],addS:["a","c","t"],plan:["a","c","t"],own:["0","1"],free:["0","1"],cmp:["0","1"],nt:["0","1"],mk:["0","1"],dlg:["0","1"],inv:["0","1"],chs:["0","1"],chp:["0","1"],chtt:["0","1"],chts:["0","1"],chon:["0","1"]};for(const k in m){const v=V(P[k],m[k]);if(v!=null)S[k]=["addH","addS","plan"].includes(k)?v:+v}await run("UPDATE ito SET perm=? WHERE o=?",JSON.stringify(S),ch);return json({ok:true,perm:S})}
+  if(o.ck==="o"){if(r<3)return json({ok:false,err:"perm"});const K=await one("SELECT o FROM ito WHERE o=? AND par=?",ch,O.o);if(!K)return json({ok:false,err:"noslot"});const m={addH:["a","c"],addS:["a","c","t"],plan:["a","c","t"],own:["0","1"],free:["0","1"],cmp:["0","1"],nt:["0","1"],mk:["0","1"],ls:["0","1"],rc:["0","1"],rpw:["0","1"],dlg:["0","1"],inv:["0","1"],chs:["0","1"],chp:["0","1"],chtt:["0","1"],chts:["0","1"],chon:["0","1"]};for(const k in m){const v=V(P[k],m[k]);if(v!=null)S[k]=["addH","addS","plan"].includes(k)?v:+v}await run("UPDATE ito SET perm=? WHERE o=?",JSON.stringify(S),ch);return json({ok:true,perm:S})}
   const K=await ctxG(ch);if(!K||K.G.par!==O.o)return json({ok:false,err:"noslot"});const op=O.k==="c"&&C.PA?pj(O.perm):{};if(O.k==="c"&&C.PA&&r<3&&no(op.dlg))return json({ok:false,err:"perm"});
   for(const k of ["addS","plan"]){const ok=O.k==="a"?["a","t"]:((op[k]||"c")==="c"?["c","t"]:[]);const v=V(P[k],ok);if(v!=null)S[k]=v}
-  {const va=V(P.ach,["m","1","0"]);if(va!=null)S.ach=va}for(const k of ["own","free","cmp","nt","mk","rdo","tdev","inv","chtt","chts"]){const allow=O.k==="a"||!no(op[k]===undefined?1:op[k]);const v=V(P[k],["0","1"]);if(v!=null&&allow)S[k]=+v}
+  {const va=V(P.ach,["m","1","0"]);if(va!=null)S.ach=va}for(const k of ["own","free","cmp","nt","mk","ls","rc","rpw","rdo","tdev","inv","chtt","chts"]){const allow=O.k==="a"||!no(op[k]===undefined?1:op[k]);const v=V(P[k],["0","1"]);if(v!=null&&allow)S[k]=+v}
   await run("UPDATE itg SET perm=? WHERE g=?",JSON.stringify(S),ch);return json({ok:true,perm:S})}
  const GS=await all("SELECT * FROM itg WHERE par=? OR par IN (SELECT o FROM ito WHERE par=?) ORDER BY at",O.o,O.o);
  if(a==="oplanall"){let n=0;for(const G of GS){const K=canG(await ctxG(G.g),e);if(K.plan){await run("UPDATE itg SET p=?,at=? WHERE g=?",fixP(pp,G.p),Date.now(),G.g);n++}}await run("UPDATE ito SET p=? WHERE o=?",pp,O.o);return json({ok:true,n})}
@@ -69,10 +69,10 @@ if(a==="mget"||a==="mset"){const mV=async id=>pj((await one("SELECT v FROM itmet
 
 
 /* 1 Dec owner: صاحب الجمعية أو المجمع يعيد الرقم السري لمعلم أو طالب في حلقة تحته إلى 1111 */
-if(a==="pwrst"){const H=async x=>[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(x)))].map(y=>y.toString(16).padStart(2,"0")).join("");const g=String(o.g||"").toUpperCase(),C2=await ctxG(g);if(!C2||!C2.P1)return json({ok:false,err:"grp"});if(rankG(C2,e)<2)return json({ok:false,err:"perm"});
+if(a==="pwrst"){const H=async x=>[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(x)))].map(y=>y.toString(16).padStart(2,"0")).join("");const g=String(o.g||"").toUpperCase(),C2=await ctxG(g);if(!C2||!C2.P1)return json({ok:false,err:"grp"});if(rankG(C2,e)<2||!canG(C2,e).rpw)return json({ok:false,err:"perm"});
   let te="";if(o.sid){const m=await one("SELECT e FROM itm WHERE g=? AND sid=?",g,String(o.sid));te=m&&m.e||""}else te=C2.G.t||"";te=String(te).trim().toLowerCase();if(!te)return json({ok:false,err:"none"});/* 3 Dec audit: لا يُعاد رقم حساب أعلى من المنفِّذ (مالك البرنامج أو مسؤول جمعية/مجمع) عن طريق مقعد في حلقة */if(!SUP.includes(e)){if(SUP.includes(te))return json({ok:false,err:"perm"});if(rankG(C2,e)<3&&await one("SELECT o FROM ito WHERE own=?",te))return json({ok:false,err:"perm"})}
   const q=await one("SELECT e FROM itq WHERE e=?",te);if(!q)return json({ok:false,err:"none"});
-  await run("UPDATE itq SET h=? WHERE e=?",await H("itq|"+await H(te+"|1111")),te);try{await run("INSERT OR REPLACE INTO itmeta (k,v) VALUES (?,?)","pwset|"+te,"1")}catch(z){}return json({ok:true})}
+  await pwDef({one,run,H},te,e);return json({ok:true})}
 
 
 return null}
@@ -139,3 +139,37 @@ export async function revSweep(DB){const now=Date.now(),g=await DB.prepare("SELE
     const cur=await DB.prepare("SELECT d FROM tjd WHERE c='logs' AND id=?").bind(r.id).first();if(!cur||cur.d!==r.d)continue;await DB.prepare("UPDATE tjd SET d=?,at=? WHERE c='logs' AND id=?").bind(JSON.stringify(c),now,r.id).run();n++;
     if(c.rrd&&!l.rrd){try{const L1=await DB.prepare("SELECT e FROM itjl WHERE sid=?").bind(l.sid).first();if(L1){const M1=await DB.prepare("SELECT hs FROM itm WHERE e=?").bind(L1.e).first();if(M1){const H1=ADJ(M1.hs),x1=H1[l.date];if(x1&&x1.xr&&!x1.xrd){x1.xrd=1;await DB.prepare("UPDATE itm SET hs=? WHERE e=?").bind(JSON.stringify(H1),L1.e).run()}}}}catch(z){}}}
   if(n)await DB.prepare("INSERT OR REPLACE INTO itmeta (k,v) VALUES ('tjv',?)").bind(String(now)).run();return n}
+
+/* 29 Dec owner («كيف بعدين واحد يحط استعادة كلمة المرور؟»، واعتماد صورة التصميم): «نسيت الرقم السري؟»
+   الحساب المؤكَّد بـGoogle يتحقق به؛ والحساب باسم مستخدم فقط يصل طلبه لمن فوقه: الطالب ← معلم الحلقة ومن فوقه، والمعلم ← المجمع أو الجمعية، والمجمع ← الجمعية، ومن لا أحد فوقه ← مالك البرنامج. لا يتغيّر شيء قبل الموافقة */
+export const pw1111=async(H,e)=>H("itq|"+await H(String(e).trim().toLowerCase()+"|1111"));
+/* الرقم يصير 1111، والأجهزة الداخلة تبقى داخلة، ويُطلب رقم جديد عند أول دخول بـ1111 */
+export const pwDef=async({one,run,H},te,by)=>{const q=await one("SELECT h FROM itq WHERE e=?",te);if(!q)return false;const now=Date.now(),nh=await pw1111(H,te);
+  if(q.h&&q.h!==nh){await run("INSERT OR REPLACE INTO itmeta (k,v) VALUES (?,?)","bak|pw|"+te+"|"+now,JSON.stringify({h:q.h,at:now,by}));await run("CREATE TABLE IF NOT EXISTS itsess (hh TEXT PRIMARY KEY, e TEXT, at INTEGER)");await run("INSERT OR IGNORE INTO itsess (hh,e,at) VALUES (?,?,?)",q.h,te,now-864e5)}
+  await run("UPDATE itq SET h=? WHERE e=?",nh,te);await run("INSERT OR REPLACE INTO itmeta (k,v) VALUES (?,?)","pwset|"+te,"1");await run("INSERT OR REPLACE INTO itmeta (k,v) VALUES (?,?)","pwmust|"+te,String(now));return true};
+/* من يملك الحساب مقعده: s طالب، t معلم، o مجمع، u لا أحد فوقه */
+const pwTgt=async({one,all},te)=>{const O=await all("SELECT o,par,n,onm FROM ito WHERE own=?",te);let X=[];try{X=(await all("SELECT ref,nm FROM itx WHERE e=?",te))}catch(z){}
+  const un=/@itqan\.id$/.test(te)?te.slice(0,-9):((await one("SELECT v FROM itmeta WHERE k=?","ale|"+te))||{}).v||"";const R=(k,c,n,nm)=>({k,c,n:n||"",nm:nm||un||"",un});
+  for(const x of X){const q=await one("SELECT o,par,n FROM ito WHERE o=?",x.ref);if(q)O.push({o:q.o,par:q.par,n:q.n,onm:x.nm})}
+  if(O.some(x=>!x.par)){const r=O.find(x=>!x.par);return R("u","",r.n,r.onm)}if(O.length)return R("o",O[0].o,O[0].n,O[0].onm);
+  let G=await one("SELECT g,par,n,tn FROM itg WHERE t=? LIMIT 1",te);if(!G)for(const x of X){const q=await one("SELECT g,par,n FROM itg WHERE g=?",x.ref);if(q){G={...q,tn:x.nm};break}}
+  if(G)return G.par?R("t",G.g,G.n,G.tn):R("u","",G.n,G.tn);
+  const m=await one("SELECT itm.g g,itm.nm nm,itg.n n,itg.t t,itg.par par FROM itm JOIN itg ON itm.g=itg.g WHERE itm.e=?",te);if(m&&(m.t||m.par))return R("s",m.g,m.n,m.nm);
+  let d={};try{d=JSON.parse((await one("SELECT d FROM itq WHERE e=?",te)).d||"{}")}catch(z){}return R("u","",m&&m.n,(m&&m.nm)||(d.p&&d.p.name)||(d.t&&d.t.name)||"")};
+const PWT=7*864e5,pwJ=x=>{try{return JSON.parse(x||"{}")||{}}catch(z){return {}}};
+export async function pwF(X){const {a,o,one,all,run,SUP,H,ctxG,ctxO,rankG,rankO,canG,ip,e}=X,now=Date.now();
+  if(a==="pwfq"){const te=String(o.t||"").trim().toLowerCase().slice(0,120);const q=await one("SELECT e FROM itq WHERE e=?",te);if(!q)return {ok:false,err:"none"};
+    let g=/@(gmail|googlemail)\.com$/.test(te);if(!g)try{g=!!(await one("SELECT e FROM itver WHERE e=? AND how='g'",te))}catch(z){}
+    if(g&&!o.r)return {ok:true,k:"g"};if(SUP.includes(te))return {ok:false,err:"g"};
+    const dy=new Date(now+3*3600e3).toISOString().slice(0,10),ck="pwfc|"+dy+"|"+ip,c=+((await one("SELECT v FROM itmeta WHERE k=?",ck))||{}).v||0;if(c>=20)return {ok:false,err:"cap"};await run("INSERT OR REPLACE INTO itmeta (k,v) VALUES (?,?)",ck,String(c+1));
+    const T=await pwTgt(X,te),K="pwr|"+te,cur=pwJ(((await one("SELECT v FROM itmeta WHERE k=?",K))||{}).v);let tk="";for(const b of crypto.getRandomValues(new Uint8Array(16)))tk+=b.toString(16).padStart(2,"0");
+    const live=cur.st==="w"&&now-cur.at<PWT;const V=live?cur:{st:"w",at:now,id:now.toString(36)+tk.slice(0,8),tks:[]};V.tks=(V.tks||[]).concat(tk).slice(-5);
+    await run("INSERT OR REPLACE INTO itmeta (k,v) VALUES (?,?)",K,JSON.stringify(V));await run("INSERT OR REPLACE INTO itmeta (k,v) VALUES (?,?)","pwt|"+tk,JSON.stringify({e:te,at:now}));
+    return {ok:true,k:"r",to:T.k,tk}}
+  if(a==="pwfs"){const tk=String(o.tk||"").replace(/[^0-9a-f]/g,"");if(tk.length!==32)return {ok:false,err:"none"};const t=pwJ(((await one("SELECT v FROM itmeta WHERE k=?","pwt|"+tk))||{}).v);if(!t.e)return {ok:false,err:"none"};const V=pwJ(((await one("SELECT v FROM itmeta WHERE k=?","pwr|"+t.e))||{}).v);if(!V.st||!(V.tks||[]).includes(tk)||now-V.at>PWT)return {ok:false,err:"none"};return {ok:true,st:V.st}}
+  const can=async(T,te)=>{if(te===e)return false;if(SUP.includes(e))return true;if(T.k==="s"||T.k==="t"){const C=await ctxG(T.c);if(!C)return false;const r=rankG(C,e);return (T.k==="s"?r>=1:r>=2)&&canG(C,e).rpw}if(T.k==="o"){const C=await ctxO(T.c);return !!C&&!!C.PA&&rankO(C,e)>=3}return false};
+  const L=(await all("SELECT k,v FROM itmeta WHERE k>='pwr|' AND k<'pwr}'")).map(r=>({te:r.k.slice(4),V:pwJ(r.v)})).filter(x=>x.V.st==="w"&&now-x.V.at<PWT);
+  if(a==="pwfl"){const out=[];for(const x of L){const T=await pwTgt(X,x.te);if(await can(T,x.te))out.push({id:x.V.id,k:T.k,n:T.nm,gn:T.n,u:T.un,at:x.V.at})}return out.sort((p,q)=>p.at-q.at)}
+  if(a==="pwfok"||a==="pwfno"){const x=L.find(y=>y.V.id===String(o.id||""));if(!x)return {ok:false,err:"none"};if(!(await can(await pwTgt(X,x.te),x.te)))return {ok:false,err:"perm"};
+    if(a==="pwfok"&&!(await pwDef({one,run,H},x.te,e)))return {ok:false,err:"none"};await run("INSERT OR REPLACE INTO itmeta (k,v) VALUES (?,?)","pwr|"+x.te,JSON.stringify({...x.V,st:a==="pwfok"?"ok":"no",by:e,dn:now}));return {ok:true}}
+  return {ok:false,err:"act"}}
