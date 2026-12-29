@@ -12,7 +12,7 @@ const PUB = "https://tibhesm-hue.github.io/taibastore/daftar";
 const SES_DAYS = 399;
 // db access rules, same as the ledger's declared rules on Claude
 const OWNER_READ = ["ocin", "ocout", "oledger", "omonths", "snap", "posinv", "posshift", "posord", "rewlog", "rewin", "jddiff", "jdtry", "bcask", "bcallog"];
-const OWNER_WRITE = ["ocout", "settings", "sales", "slqok", "slcat", "stockq", "slsales", "slday", "slrecent", "slcust", "pgoff", "appver", "notify", "oledger", "omonths", "rewards", "snap", "posinv", "posshift", "posord", "posnm", "posvoid", "postr", "pocust", "poloc", "positem", "bcal", "bcallog", "bcok", "bcask"];
+const OWNER_WRITE = ["ocout", "settings", "sales", "slqok", "slcat", "stockq", "slsales", "slday", "slrecent", "slcust", "pgoff", "appver", "notify", "oledger", "omonths", "rewards", "snap", "posinv", "posshift", "posord", "posnm", "posvoid", "postr", "pocust", "poloc", "positem", "bcal", "bcallog", "bcok", "bcask", "carcr"];
 
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS", "Access-Control-Allow-Headers": "Content-Type, X-Key" };
 const json = (o, s, h) => new Response(JSON.stringify(o), { status: s || 200, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...(h || {}) } });
@@ -1894,7 +1894,7 @@ async function shortSet(env, ops) {
 async function shortSave(env) { const t = Date.now(); SHORTC = null; const w = await shortData(env), v = Object.assign({}, w); delete v.lf; await env.DB.prepare("INSERT OR REPLACE INTO meta (k,v) VALUES ('short_l',?)").bind(JSON.stringify({ t, m: w.lf })).run(); await env.DB.prepare("INSERT OR REPLACE INTO meta (k,v) VALUES ('short_v',?)").bind(JSON.stringify({ t, v })).run(); return v; }
 async function shortDrop(env) { SHORTC = null; await env.DB.prepare("INSERT OR REPLACE INTO meta (k,v) VALUES ('short_d',?)").bind(String(Date.now())).run(); }
 async function shortStored(env) { try { const rs = (await env.DB.prepare("SELECT k, v FROM meta WHERE k IN ('short_v','short_d')").all()).results || [], g = k => (rs.find(r => r.k === k) || {}).v, o = JSON.parse(g("short_v") || "null"); return o && o.t > (+g("short_d") || 0) ? o : null; } catch (e) { return null; } }
-async function shortTick(env) { try { await jdStale(env); } catch (e) { } try { await alFold(env); } catch (e) { } const o = await shortStored(env); if (!o || Date.now() - o.t > 240000) await shortSave(env); }
+async function shortTick(env) { try { await jdStale(env); } catch (e) { } try { await alFold(env); } catch (e) { } try { await carPour(env); } catch (e) { } const o = await shortStored(env); if (!o || Date.now() - o.t > 240000) await shortSave(env); }
 async function shortData(env) {
   if (SHORTC && Date.now() - SHORTC.t < 180000) return SHORTC.v;
   const all = async (q, ...a) => (await env.DB.prepare(q).bind(...a).all()).results || [], now = Date.now(), m30 = now - 30 * 864e5;
@@ -2828,6 +2828,40 @@ async function jdSold(env, code, at) { const one = async (c, under) => { const r
 /* a carton item sent from an invoice line is paired with the piece item of the same line, so the pair list keeps itself up to date */
 async function carPair(env, d) { if (!d || !d.invId || !Array.isArray(d.items) || !d.items.some(it => it && it.line != null)) return; const rs = (await env.DB.prepare("SELECT data FROM docs WHERE col='slq' AND json_extract(data,'$.invId')=?").bind(String(d.invId)).all()).results || []; const car = [], pc = {}; for (const r of rs) { let x; try { x = JSON.parse(r.data); } catch (e) { continue; } if (x.status === "rejected" || x.status === "cancelled") continue; for (const it of (x.items || [])) { if (!it || !it.code || it.line == null) continue; if (it.carton) { if (+it.ppu > 1) car.push(it); } else (pc[it.line] = pc[it.line] || new Set()).add(String(it.code)); } } if (!car.length) return; const cr = await env.DB.prepare("SELECT data FROM docs WHERE col='stockq' AND id='car'").first(), doc = cr ? JSON.parse(cr.data) : { pairs: [] }; doc.pairs = doc.pairs || []; let ch = 0; for (const c of car) { const P = [...(pc[c.line] || [])].filter(z => z !== String(c.code)); if (P.length !== 1) continue; const ex = doc.pairs.find(p => String(p.cc) === String(c.code)); if (ex) { if (String(ex.pc) !== P[0] || +ex.n !== +c.ppu) { ex.pc = P[0]; ex.n = +c.ppu; ch++; } } else { doc.pairs.push({ cc: String(c.code), pc: P[0], n: +c.ppu }); ch++; } } if (ch) { doc.at = Date.now(); await writeDoc(env, "stockq", "car", doc); } }
 async function jdCarOf(env, c, code) { try { const cr = await env.DB.prepare("SELECT data FROM docs WHERE col='stockq' AND id='car'").first(), prs = cr ? (JSON.parse(cr.data).pairs || []) : []; return prs.filter(x => String(x.pc) === String(code) && +x.n > 0).map(x => { const w = c.by.get(String(x.cc)); return { cc: String(x.cc), n: carSn(x), name: w ? String(w[1] || "") : "" }; }); } catch (e) { return []; } }
+/* owner 29 Dec («الماجي الأصفر موجود عدد كثير، الظاهر ما ربطه… أي شيء يربط خله دايركت يتغير»): boxes counted under the wholesale barcode, and deliveries read by it, stayed outside the piece item after the two were linked, so it showed less than nothing.
+   1) when a link is made and the piece item had been counted by itself before (more than an hour earlier: a count made while linking already holds the boxes), the boxes left are poured into it once;
+   2) a delivery recorded on a linked wholesale barcode is added to the piece item. What was poured is kept in carcr/main */
+async function carPour(env, only) {
+  const rd = async (c, i) => { const x = await env.DB.prepare("SELECT data FROM docs WHERE col=? AND id=?").bind(c, i).first(); try { return x ? JSON.parse(x.data) : {}; } catch (e) { return {}; } };
+  const P = ((await rd("stockq", "car")).pairs || []).filter(p => p && p.cc && p.pc && +p.n > 0 && String(p.cc) !== String(p.pc) && (!only || nqNorm(p.cc) === nqNorm(only))); if (!P.length) return [];
+  const done = await rd("carcr", "main"), dp = done.p || {}, dl = done.l || {}, AL = await alMap(env), main = c => { const k = nqNorm(c); return AL[k] ? AL[k].k : k; }, out = [], now = Date.now();
+  const put = async (k, A, add, by) => { const L = await jdLeft(env, k); if (!L) return false; const q = jdR(L.left + add); await alPut(env, k, Object.assign({}, A, { qty: q, at: Date.now(), by, src: "auto", jd: 1, pend: false })); out.push([k, L.left, q, by]); return true; };
+  const counted = v => !!(v && v.qty != null && (v.jd || v.src === "jard" || v.src === "chk"));
+  const st = (await rd("stock", "main")).items || {}; let fix = null;
+  for (const p of P) {
+    const cc = nqNorm(p.cc), k = main(p.pc), key = cc + "|" + k, C = st[cc], A = st[k], t = p.at0 != null ? +p.at0 : +p.at || 0;
+    if (dp[key] || !t || !counted(C) || !counted(A) || !(t - (+A.at || 0) > 36e5)) continue;
+    /* the stored figures may be older than the link */
+    if (!fix) { await shortSave(env); fix = await carFix(env); }
+    const sold = from => all.reduce((s, x) => x.t > from && fix(x.c, x.p) === cc ? s + (+x.q || 0) : s, 0), from = Math.min(+A.at || 0, +C.at || 0);
+    const all = (await env.DB.prepare("SELECT json_extract(d.data,'$.at') t, json_extract(l.value,'$[0]') c, json_extract(l.value,'$[2]') p, json_extract(l.value,'$[3]') q FROM docs d, json_each(d.data,'$.lines') l WHERE d.col>=? AND d.col<'posinv0' AND json_extract(d.data,'$.at')>? AND ltrim(json_extract(l.value,'$[0]'),'0')=?").bind("posinv/" + posDay(from), from, cc).all()).results || [];
+    const boxes = Math.max(0, (+C.qty || 0) - sold(+C.at || 0)), n = carSn(p);
+    /* the piece item had been charged for every box sold since its own count: those boxes came out of the box stock */
+    if (await put(k, A, n * (sold(+A.at || 0) + boxes), "ربط الجملة")) dp[key] = { at: now, boxes, n };
+  }
+  /* received lines: the unit (box or piece) is the one whose cost is nearer to what the line cost */
+  const by = new Map(P.map(p => [nqNorm(p.cc), p])), rows = (await env.DB.prepare("SELECT d.id, json_extract(d.data,'$.at') t, json_extract(j.value,'$.i') i, json_extract(j.value,'$.code') c, json_extract(j.value,'$.q') q, json_extract(j.value,'$.at') a, json_extract(d.data,'$.ai.items['||json_extract(j.value,'$.i')||'].qty') iq, json_extract(d.data,'$.ai.items['||json_extract(j.value,'$.i')||'].price') ip FROM docs d, json_each(d.data,'$.rcLines') j WHERE d.col='ledger' AND COALESCE(json_extract(d.data,'$.deleted'),0) IN (0,'') AND ltrim(json_extract(j.value,'$.code'),'0') IN (SELECT value FROM json_each(?))").bind(JSON.stringify([...by.keys()])).all()).results || [];
+  if (rows.length) {
+    const cat = await posCat(env), cost = c => { const w = bcFind(cat, nqNorm(c)); return w ? +w[3] || 0 : 0; };
+    for (const r of rows.sort((x, y) => x.a - y.a)) {
+      const p = by.get(nqNorm(r.c)), k = main(p.pc), key = r.id + "|" + r.i, A = await alItem(env, k), n = carSn(p); if (dl[key] || !counted(A) || !(+r.q > 0) || !(+r.t > (+A.at || 0) && +r.a > (+A.at || 0))) continue;
+      const u = +r.iq > 0 && +r.ip > 0 ? +r.iq * +r.ip / +r.q : 0, cb = cost(p.cc), c1 = cost(p.pc) || cb / n; if (!(u > 0 && (cb || c1))) continue; const box = Math.abs(Math.log(u / (cb || c1 * n))) < Math.abs(Math.log(u / c1));
+      if (await put(k, A, +r.q * (box ? n : 1), "فاتورة (جملة)")) dl[key] = { at: now, q: +r.q, n: box ? n : 1 };
+    }
+  }
+  if (out.length) { await writeDoc(env, "carcr", "main", { p: dp, l: dl, at: now }); await shortDrop(env); }
+  return out;
+}
 async function jdRows(env, id) { return ((await env.DB.prepare("SELECT id,data FROM docs WHERE col=?").bind("jardc/" + id).all()).results || []).map(x => JSON.parse(x.data)); }
 /* owner 30 Nov: in الجرد an item with no photo cannot be counted until it is photographed — «has a photo» is the same test the ledger uses (cashier photo of the barcode under a year, an uploaded photo by name, or the price-page sheet photo) */
 let JDPH = null;
@@ -2946,8 +2980,8 @@ async function posJardApi(env, req, me, p, q) {
     const cr = await env.DB.prepare("SELECT data FROM docs WHERE col='stockq' AND id='car'").first(), doc = cr ? JSON.parse(cr.data) : { pairs: [] }; doc.pairs = doc.pairs || [];
     const ex = doc.pairs.find(x => String(x.cc) === cc);
     if (o.del) { if (!me.owner) return json({ ok: false, err: "auth" }, 403); doc.pairs = doc.pairs.filter(x => !(String(x.cc) === cc && String(x.pc) === pc)); }
-    else { if (!(n > 1 && n <= 5000)) return json({ ok: false, err: "n" }); if (ex && String(ex.pc) !== pc) { const wo = c.by.get(String(ex.pc)); return json({ ok: false, err: "used", name: wo ? String(wo[1] || "") : String(ex.pc) }); } if (doc.pairs.some(x => String(x.pc) === cc)) return json({ ok: false, err: "ispc" }); const rec = { cc, pc, n, by: me.name || me.email, at: Date.now() }; if (ex) { Object.assign(ex, rec); delete ex.sn; } else doc.pairs.push(rec); }
-    doc.at = Date.now(); await writeDoc(env, "stockq", "car", doc); POSCAT = null; return json({ ok: true, car: await jdCarOf(env, c, pc), row: o.del ? null : [cc, (String(wp[1] || "").replace(/\s+/g, " ").trim() + " ×" + n).slice(0, 90), +wc[2] || 0] });
+    else { if (!(n > 1 && n <= 5000)) return json({ ok: false, err: "n" }); if (ex && String(ex.pc) !== pc) { const wo = c.by.get(String(ex.pc)); return json({ ok: false, err: "used", name: wo ? String(wo[1] || "") : String(ex.pc) }); } if (doc.pairs.some(x => String(x.pc) === cc)) return json({ ok: false, err: "ispc" }); const rec = { cc, pc, n, by: me.name || me.email, at: Date.now() }; if (ex) { rec.at0 = ex.at0 != null ? ex.at0 : +ex.at || 0; Object.assign(ex, rec); delete ex.sn; } else doc.pairs.push(rec); }
+    doc.at = Date.now(); await writeDoc(env, "stockq", "car", doc); POSCAT = null; if (!o.del) { try { await carPour(env, cc); } catch (e) { } } return json({ ok: true, car: await jdCarOf(env, c, pc), row: o.del ? null : [cc, (String(wp[1] || "").replace(/\s+/g, " ").trim() + " ×" + n).slice(0, 90), +wc[2] || 0] });
   }
   if (p === "/api/pos/jard/photo" && req.method === "POST") {
     const code = String(q.get("code") || "").trim().slice(0, 40), w = c.by.get(code), nm = (w ? String(w[1] || "") : String(q.get("name") || "")).replace(/\s+/g, " ").trim().slice(0, 120), un = me.name || me.email, now = Date.now();
