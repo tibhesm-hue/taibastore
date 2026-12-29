@@ -11,7 +11,7 @@ const STAFF_EMAIL = "tibh.esm1@gmail.com";
 const PUB = "https://tibhesm-hue.github.io/taibastore/daftar";
 const SES_DAYS = 399;
 // db access rules, same as the ledger's declared rules on Claude
-const OWNER_READ = ["ocin", "ocout", "oledger", "omonths", "snap", "posinv", "posshift", "posord", "rewlog", "rewin"];
+const OWNER_READ = ["ocin", "ocout", "oledger", "omonths", "snap", "posinv", "posshift", "posord", "rewlog", "rewin", "jddiff", "jdtry"];
 const OWNER_WRITE = ["ocout", "settings", "sales", "slqok", "slcat", "stockq", "slsales", "slday", "slrecent", "slcust", "pgoff", "appver", "notify", "oledger", "omonths", "rewards", "snap", "posinv", "posshift", "posord", "posnm", "posvoid", "postr", "pocust", "poloc", "positem"];
 
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS", "Access-Control-Allow-Headers": "Content-Type, X-Key" };
@@ -287,6 +287,8 @@ async function dbOp(env, u, o) {
     if (!r || !isObj(o.data)) throw new Error("invalid_argument");
     /* owner 29 Nov (he settles with the staff on these numbers): once a closing is saved, the figures the cashier himself reported — and what it deducted — are changed by the owner only */
     if (!u.owner && /^months\/\d{4}-\d{2}\/closings$/.test(d.col)) { let ex = {}; try { ex = JSON.parse(r.data) || {}; } catch (e) { } for (const k of CL_KEYS) { if (k in o.data && (o.data[k] == null ? ex[k] != null : Math.abs((+o.data[k] || 0) - (+ex[k] || 0)) > 0.005)) throw new Error("permission_denied"); } }
+    /* a cashier screen that writes a shelf count straight into the stock (old copy of the app, invoice form): the difference is recorded all the same */
+    if (!u.owner && d.col === "stock" && d.id === "main" && isObj(o.data.items)) for (const k of Object.keys(o.data.items).slice(0, 60)) { const x = o.data.items[k]; if (!isObj(x) || x.qty == null || !(x.src === "cnt" || x.src === "chk")) continue; try { const rc = await env.DB.prepare("SELECT 1 x FROM docs WHERE col='jdtry' AND id=?").bind(k).first(); if (x.src === "chk" && rc) { delete o.data.items[k]; continue; } await jdGate(env, { code: k, name: String(x.name || k), T: jdR((+x.qty || 0) - (x.src === "cnt" ? +x.inv || 0 : 0)), who: String(x.by || "").replace(/\s+(مبيعات|توصيل)$/, ""), direct: 1, unv: 1, src: x.src === "cnt" ? "استلام فاتورة" : "المخزون" }); } catch (e) { } }
     return { at: await writeDoc(env, d.col, d.id, merge(JSON.parse(r.data), o.data)) };
   }
   if (op === "delete") {
@@ -1403,6 +1405,15 @@ function xAlertOnce(){`],
     ["try{const k=slBc(q.code);((S.stcar&&S.stcar.pairs)||[]).forEach(pr=>{if(slBc(pr.pc)===k)e-=", "try{const k=slBc(q.code),PR=(S.stcar&&S.stcar.pairs)||[];let X=window.__stPr;if(!X||X.p!==PR||X.n!==PR.length||Date.now()-X.t>5000){X=window.__stPr={p:PR,n:PR.length,t:Date.now(),m:new Map()};PR.forEach(pr=>{const c=slBc(pr.pc),L=X.m.get(c);if(L)L.push(pr);else X.m.set(c,[pr])})}(X.m.get(k)||[]).forEach(pr=>{e-="],
     ["(S.slqAll||[]).forEach(q=>{if(!q||!q.invId)return;const l=(S.ledger||[]).find(x=>x.id===q.invId);if(!l||l.kind!=='sup'||l.ret)return;", "const LM=new Map();(S.ledger||[]).forEach(l=>{if(l&&!LM.has(l.id))LM.set(l.id,l)});(S.slqAll||[]).forEach(q=>{if(!q||!q.invId)return;const l=LM.get(q.invId);if(!l||l.kind!=='sup'||l.ret)return;"],
     ["dt=t=>t?esc(new Date(t).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn',{timeZone:'Asia/Riyadh',day:'numeric',month:'numeric'})):'—';\n  const ed=S.skEd||{};", "dF=window.__skDF||(window.__skDF=new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{timeZone:'Asia/Riyadh',day:'numeric',month:'numeric'})),dt=t=>t?esc(dF.format(new Date(t))):'—',RL=(window.shRL&&window.shRL())||{},repN=k=>{const c=slBc(k),r=RL[c],s=SM[c];if(r&&!(s&&s.t>(r[1]||0)+864e5))return [r[0],r[1]?(d=>d.getUTCDate()+'/'+(d.getUTCMonth()+1))(new Date(r[1]+108e5)):''];return s?[supName(s.sup),dS(s.date)]:null};\n  const ed=S.skEd||{};"],
+    ["const row=(x,act)=>{const open=act&&ed.k===x.k;", "/* owner 29 Dec: the counter never sees the system number */if(!S.owner&&!S.viewOwner){const A=N.concat(W,O,R).sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar')),q=normAr(String(S.skQ||'').trim().toLowerCase()),F=q?A.filter(x=>normAr(x.name+' '+x.k).toLowerCase().includes(q)):A;return '<h2 style=\"margin:0 0 6px;font-size:1.35em\">المخزون</h2><p class=\"small muted\" style=\"margin:0 0 8px\">عدّ الرف واكتب العدد اللي تشوفه.</p><input id=\"skQ\" type=\"search\" placeholder=\"ابحث بالاسم أو الباركود\" value=\"'+esc(S.skQ||'')+'\" style=\"width:100%;margin-bottom:8px\"><ul class=\"list\">'+F.slice(0,S.skCap||60).map(x=>{const op=ed.k===x.k;return '<li class=\"skr\" style=\"display:block\">'+skImgHTML(x.k)+'<b>'+esc(x.name)+'</b><span class=\"small\" style=\"display:block;direction:ltr;text-align:right;font-weight:700\">▥ '+esc(x.k)+'</span>'+(op?(ed.why&&window.jdWhyHTML?window.jdWhyHTML(ed.why):skPanel(x,ed)):'<button class=\"btn sm\" type=\"button\" data-skedit=\"'+esc(x.k)+'\" style=\"width:100%;margin-top:8px\">عدّ الرف</button>')+'</li>'}).join('')+'</ul>'+(F.length>(S.skCap||60)?'<button class=\"btn ghost\" type=\"button\" data-skmore style=\"width:100%\">المزيد ('+(F.length-(S.skCap||60))+')</button>':'')+(A.length?'':'<p class=\"small muted\">ما فيه أصناف مجرودة بعد.</p>')+cwBack}\n  const row=(x,act)=>{const open=act&&ed.k===x.k;"],
+    ["+'<div class=\"small\" style=\"font-weight:700\">كم حبة باقي في الرف؟</div>", "+(ed.again?'<b style=\"display:block;margin-bottom:6px;color:#b71c1c\">'+(window.JD_AGAIN||'')+'</b>':'')+'<div class=\"small\" style=\"font-weight:700\">كم حبة باقي في الرف؟</div>"],
+    ["data-skn value=\"'+(ed.n??Math.max(0,x.e))+'\"", "data-skn value=\"'+(S.owner?(ed.n??Math.max(0,x.e)):(ed.n??''))+'\""],
+    ["S.skEd={k,n:Math.max(0,ex?ex.e:0),ok:null,bc:''}", "S.skEd={k,n:S.owner?Math.max(0,ex?ex.e:0):null,ok:null,bc:''}"],
+    ["async function skSave(k,n){", "/* owner 29 Dec: a count by the staff goes through the server only (counted twice when it differs, then a reason) */\nasync function skStaff(k,n){const id=S.xId||{},r=await fetch('/api/short/count',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({code:k,qty:Math.max(0,Math.round(n)),sk:1,cid:Date.now().toString(36),emp:id.emp,pw:id.pw})}),j=await r.json();if(!S.skEd)return false;\n  if(j.err==='again'){S.skEd.again=1;S.skEd.n=null;return false}if(!j.ok){toast(['who','new','pin'].includes(j.err)?'اختر اسمك من «مو أنت؟ غيّر» وحط رقمك السري':'ما انحفظ، جرّب مرة ثانية');return false}\n  if(j.rec)S.stk=Object.assign({},S.stk||{},{[k]:j.rec});if(j.why){S.skEd.why=j.why;return false}S.skEd=null;return true}\nwindow.addEventListener('jdwhy',e=>{if(S.skEd&&S.skEd.why===e.detail){S.skEd=null;toast('✓ انحفظ');cwRender()}});\ndocument.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-skmore]')){S.skCap=(S.skCap||60)+60;cwRender()}});\nlet skQt=0;document.addEventListener('input',e=>{if(e.target.id!=='skQ')return;S.skQ=e.target.value;S.skCap=60;clearTimeout(skQt);skQt=setTimeout(()=>{cwRender();const i=$('skQ');if(i){i.focus();try{i.setSelectionRange(i.value.length,i.value.length)}catch(x){}}},350)});\nasync function skSave(k,n){"],
+    ["ok.disabled=true;try{await skSave(ok.dataset.skok,n);", "ok.disabled=true;if(!S.owner){try{const z=await skStaff(ok.dataset.skok,n);if(z)toast('✓ انحفظ');cwRender()}catch(x){ok.disabled=false;toast('ما انحفظ، تأكد من النت')}return}try{await skSave(ok.dataset.skok,n);"],
+    ["out.disabled=true;try{await skSave(k,0);", "out.disabled=true;if(!S.owner){try{const z=await skStaff(k,0);if(z)toast('✓ انحفظ');cwRender()}catch(x){out.disabled=false;toast('ما انحفظ، تأكد من النت')}return}try{await skSave(k,0);"],
+    ["(exS&&x.shelf==null?wzBtn('النظام يتوقع '", "(exS&&S.owner&&x.shelf==null?wzBtn('النظام يتوقع '"],
+    ["+(ex&&x.shelf==null?'<div class=\"small\" style=\"margin-top:2px\">النظام يتوقع في الرف", "+(ex&&S.owner&&x.shelf==null?'<div class=\"small\" style=\"margin-top:2px\">النظام يتوقع في الرف"],
     ["const sp=SM[slBc(x.k)];return '<li style=\"display:block;'+(x.e<=0?", "const sp=repN(x.k);return '<li class=\"skr\" style=\"display:block;'+(x.e<=0?"],
     ["🚚 المندوب: '+esc(supName(sp.sup))+(dS(sp.date)?' — '+dS(sp.date):'')+'</span>'", "🚚 المندوب: '+esc(sp[0])+(sp[1]?' — '+sp[1]:'')+'</span>'"],
     ["function asTm(ms){try{return new Date(ms).toLocaleTimeString('ar-SA-u-nu-latn',{timeZone:'Asia/Riyadh',hour:'numeric',minute:'2-digit'})}", "function asTm(ms){try{return (window.__asTF||(window.__asTF=new Intl.DateTimeFormat('ar-SA-u-nu-latn',{timeZone:'Asia/Riyadh',hour:'numeric',minute:'2-digit'}))).format(new Date(ms))}"],
@@ -1872,17 +1883,17 @@ async function shortSet(env, ops) {
   for (const [f, k, v] of L) q.push(v == null ? env.DB.prepare("UPDATE docs SET data=json_remove(data,?), v=v+1, at=? WHERE col='shortskip' AND id='main'").bind("$." + f + '."' + k + '"', now) : env.DB.prepare("UPDATE docs SET data=json_set(data,?,json(?)), v=v+1, at=? WHERE col='shortskip' AND id='main'").bind("$." + f + '."' + k + '"', JSON.stringify(v), now));
   await env.DB.batch(q);
 }
-async function shortSave(env) { const t = Date.now(); SHORTC = null; const v = await shortData(env); await env.DB.prepare("INSERT OR REPLACE INTO meta (k,v) VALUES ('short_v',?)").bind(JSON.stringify({ t, v })).run(); return v; }
+async function shortSave(env) { const t = Date.now(); SHORTC = null; const w = await shortData(env), v = Object.assign({}, w); delete v.lf; await env.DB.prepare("INSERT OR REPLACE INTO meta (k,v) VALUES ('short_l',?)").bind(JSON.stringify({ t, m: w.lf })).run(); await env.DB.prepare("INSERT OR REPLACE INTO meta (k,v) VALUES ('short_v',?)").bind(JSON.stringify({ t, v })).run(); return v; }
 async function shortDrop(env) { SHORTC = null; await env.DB.prepare("INSERT OR REPLACE INTO meta (k,v) VALUES ('short_d',?)").bind(String(Date.now())).run(); }
 async function shortStored(env) { try { const rs = (await env.DB.prepare("SELECT k, v FROM meta WHERE k IN ('short_v','short_d')").all()).results || [], g = k => (rs.find(r => r.k === k) || {}).v, o = JSON.parse(g("short_v") || "null"); return o && o.t > (+g("short_d") || 0) ? o : null; } catch (e) { return null; } }
-async function shortTick(env) { const o = await shortStored(env); if (!o || Date.now() - o.t > 240000) await shortSave(env); }
+async function shortTick(env) { try { await jdStale(env); } catch (e) { } const o = await shortStored(env); if (!o || Date.now() - o.t > 240000) await shortSave(env); }
 async function shortData(env) {
   if (SHORTC && Date.now() - SHORTC.t < 180000) return SHORTC.v;
   const all = async (q, ...a) => (await env.DB.prepare(q).bind(...a).all()).results || [], now = Date.now(), m30 = now - 30 * 864e5;
   const one = async (col, id) => { const r = await env.DB.prepare("SELECT data FROM docs WHERE col=? AND id=?").bind(col, id).first(); try { return r ? JSON.parse(r.data) : {}; } catch (e) { return {}; } };
-  const st = (await one("stock", "main")).items || {}, pairs = (await one("stockq", "car")).pairs || [];
+  const stD = await one("stock", "main"), st = stD.items || {}, s1 = stD.s1 || {}, lf = {}, pairs = (await one("stockq", "car")).pairs || [];
   const sales = new Map(), fix = await carFix(env);
-  for (const l of await all("SELECT json_extract(j.value,'$[0]') c, json_extract(j.value,'$[2]') p, SUM(json_extract(j.value,'$[3]')) n, MAX(json_extract(d.data,'$.at')) t FROM docs d, json_each(d.data,'$.lines') j WHERE d.col>='posinv/2026-11-24' AND d.col<'posinv0' GROUP BY c, p, CAST(json_extract(d.data,'$.at')/600000 AS INTEGER)")) { const k = fix(l.c, l.p); if (!k) continue; let a = sales.get(k); if (!a) sales.set(k, a = []); a.push([+l.t, +l.n || 0]); }
+  for (const l of await all("SELECT json_extract(j.value,'$[0]') c, json_extract(j.value,'$[2]') p, SUM(json_extract(j.value,'$[3]')) n, MAX(json_extract(d.data,'$.at')) t FROM docs d, json_each(d.data,'$.lines') j WHERE d.col>='posinv/2026-11-24' AND d.col<'posinv0' GROUP BY c, p, json_extract(d.data,'$.at')")) { const k = fix(l.c, l.p); if (!k) continue; let a = sales.get(k); if (!a) sales.set(k, a = []); a.push([+l.t, +l.n || 0]); }
   for (const [c, t, q, p] of await slOld(env)) { const k = fix(c, p); let a = sales.get(k); if (!a) sales.set(k, a = []); a.push([t, q]); }
   const sold = (k, from) => (sales.get(k) || []).reduce((s, x) => x[0] > from ? s + x[1] : s, 0);
   const led = new Map(), seen = new Map(), ledAt = new Map();
@@ -1893,7 +1904,7 @@ async function shortData(env) {
   const has = new Map(), supR = new Map(), who1 = new Map(), setSup = (k, s, t) => { if (!k || !s || !sn.get(s)) return; let q0 = who1.get(k); if (!q0) who1.set(k, q0 = new Map()); if (t > (q0.get(sn.get(s)) || 0)) q0.set(sn.get(s), t); if (!nqQas(cfg, sn.get(s))) { const z = supR.get(k); if (!z || t > z[1]) supR.set(k, [s, t]); } let h = has.get(k); if (!h) has.set(k, h = new Set()); h.add(s); const o = sup.get(k); if (!o || t > o[1]) sup.set(k, [s, t]); };
   /* a received line saved without a barcode: the price request of the same invoice line knows it (only when it names exactly one piece barcode) */
   const byLine = new Map(); for (const r of await all("SELECT json_extract(d.data,'$.invId') i, json_extract(j.value,'$.line') ln, json_extract(j.value,'$.code') c, json_extract(j.value,'$.carton') car FROM docs d, json_each(d.data,'$.items') j WHERE d.col='slq' AND COALESCE(json_extract(d.data,'$.status'),'') NOT IN ('rejected','cancelled')")) { if (!r.c || !r.ln || r.car) continue; const key = r.i + "|" + (r.ln - 1); let z = byLine.get(key); if (!z) byLine.set(key, z = new Set()); z.add(String(r.c)); }
-  for (const r of await all("SELECT d.id, json_extract(j.value,'$.i') i, json_extract(j.value,'$.code') c, json_extract(j.value,'$.q') q, json_extract(j.value,'$.at') t FROM docs d, json_each(d.data,'$.rcLines') j WHERE d.col='ledger' AND COALESCE(json_extract(d.data,'$.deleted'),0) IN (0,'')")) { const z = byLine.get(r.id + "|" + r.i), k = nqNorm(r.c || (z && z.size === 1 ? [...z][0] : "")); if (!k) continue; let a = arr.get(k); if (!a) arr.set(k, a = []); a.push([+r.t || 0, +r.q || 0]); setSup(k, led.get(r.id), ledAt.get(r.id) || +r.t || 0); }
+  for (const r of await all("SELECT d.id, json_extract(j.value,'$.i') i, json_extract(j.value,'$.code') c, json_extract(j.value,'$.q') q, json_extract(j.value,'$.at') t FROM docs d, json_each(d.data,'$.rcLines') j WHERE d.col='ledger' AND COALESCE(json_extract(d.data,'$.deleted'),0) IN (0,'')")) { const z = byLine.get(r.id + "|" + r.i), k = nqNorm(r.c || (z && z.size === 1 ? [...z][0] : "")); if (!k) continue; let a = arr.get(k); if (!a) arr.set(k, a = []); a.push([+r.t || 0, +r.q || 0, ledAt.get(r.id) || +r.t || 0, !!((s1[r.id] || {}).c || {})[k]]); setSup(k, led.get(r.id), ledAt.get(r.id) || +r.t || 0); }
   for (const r of await all("SELECT json_extract(j.value,'$.code') c, json_extract(d.data,'$.invId') i, d.at t FROM docs d, json_each(d.data,'$.items') j WHERE d.col='slq'")) setSup(nqNorm(r.c), led.get(r.i), ledAt.get(r.i) || +r.t || 0);
   const adds = Object.values((await one("shortadd", "main")).m || {}), ords = (await one("shortord", "main")).m || {};
   const last = new Map(); for (const [id, t] of seen) { const n = sn.get(id); if (n && t > (last.get(n) || 0)) last.set(n, t); }
@@ -1942,6 +1953,8 @@ async function shortData(env) {
   const packU = new Map(); for (const [key, x] of Object.entries((await one("slpack", "main")).m || {})) { const c = nqNorm(key.slice(key.indexOf("|") + 1)); if (c && +(x || {}).u > 1) { const L = packU.get(c); const z = [+x.u, String(x.by || ""), +x.at || 0]; if (L) L.push(z); else packU.set(c, [z]); } }
   for (const L of packU.values()) L.sort((a, b) => b[2] - a[2]);
   const pkH = (await one("shortpk", "main")).m || {};
+  /* goods taken to the expiry warehouse before 29 Dec were taken off the jard row only, not off the shelf stock */
+  const xadj = new Map(); for (const x of await all("SELECT id, json_extract(data,'$.xadj') x FROM docs WHERE col LIKE 'jardc/%' AND instr(data,'\"xadj\"')>0")) { try { const L = JSON.parse(x.x); if (Array.isArray(L)) xadj.set(nqNorm(x.id), L); } catch (e) { } }
   const keys = new Set([...Object.keys(st), ...sales.keys()]);
   for (const k of keys) {
     if (car.has(k)) continue; const nm = names.get(k); if (!nm) continue;
@@ -1950,13 +1963,16 @@ async function shortData(env) {
     /* owner 28 Dec («اللي ما جردت لا تتعرض لها»): shortages only for items the jard (or a shelf check here) has counted */
     if (!v || v.qty == null || !(v.jd || v.src === "jard" || v.src === "chk")) continue;
     const sid = (sup.get(k) || [""])[0], sname = sn.get(sid) || "";
-    let left = null, state = "nc", by = "", at = 0;
+    let left = null, state = "nc", by = "", at = 0, aS = 0, sS = 0, xS = 0;
     if (v && v.qty != null) {
       at = +v.at || 0; by = String(v.by || "");
-      left = (+v.qty || 0) + (arr.get(k) || []).reduce((s, x) => x[0] > at ? s + x[1] : s, 0) - out(at);
+      /* 29 Dec: a received line counts only when its invoice came after the count and was not already added to the stock by the invoice reading (it was counted twice) */
+      aS = (arr.get(k) || []).reduce((s, x) => x[0] > at && x[2] > at && !x[3] ? s + x[1] : s, 0); sS = out(at); xS = (xadj.get(k) || []).reduce((s, x) => x.at > at && !x.s ? s + (+x.d || 0) : s, 0);
+      left = (+v.qty || 0) + aS - sS + xS;
       left = Math.round(left * 100) / 100; state = left < 0 ? "neg" : "ok";
     }
     if (state === "neg" && mine.some(doubt)) continue;
+    lf[k] = [left, +v.qty || 0, at, String(v.src || ""), aS, sS, xS];
     const chk = !!(v && v.src === "chk" && now - at < 3 * 864e5);
     const sl = [...new Set([...(has.get(k) || [])].map(i => sn.get(i)).filter(Boolean))], o = ords[k], sent = o && now - o.at < 5 * 864e5 && !(arr.get(k) || []).some(x => x[0] > o.at) ? { s: nqSame(o.s), q: o.q, at: o.at } : null;
     const iname = String((v && v.name) || nm[1]), W = whoOf(k, iname), lp = W.lp || null, g = W.g || "";
@@ -1980,7 +1996,7 @@ async function shortData(env) {
   /* the rep of every counted item (not only the short ones), so the stock screen shows the same link */
   const rl = {}; for (const k of Object.keys(st)) { if (car.has(k)) continue; const W = whoOf(k, String((st[k] || {}).name || (names.get(k) || [])[1] || "")), n = W.r || W.q; if (n) rl[k] = [n, W.lp && W.lp.s === n ? W.lp.at : 0]; }
   const all_ = [...new Set([...sup.values()].map(x => sn.get(x[0])).filter(Boolean))].sort();
-  const v = { items, idle, adds, off, rl, last: Object.fromEntries(last), qreps: all_.filter(n => nqQas(cfg, n)), reps: all_.filter(n => !nqQas(cfg, n)) }; SHORTC = { t: Date.now(), v }; return v;
+  const v = { lf, items, idle, adds, off, rl, last: Object.fromEntries(last), qreps: all_.filter(n => nqQas(cfg, n)), reps: all_.filter(n => !nqQas(cfg, n)) }; SHORTC = { t: Date.now(), v }; return v;
 }
 async function expFresh(env, codes) {
   const list = codes.map(x => String(x || "")).filter(Boolean), out = {};
@@ -2692,11 +2708,66 @@ async function xpSupFind(env, code, name, invId) {
   if (best.ids.length > 1) { let top = null; for (const id of best.ids) { const c = await env.DB.prepare("SELECT COUNT(*) n FROM docs WHERE col='ledger' AND json_extract(data,'$.type')='invoice' AND json_extract(data,'$.supplierId')=?").bind(id).first(); const n = c ? +c.n : 0; if (!top || n > top.n) top = { id, n }; } return { id: top.id, src: "name" }; }
   return { id: best.ids[0], src: "name" };
 }
+/* owner 29 Dec («أحاسب العمال ليش نقص من الرف»): the counter never sees the system number; a count that differs is asked for again (without saying more or less), then saved with a reason, and the difference waits for the owner in «فروقات الجرد» (col jddiff). The shelf number itself is updated at once */
+const jdR = x => Math.round((+x || 0) * 1000) / 1000;
+async function jdLeft(env, k) {
+  const row = await env.DB.prepare("SELECT json_extract(data,?) x FROM docs WHERE col='stock' AND id='main'").bind('$.items."' + k + '"').first(); let v = null; try { v = row && row.x ? JSON.parse(row.x) : null; } catch (e) { }
+  if (!v || v.qty == null || !(v.jd || v.src === "jard" || v.src === "chk")) return null;
+  const rd = async () => { try { return JSON.parse((await env.DB.prepare("SELECT v FROM meta WHERE k='short_l'").first() || {}).v || "null"); } catch (e) { return null; } };
+  let s = await rd(); if (!s || Date.now() - s.t > 9e5) { await shortSave(env); s = await rd(); } if (!s) return null;
+  const L = s.m[k], at = +v.at || 0, live = !!L && L[2] === at; if (!live && !(at > s.t)) return null;
+  const from = live ? s.t : at, fix = await carFix(env), cr = await env.DB.prepare("SELECT data FROM docs WHERE col='stockq' AND id='car'").first(); let prs = []; try { prs = (JSON.parse(cr.data).pairs || []).filter(p => nqNorm(p.pc) === k && +p.n > 0); } catch (e) { }
+  const al = (v.alias || []).map(nqNorm); let sold = 0;
+  for (const r of (await env.DB.prepare("SELECT v, json_extract(data,'$.at','$.lines') x FROM docs WHERE col>=? AND col<'posinv0' AND (at>? OR json_extract(data,'$.at')>?)").bind("posinv/" + posDay(Math.max(at, Date.now() - 2 * 864e5)), from, from).all()).results || []) {
+    let z; try { z = JSON.parse(r.x); } catch (e) { continue; } const t = +z[0] || 0; if (!(t > at) || (live && !(t > s.t || +r.v === 1)) || !Array.isArray(z[1])) continue;
+    for (const l of z[1]) { const c = fix(l[0], l[2]), q = +l[3] || 0; if (c === k || al.includes(c)) sold += q; else { const p = prs.find(y => nqNorm(y.cc) === c); if (p) sold += q * carSn(p); } }
+  }
+  let arr = 0; if (live) for (const r of (await env.DB.prepare("SELECT json_extract(j.value,'$.q') q FROM docs d, json_each(d.data,'$.rcLines') j WHERE d.col='ledger' AND d.at>? AND json_extract(d.data,'$.at')>? AND COALESCE(json_extract(d.data,'$.deleted'),0) IN (0,'') AND json_extract(j.value,'$.at')>? AND ltrim(json_extract(j.value,'$.code'),'0')=?").bind(s.t, at, s.t, k).all()).results || []) arr += +r.q || 0;
+  const left = live ? L[0] + ((+v.qty || 0) - L[1]) + arr - sold : (+v.qty || 0) - sold;
+  return { left: jdR(left), base: { q: +v.qty || 0, at, src: String(v.src || ""), by: String(v.by || "").replace(/^(الجرد|مجرود) \((.*)\)$/, "$2"), arr: jdR((live ? L[4] : 0) + arr), sold: jdR((live ? L[5] : 0) + sold), adj: live ? jdR(L[6]) : 0 } };
+}
+const jdOpen = async (env, k) => { const r = await env.DB.prepare("SELECT id, data FROM docs WHERE col='jddiff' AND json_extract(data,'$.k')=? AND json_extract(data,'$.st') IN ('open','re') ORDER BY at DESC LIMIT 1").bind(k).first(); return r ? Object.assign(JSON.parse(r.data), { id: r.id }) : null; };
+const jdPut = async (env, d) => { const id = d.id, x = Object.assign({}, d); delete x.id; await writeDoc(env, "jddiff", id, x); return id; };
+async function jdPrice(env, k) { try { for (const [c, w] of (await posCat(env)).by) if (nqNorm(c) === k) return +w[2] || 0; } catch (e) { } return 0; }
+/* {} = nothing to compare with or the count agrees · {again} = count once more · {id} = saved as a difference, a reason is wanted. direct: the number is already final (an old screen or an invoice form) */
+async function jdGate(env, o) {
+  const k = jdKey(o.code), L = await jdLeft(env, k); if (!L) return {};
+  const now = Date.now(), T = jdR(o.T), op = await jdOpen(env, k), sys = jdR(L.left + (op && !op.inc ? op.sys - op.got : 0)), d = jdR(T - sys);
+  const tr = await env.DB.prepare("SELECT data FROM docs WHERE col='jdtry' AND id=?").bind(k).first(); let t = null; try { t = tr ? JSON.parse(tr.data) : null; } catch (e) { }
+  const drop = async () => { if (t) await env.DB.prepare("DELETE FROM docs WHERE col='jdtry' AND id=?").bind(k).run(); };
+  if (Math.abs(d) <= 0.001) { await drop(); if (op) await jdPut(env, Object.assign(op, { hist: (op.hist || []).concat({ got: op.got, d: op.d, by: op.by, at: op.at, why: op.why || "" }).slice(-20), got: T, d: 0, st: "match", by: o.who, at: now, endAt: now })); return {}; }
+  if (!o.direct && !(t && t.by === o.who && now - t.at < 6 * 36e5 && !(o.cid && t.cid === o.cid))) { await writeDoc(env, "jdtry", k, { k, code: o.code, name: o.name, q: T, sys, base: L.base, by: o.who, at: now, cid: o.cid || "" }); return { again: 1 }; }
+  await drop();
+  const p = await jdPrice(env, k), rec = { k, code: o.code, name: o.name, sys, got: T, d, p, val: r2(Math.abs(d) * p), base: op && !op.inc ? op.base : L.base, first: t && t.q !== T ? t.q : null, by: o.who, unv: o.unv ? 1 : 0, at: now, why: String(o.why || ""), st: "open", src: o.src };
+  if (op) { rec.hist = (op.hist || []).concat({ got: op.got, d: op.d, by: op.by, at: op.at, why: op.why || "" }).slice(-20); rec.at0 = op.at0 || op.at; rec.id = op.id; } else rec.id = "dd" + now.toString(36) + "-" + k;
+  return { id: await jdPut(env, rec) };
+}
+async function jdOwn(env, code, q) { const k = jdKey(code), op = await jdOpen(env, k); if (op) await jdPut(env, Object.assign(op, { st: "own", own: jdR(q), endAt: Date.now() })); }
+/* a first count that differed and was never finished still reaches the owner */
+async function jdStale(env) { const now = Date.now(); for (const r of (await env.DB.prepare("SELECT id, data FROM docs WHERE col='jdtry' AND at<?").bind(now - 18e5).all()).results || []) { const t = JSON.parse(r.data), op = await jdOpen(env, r.id); if (!op) { const p = await jdPrice(env, r.id), d = jdR(t.q - t.sys); await jdPut(env, { id: "dd" + now.toString(36) + "-" + r.id, k: r.id, code: t.code, name: t.name, sys: t.sys, got: t.q, d, p, val: r2(Math.abs(d) * p), base: t.base, by: t.by, at: t.at, why: "", inc: 1, st: "open" }); } await env.DB.prepare("DELETE FROM docs WHERE col='jdtry' AND id=?").bind(r.id).run(); } }
+async function jdTodo(env, who) { return ((await env.DB.prepare("SELECT id, data FROM docs WHERE col='jddiff' AND json_extract(data,'$.st') IN ('open','re') ORDER BY at DESC LIMIT 300").all()).results || []).map(r => Object.assign(JSON.parse(r.data), { id: r.id })).filter(x => x.st === "re" || (!x.why && !x.inc && x.by === who)).map(x => ({ id: x.id, code: x.code, name: x.name, t: x.st === "re" ? "re" : "why" })); }
+async function jdOwnerApi(env, req, me, p) {
+  if (!me.owner) return json({ ok: false }, 403); const now = Date.now();
+  if (req.method === "POST") {
+    const o = await req.json().catch(() => ({})), id = String(o.id || "").slice(0, 60), act = String(o.act || ""), r = await env.DB.prepare("SELECT data FROM docs WHERE col='jddiff' AND id=?").bind(id).first(); if (!r) return json({ ok: false, err: "none" }, 404);
+    const d = Object.assign(JSON.parse(r.data), { id });
+    if (act === "ok") { d.st = "ok"; d.endAt = now; } else if (act === "re") { d.st = "re"; d.reAt = now; }
+    else if (act === "charge") { const emp = String(o.emp || "").trim(); if (!(d.d < 0) || !EXPEMPS.includes(emp)) return json({ ok: false, err: "emp" }, 400); d.st = "charge"; d.emp = emp; d.endAt = now; }
+    else if (act === "open") { const n = await jdOpen(env, d.k); if (n && n.id !== id) return json({ ok: false, err: "newer" }, 409); d.st = "open"; delete d.emp; delete d.endAt; } else return json({ ok: false }, 400);
+    await jdPut(env, d); return json({ ok: true });
+  }
+  const L = ((await env.DB.prepare("SELECT id, data FROM docs WHERE col='jddiff' ORDER BY at DESC LIMIT 2000").all()).results || []).map(r => Object.assign(JSON.parse(r.data), { id: r.id })), m0 = Date.parse(posDay(now).slice(0, 7) + "-01T00:00:00+03:00"), M = L.filter(x => x.at >= m0 && !x.inc && x.st !== "match" && x.st !== "own"), sum = f => jdR(M.filter(f).reduce((s, x) => s + Math.abs(x.d), 0));
+  const sh = ((await env.DB.prepare("SELECT json_extract(data,'$.u') u, json_extract(data,'$.openAt') a, COALESCE(json_extract(data,'$.closeAt'),json_extract(data,'$.closedAt')) z, json_extract(data,'$.st') st FROM docs WHERE col='posshift' ORDER BY at DESC LIMIT 400").all()).results || []);
+  const opn = L.filter(x => x.st === "open"); for (const x of opn) { const n = {}; for (const s of sh) if (s.u && (+s.z || s.st === "open") && +s.a < x.at && (+s.z || now) > ((x.base || {}).at || x.at)) { const w = String(s.u).replace(/\s+(مبيعات|توصيل)$/, "").trim(); n[w] = (n[w] || 0) + 1; } x.duty = Object.entries(n).sort((a, b) => b[1] - a[1]); }
+  return json({ ok: true, emps: EXPEMPS, open: opn, re: L.filter(x => x.st === "re"), done: L.filter(x => !["open", "re"].includes(x.st)).sort((a, b) => (b.endAt || 0) - (a.endAt || 0)).slice(0, 60), less: sum(x => x.d < 0), more: sum(x => x.d > 0), chg: EXPEMPS.map(e => { const c = M.filter(x => x.st === "charge" && x.emp === e); return [e, c.length, r2(c.reduce((s, x) => s + (x.val || 0), 0))]; }).filter(c => c[1]) });
+}
 async function xpAdj(env, code, delta, who, ref) {
   const cur = await jdCur(env); if (!cur) return { ok: false, why: "nojard" };
   const r = await env.DB.prepare("SELECT data FROM docs WHERE col=? AND id=?").bind("jardc/" + cur.id, code).first(); if (!r) return { ok: false, why: "nocount" };
   const x = JSON.parse(r.data), q0 = +x.q || 0, q1 = Math.max(0, Math.round((q0 + delta) * 1000) / 1000), eff = Math.round((q1 - q0) * 1000) / 1000;
   x.q = q1; x.xadj = (Array.isArray(x.xadj) ? x.xadj : []).concat([{ at: Date.now(), d: eff, ref, by: who }]).slice(-30);
+  const k = jdKey(code), now = Date.now(), up = await env.DB.prepare("UPDATE docs SET data=json_set(data,?,ROUND(json_extract(data,?)+?,3),'$.at',?), at=?, v=v+1 WHERE col='stock' AND id='main' AND json_extract(data,?) IS NOT NULL").bind('$.items."' + k + '".qty', '$.items."' + k + '".qty', delta, now, now, '$.items."' + k + '".qty').run();
+  if (up && up.meta && up.meta.changes) x.xadj[x.xadj.length - 1].s = 1;
   await writeDoc(env, "jardc/" + cur.id, code, x);
   return { ok: true, q0, q1, eff, sess: cur.id };
 }
@@ -2731,7 +2802,7 @@ async function jdHasPh(env, code, name) {
 async function posJardApi(env, req, me, p, q) {
   if (!p.startsWith("/api/pos/jard")) return null;
   const c = await posCat(env), total = c.by.size;
-  if (p === "/api/pos/jard/ph") { const code = String(q.get("code") || "").trim().slice(0, 40), w = c.by.get(code), nm = w ? String(w[1] || "") : String(q.get("name") || ""); let cnt = null; try { const cj = await jdCur(env); if (cj && code) { const ex = await env.DB.prepare("SELECT data FROM docs WHERE col=? AND id=?").bind("jardc/" + cj.id, code).first(); if (ex) { const r0 = JSON.parse(ex.data); if (r0 && r0.at) { cnt = { q: +r0.q || 0, at: +r0.at, by: Object.keys(r0.by || {}).slice(0, 3), fresh: Date.now() - (+r0.at) <= 8 * 3600e3, sold: 0 }; try { cnt.sold = await jdSold(env, code, +r0.at); } catch (e) { } } } } } catch (e) { } return json({ ok: true, has: await jdHasPh(env, code, nm), cnt, car: await jdCarOf(env, c, code) }); }
+  if (p === "/api/pos/jard/ph") { const code = String(q.get("code") || "").trim().slice(0, 40), w = c.by.get(code), nm = w ? String(w[1] || "") : String(q.get("name") || ""); let cnt = null; try { const cj = await jdCur(env); if (cj && code) { const ex = await env.DB.prepare("SELECT data FROM docs WHERE col=? AND id=?").bind("jardc/" + cj.id, code).first(); if (ex) { const r0 = JSON.parse(ex.data); if (r0 && r0.at) { const fr = Date.now() - (+r0.at) <= 8 * 3600e3; if (!me.owner) cnt = { hide: 1, fresh: fr && r0.u === (me.name || me.email) }; else { cnt = { q: +r0.q || 0, at: +r0.at, by: Object.keys(r0.by || {}).slice(0, 3), fresh: fr, sold: 0 }; try { cnt.sold = await jdSold(env, code, +r0.at); } catch (e) { } } } } } } catch (e) { } return json({ ok: true, has: await jdHasPh(env, code, nm), cnt, car: await jdCarOf(env, c, code) }); }
   /* owner 9 Dec: «يجرد بالحبة ويحط باركود الجملة» — while counting a piece item the cashier scans its wholesale barcode and says how many pieces it holds; a sale of that barcode then takes that many pieces off (pairs in stockq/car) */
   /* owner 9 Dec: a wholesale barcode whose piece item is not registered is not added by the cashier — it goes to the owner (alerts) to decide */
   if (p === "/api/pos/jard/carreq" && req.method === "POST") {
@@ -2779,15 +2850,23 @@ async function posJardApi(env, req, me, p, q) {
     const cur = await jdCur(env); if (!cur) return json({ ok: true, cur: null, total });
     const R = await jdRows(env, cur.id), us = {}; for (const x of R) for (const u in (x.by || {})) us[u] = (us[u] || 0) + 1;
     /* owner 29 Nov: the cashier sees everything he counted, not the last 12 */ /* owner 29 Nov: «الترتيب على حسب الجرد» — both lists follow the order the items were counted in (owner's choice: last counted on top), not the last edit */ const jdT0 = x => { if (+x.at0 > 0) return +x.at0; try { const c = x.cids && x.cids[0]; if (c && c.length > 8) { const t = parseInt(String(c).slice(0, -6), 36); if (t > 1.6e12 && t <= (+x.at || 9e15)) return t; } } catch (e) { } return +x.at || 0; };
-    /* owner 9 Dec: «آخر ما جرد بالترتيب» — an item he counted or corrected goes to the top of his list so he can check it */ const mine = R.filter(x => x.u === (me.name || me.email)).sort((a, b) => (+b.at || 0) - (+a.at || 0)).slice(0, 1500).map(x => { const y = Object.assign({}, x); delete y.cids; delete y.prev; if (y.nw && !(+y.p > 0)) { const w0 = c.by.get(String(y.code)); if (w0) y.p = +w0[2] || 0.01; } return y; });
+    /* owner 9 Dec: «آخر ما جرد بالترتيب» — an item he counted or corrected goes to the top of his list so he can check it */ const mine = R.filter(x => x.u === (me.name || me.email)).sort((a, b) => (+b.at || 0) - (+a.at || 0)).slice(0, 1500).map(x => { const y = Object.assign({}, x); delete y.cids; delete y.prev; if (y.nw && !(+y.p > 0)) { const w0 = c.by.get(String(y.code)); if (w0) y.p = +w0[2] || 0.01; } if (!me.owner) { delete y.xadj; if (Date.now() - (+y.at || 0) > 8 * 3600e3) y.q = null; } return y; });
     /* owner 29 Nov: a new (unregistered) item carries its sale price; the ones added before without a price are listed in red until priced */
     const nopA = R.filter(x => x.nw && !(+x.p > 0) && !c.by.get(String(x.code))).sort((a, b) => jdT0(b) - jdT0(a));
-    return json({ ok: true, cur, total, n: R.filter(x => !x.nw).length, nw: R.filter(x => x.nw).length, us, mine, nop: nopA.slice(0, 60), nopN: nopA.length });
+    return json({ ok: true, cur, total, n: R.filter(x => !x.nw).length, nw: R.filter(x => x.nw).length, us, todo: me.owner ? [] : await jdTodo(env, me.name || me.email), mine, nop: nopA.slice(0, 60), nopN: nopA.length });
+  }
+  if (p === "/api/pos/jard/why" && req.method === "POST") {
+    if (me.viewAs) return json({ ok: false, err: "view" }, 403);
+    const o = await req.json().catch(() => ({})), id = String(o.id || "").slice(0, 60), why = String(o.why || "").trim().slice(0, 80), r = await env.DB.prepare("SELECT data FROM docs WHERE col='jddiff' AND id=?").bind(id).first(); if (!r || why.length < 2) return json({ ok: false, err: "none" }, 400);
+    const d = JSON.parse(r.data); if (d.why || d.st !== "open") return json({ ok: true }); if (d.by !== (me.name || me.email) && !me.owner) return json({ ok: false, err: "who" }, 403);
+    d.why = why; d.whyAt = Date.now(); await writeDoc(env, "jddiff", id, d); return json({ ok: true });
   }
   if (p === "/api/pos/jard/count" && req.method === "POST") {
     const o = await req.json().catch(() => ({})), code = String(o.code || "").trim().slice(0, 40), qv = Math.round((+o.q || 0) * 1000) / 1000;
     if (!code || !isFinite(qv) || Math.abs(qv) >= 1e6 || (!o.set && qv === 0)) return json({ ok: false, err: "num" });
-    let cur = await jdCur(env), now = Date.now(), un = me.name || me.email;
+    if (me.viewAs) return json({ ok: false, err: "view" }, 403);
+    let cur = await jdCur(env), now = Date.now(), un = me.name || me.email, unv = 0;
+    if (me.led && !me.owner) { if (o.pw) { const x = await expWho(env, o); if (!x.ok) return json({ ok: false, err: "who" }); un = x.emp; } else unv = 1; }
     if (!cur) { const id = "j" + now.toString(36); cur = { st: "open", at: now, by: un, day: posDay(now) }; await writeDoc(env, "jard", id, cur); cur.id = id; }
     const w = c.by.get(code), nm = String(o.name || "").replace(/\s+/g, " ").trim().slice(0, 120);
     if (!w && !nm) return json({ ok: false, err: "name" });
@@ -2795,6 +2874,9 @@ async function posJardApi(env, req, me, p, q) {
     const ex = await env.DB.prepare("SELECT data FROM docs WHERE col=? AND id=?").bind("jardc/" + cur.id, code).first();
     const row = ex ? JSON.parse(ex.data) : { code, name: w ? String(w[1] || "") : nm, q: 0, by: {}, at0: now };
     const cid = String(o.cid || "").slice(0, 40); if (cid && Array.isArray(row.cids) && row.cids.includes(cid)) return json({ ok: true, row, jid: cur.id, dup: true });
+    let gt = {}; if (w && !me.owner) { const fresh = ex && now - (+row.at || 0) <= 8 * 3600e3; let T = qv; if (!o.set && fresh) { let sb = 0; try { sb = await jdSold(env, code, +row.at || 0); } catch (e) { } T = (+row.q || 0) - sb + qv; } T = Math.max(0, T); gt = await jdGate(env, { code, name: String(row.rn || row.name || w[1] || ""), T, who: un, cid: String(o.cid || ""), unv, src: me.led ? "الجرد" : "نقاط البيع" }); if (gt.again) return json({ ok: false, err: "again" }); }
+    if (ex && !o.set && !o.addr && !me.owner && now - (+row.at || 0) <= 8 * 3600e3) o.addr = 1;
+    if (ex && o.set) row.prev = (row.prev || []).concat({ q: row.q, at: row.at, by: Object.assign({}, row.by || {}), u: row.u }).slice(-5);
     if (ex && o.addr && !o.set) { let sb = 0; try { sb = await jdSold(env, code, +row.at || 0); } catch (e) { } row.prev = (row.prev || []).concat({ q: row.q, at: row.at, by: Object.assign({}, row.by || {}), sold: sb }).slice(-5); row.q = Math.max(0, Math.round(((+row.q || 0) - sb) * 1000) / 1000); }
     if (ex && !o.set && !o.addr && now - (+row.at || 0) > 8 * 3600e3) { row.prev = (row.prev || []).concat({ q: row.q, at: row.at, by: row.by }).slice(-5); row.q = 0; row.by = {}; }
     if (!w) { row.nw = 1; if (nm) row.name = nm; const pp = Math.round((+o.p || 0) * 100) / 100; if (pp > 0 && pp < 1e5) { row.p = pp; row.pBy = un; row.pAt = now; } if (!(+row.p > 0)) return json({ ok: false, err: "price" });
@@ -2812,7 +2894,8 @@ async function posJardApi(env, req, me, p, q) {
       st.items = st.items || {}; const sk = jdKey(code); st.items[sk] = Object.assign({}, st.items[sk] || {}, { qty: row.q, at: now, by: "الجرد (" + un + ")", name: row.rn || row.name, src: "jard", jd: 1, pend: false }); st.at = now; await writeDoc(env, "stock", "main", st);
       if (row.rn) { const nr = await env.DB.prepare("SELECT data FROM docs WHERE col='posnm' AND id='main'").first(); let no = { m: {} }; try { if (nr) no = JSON.parse(nr.data); } catch (e) { } no.m = no.m || {}; no.m[code] = row.rn; no.at = now; await writeDoc(env, "posnm", "main", no); }
     }
-    return json({ ok: true, row, jid: cur.id });
+    if (me.owner) { try { await jdOwn(env, code, row.q); } catch (e) { } }
+    return json(Object.assign({ ok: true, row, jid: cur.id }, gt.id ? { why: gt.id } : {}));
   }
   if (!me.owner) return json({ ok: false }, 403);
   if (p === "/api/pos/jard/rep") {
@@ -2843,7 +2926,9 @@ async function posJardApi(env, req, me, p, q) {
 /* owner 24 Nov: the stocktake is done from the ledger (cashier tab), the owner follows it on his home screen */
 async function jardLedger(env, req, me, p, q) {
   const who = String(q.get("who") || "").replace(/\s+/g, " ").trim().slice(0, 40);
-  const m2 = Object.assign({}, me, { name: who || me.name || me.email });
+  const m2 = Object.assign({}, me, { name: who || me.name || me.email, led: 1 });
+  if (p === "/api/jard/todo") return json({ ok: true, n: me.owner ? ((await env.DB.prepare("SELECT COUNT(*) n FROM docs WHERE col='jddiff' AND json_extract(data,'$.st')='open'").first()) || {}).n || 0 : (await jdTodo(env, m2.name)).length });
+  if (p === "/api/jard/diffs" || p === "/api/jard/diff") return jdOwnerApi(env, req, me, p);
   if (p === "/api/jard/read" && req.method === "POST") {
     /* owner 24 Nov: the phone camera could not read barcodes — read the digits printed under the barcode from a photo */
     const o = await req.json().catch(() => ({})), b64 = String(o.b64 || ""); if (b64.length < 200 || b64.length > 6e6) return json({ ok: false, err: "img" });
@@ -3622,9 +3707,9 @@ export default {
       if (p === "/api/short" && req.method === "GET") {
         if (!me) return json({ ok: false, err: "auth" }, 401);
         /* the items left out of the next order are shared by every phone, so they are read fresh and not from the stored copy */
-        const sk = await shortSkip(env), o = await shortStored(env);
-        if (o && Date.now() - o.t < 36e5) { if (Date.now() - o.t > 420000) ctx.waitUntil(shortSave(env)); return json(Object.assign({ ok: true }, o.v, sk)); }
-        return json(Object.assign({ ok: true }, await shortSave(env), sk));
+        const sk = await shortSkip(env), o = await shortStored(env), hid = v => me.owner && !me.viewAs ? v : Object.assign({}, v, { items: v.items.map(x => Object.assign({}, x, { left: null, days: null, hid: 1 })) });
+        if (o && Date.now() - o.t < 36e5) { if (Date.now() - o.t > 420000) ctx.waitUntil(shortSave(env)); return json(Object.assign({ ok: true }, hid(o.v), sk)); }
+        return json(Object.assign({ ok: true }, hid(await shortSave(env)), sk));
       }
       /* owner 29 Dec («ليش ما يكون بالجميع»): one item ticked or unticked, seen by all */
       if (p === "/api/short/skip" && req.method === "POST") {
@@ -3688,15 +3773,15 @@ export default {
         const o = await req.json().catch(() => ({})), now = Date.now(), qty = Math.round((+o.qty) * 1000) / 1000, k = nqNorm(o.code);
         if (!k || k.length > 20 || !(qty >= 0) || qty > 100000 || String(o.qty).trim() === "") return json({ ok: false, err: "qty" }, 400);
         let who = "المالك"; if (!me.owner) { const x = await expWho(env, o); if (!x.ok) return json({ ok: false, err: x.err }, 403); who = x.emp; }
-        const it = (await shortData(env)).items.find(x => nqNorm(x.c) === k); if (!it) return json({ ok: false, err: "none" }, 404);
-        const differs = it.left != null && Math.abs(qty - it.left) > 0.001, why = String(o.why || "").trim().slice(0, 80);
-        if (differs && !why) return json({ ok: false, err: "why" }, 400);
         const row = await env.DB.prepare("SELECT json_extract(data,?) x FROM docs WHERE col='stock' AND id='main'").bind('$.items."' + k + '"').first();
         let old = {}; try { if (row && row.x) old = JSON.parse(row.x); } catch (e) { }
-        const rec = Object.assign({}, old, { qty, at: now, by: "مجرود (" + who + ")", name: old.name || it.n, src: "chk", pend: false });
+        let w = null; for (const [c, z] of (await posCat(env)).by) if (nqNorm(c) === k) { w = z; break; } if (!w && !old.name) return json({ ok: false, err: "none" }, 404);
+        const code = String(w ? w[0] : o.code), name = old.name || String(w[1] || ""); let gt = {};
+        if (me.owner) await jdOwn(env, code, qty); else { gt = await jdGate(env, { code, name, T: qty, who, cid: String(o.cid || ""), src: o.sk ? "المخزون" : "النواقص" }); if (gt.again) return json({ ok: false, err: "again" }); }
+        const rec = Object.assign({}, old, { qty, at: now, by: "مجرود (" + who + ")", name, src: "chk", jd: 1, pend: false });
         await env.DB.prepare("UPDATE docs SET data=json_set(data,?,json(?),'$.at',?), at=?, v=v+1 WHERE col='stock' AND id='main'").bind('$.items."' + k + '"', JSON.stringify(rec), now, now).run();
-        await writeDoc(env, "shortchk", "sc" + now.toString(36) + "-" + k, { code: it.c, name: it.n, before: it.left, after: qty, why: it.st === "nc" ? "ما كان مجرود" : (differs ? why : "مطابق"), by: who, at: now });
-        await shortDrop(env); return json({ ok: true, by: who });
+        try { const cj = await jdCur(env), er = cj && await env.DB.prepare("SELECT data FROM docs WHERE col=? AND id=?").bind("jardc/" + cj.id, code).first(); if (er) { const y = JSON.parse(er.data); y.prev = (y.prev || []).concat({ q: y.q, at: y.at, by: y.by, u: y.u }).slice(-5); y.q = qty; y.u = who; y.at = now; await writeDoc(env, "jardc/" + cj.id, code, y); } } catch (e) { }
+        await shortDrop(env); return json(Object.assign({ ok: true, by: who, rec }, gt.id ? { why: gt.id } : {}));
       }
       if (p === "/api/exp/costs" && req.method === "POST") {
         if (!me) return json({ ok: false }, 401);

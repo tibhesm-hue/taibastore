@@ -344,6 +344,56 @@
     /* owner 3 Dec («الجرد ليش تحط الشاشة كاملة»): عند المالك تبقى مربعات الأقسام فوق والجرد تحتها مثل باقي الأيقونات */
     try { if (document.body.classList.contains("sxOwn")) { var sv = document.getElementById("sxV"); if (sv && sv.parentNode) { var anc = document.getElementById("sxX"); if (!(anc && anc.parentNode === sv.parentNode)) anc = sv; if (v.previousElementSibling !== anc || v.parentNode !== anc.parentNode) anc.after(v); } } } catch (e) { }
     return v; }
+  /* owner 29 Dec («أبي أحاسب العمال ليش نقص من الرف»): the counter never sees the system number; a count that differs is asked for twice, then a reason; the owner decides in «فروقات الجرد» */
+  var JDW = ["انكسر أو تلف", "انسحب إكسبير", "دخل بضاعة ما تسجلت", "الجرد الأول غلط", "ما أدري"], JDD = { d: null, at: 0, busy: false, chg: "", all: false, n: 0, nAt: 0 };
+  function jdOwn() { return typeof S !== "undefined" && !!S.owner; }
+  window.jdWhyHTML = function (id, name) { return '<div data-jdwid="' + esc(id) + '" style="margin-top:10px;padding:12px;border:2px solid #b45309!important;border-radius:14px;background:#fff"><b style="font-size:17px">ليش فيه فرق؟</b>' + (name ? '<div class="small muted" style="margin-top:2px">' + esc(name) + "</div>" : "") + "<div>" + JDW.map(function (w) { return '<button type="button" class="btn sm ghost" data-jdw="' + esc(w) + '" style="margin:6px 0 0 6px;padding:10px 12px">' + w + "</button>"; }).join("") + '</div><div class="small" data-jdwe style="color:#b91c1c;margin-top:4px"></div></div>'; };
+  window.JD_AGAIN = "العدد ما يطابق النظام. عدّ الرف مرة ثانية وتأكد";
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-jdw]"); if (!b) return; e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+    var w = b.closest("[data-jdwid]"), id = w.getAttribute("data-jdwid"), X = (typeof S !== "undefined" && S.xId) || {}, B = w.querySelectorAll("button"), er = w.querySelector("[data-jdwe]"); B.forEach(function (x) { x.disabled = true; }); b.classList.remove("ghost");
+    fetch(jcQ("/api/jard/why"), { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: id, why: b.getAttribute("data-jdw"), emp: X.emp }) }).then(function (r) { return r.json(); }).then(function (j) { if (!j || !j.ok) throw 0; w.remove(); JDD.nAt = 0; window.dispatchEvent(new CustomEvent("jdwhy", { detail: id })); }).catch(function () { B.forEach(function (x) { x.disabled = false; }); b.classList.add("ghost"); er.textContent = "ما انحفظ، جرّب مرة ثانية"; });
+  }, true);
+  function jddDay(t) { var d = new Date(+t + 108e5); return d.getUTCDate() + "/" + (d.getUTCMonth() + 1); }
+  function jddTm(t) { var d = new Date(+t + 108e5), h = d.getUTCHours(); return jddDay(t) + " الساعة " + (h % 12 || 12) + ":" + String(d.getUTCMinutes()).padStart(2, "0") + (h < 12 ? " ص" : " م"); }
+  function jddN(v) { return Math.round(v * 1000) / 1000; }
+  function jddCell(l, v, c) { return '<div style="flex:1 1 0;min-width:0;text-align:center;background:#f6f5f1;border-radius:10px;padding:6px 2px"><div class="small muted">' + l + '</div><div style="font-weight:800;font-size:16px;color:' + (c || "#222") + '">' + v + "</div></div>"; }
+  function jddBase(b) { if (!b || !b.at) return ""; var inv = b.src === "auto" || b.src === "x"; return (inv ? "المسجّل بعد آخر فاتورة " : "جرد ") + b.q + " يوم " + jddDay(b.at) + (!inv && b.by ? " (" + esc(b.by) + ")" : "") + (b.arr ? "، دخل " + b.arr : "") + (b.adj ? "، " + (b.adj < 0 ? "انسحب " + -b.adj : "رجع " + b.adj) : "") + "، بيع " + b.sold; }
+  function jddRow(x) {
+    var neg = x.d < 0, L = function (a, b) { return b ? '<div><span class="muted">' + a + "</span> " + b + "</div>" : ""; }, bt = function (a, t, st) { return '<button type="button" class="btn sm' + (a === "ok" ? "" : " ghost") + '" data-jddo="' + a + '" data-id="' + esc(x.id) + '" style="flex:1;padding:10px 4px' + (st || "") + '">' + t + "</button>"; };
+    return '<div data-jddr="' + esc(x.id) + '" style="margin-top:12px;padding:12px;border:2px solid #cfc8b4!important;border-radius:14px;background:#fff"><b style="font-size:17px">' + esc(x.name) + '</b><div style="display:flex;gap:6px;margin-top:8px">' + jddCell("المفروض", x.sys < 0 ? "0" : jddN(x.sys)) + jddCell("لقى", jddN(x.got)) + jddCell(neg ? "ناقص" : "زايد", jddN(Math.abs(x.d)), neg ? "#b71c1c" : "#1565c0") + jddCell("القيمة", x.p ? Math.round(x.val * 100) / 100 + " ر" : "—") + '</div><div class="small" style="margin-top:8px;line-height:1.9">'
+      + L("الحساب:", jddBase(x.base)) + (x.sys < 0 ? L("تنبيه:", "انباع أكثر من المسجّل بـ" + jddN(-x.sys)) : "") + L("عدّه:", "<b>" + esc(x.by) + "</b> " + jddTm(x.at)) + (x.first != null ? L("أول عدّ:", x.first) : "") + (x.hist || []).map(function (h) { return L("قبلها:", "لقى " + h.got + " — " + esc(h.by) + " " + jddTm(h.at) + (h.why ? " (" + esc(h.why) + ")" : "")); }).join("")
+      + L("السبب:", x.inc ? '<b style="color:#b71c1c">ما كمّل العدّ</b>' : x.why ? "<b>" + esc(x.why) + "</b>" : '<b style="color:#b71c1c">ما كتب السبب</b>') + L("ورديات بين العدّتين:", (x.duty || []).map(function (d) { return esc(d[0]) + " " + d[1]; }).join("، ")) + "</div>"
+      + (JDD.chg === x.id ? '<div class="small" style="margin-top:8px;font-weight:700">على مين؟</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">' + JDD.d.emps.map(function (n) { return '<button type="button" class="btn sm ghost" data-jddo="charge" data-emp="' + esc(n) + '" data-id="' + esc(x.id) + '" style="padding:10px 12px">' + esc(n) + "</button>"; }).join("") + '<button type="button" class="btn sm ghost" data-jddo="x" data-id="' + esc(x.id) + '" style="padding:10px 12px">رجوع</button></div>'
+        : '<div style="display:flex;gap:6px;margin-top:8px">' + bt("ok", "أقبل السبب") + (neg && !x.inc ? bt("pick", "أحاسب عليه", ";color:#b71c1c") : "") + bt("re", "يعاد العدّ") + "</div>") + "</div>";
+  }
+  function jddDraw() {
+    var v = jcView(); if (!v || !jdOwn()) return; var c = document.getElementById("jddCard"); if (!c) { c = document.createElement("div"); c.className = "card"; c.id = "jddCard"; }
+    if (v.firstChild !== c) v.insertBefore(c, v.firstChild); c.hidden = !JDX.show; var j = JDD.d; if (!j) { c.innerHTML = '<h2 style="margin:0">فروقات الجرد</h2><p class="small muted">يحمّل…</p>'; c.__h = ""; return; }
+    var small = function (x, t, b) { return '<div style="display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line,#e5e7eb)"><span style="flex:1;min-width:0"><b>' + esc(x.name) + '</b><br><span class="small muted">' + t + "</span></span>" + (b || "") + "</div>"; };
+    var res = function (x) { var q = (x.d < 0 ? "ناقص " : "زايد ") + jddN(Math.abs(x.d)); return x.st === "charge" ? q + " — على " + esc(x.emp) + " " + x.val + " ر" : x.st === "match" ? "طابق بعد إعادة العدّ — " + esc(x.by) : x.st === "own" ? q + " — عدّيته أنت " + x.own : q + " — قبلت السبب" + (x.why ? ": " + esc(x.why) : ""); };
+    var h = '<h2 style="margin:0">فروقات الجرد</h2><div style="display:flex;gap:6px;margin-top:8px">' + jddCell("تنتظرك", j.open.length, j.open.length ? "#b71c1c" : "") + jddCell("ناقص الشهر", j.less + " حبة", j.less ? "#b71c1c" : "") + jddCell("زايد الشهر", j.more + " حبة") + "</div>"
+      + j.chg.map(function (z) { return '<div class="small" style="margin-top:6px;font-weight:700;color:#b71c1c">على ' + esc(z[0]) + " هذا الشهر: " + z[1] + " صنف · " + z[2] + " ر</div>"; }).join("")
+      + (j.open.length ? j.open.slice(0, JDD.cap || 20).map(jddRow).join("") + (j.open.length > (JDD.cap || 20) ? '<button type="button" class="btn ghost" data-jddo="more" style="display:block;width:100%;margin-top:10px;padding:12px">المزيد (' + (j.open.length - (JDD.cap || 20)) + ")</button>" : "") : '<p class="small muted" style="margin:10px 0 0">ما فيه فروقات تنتظرك.</p>')
+      + (j.re.length ? '<h3 style="margin:14px 0 2px;font-size:15px">ينتظر العامل يعيد عدّه (' + j.re.length + ")</h3>" + j.re.map(function (x) { return small(x, "لقى " + jddN(x.got) + " — " + esc(x.by) + " " + jddTm(x.at)); }).join("") : "")
+      + (j.done.length ? '<button type="button" class="btn ghost" data-jddo="all" style="display:block;width:100%;margin-top:12px;padding:12px">' + (JDD.all ? "إخفاء المنتهي" : "المنتهي (" + j.done.length + ")") + "</button>" + (JDD.all ? j.done.map(function (x) { return small(x, res(x) + " · " + jddDay(x.endAt || x.at), x.st === "ok" || x.st === "charge" ? '<button type="button" class="btn sm ghost" data-jddo="open" data-id="' + esc(x.id) + '">تراجع</button>' : ""); }).join("") : "") : "");
+    if (c.__h !== h) { c.innerHTML = h; c.__h = h; }
+  }
+  function jddLoad() { if (JDD.busy || !jdOwn()) return; JDD.busy = true; JDD.at = Date.now(); fetch("/api/jard/diffs", { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) { if (j && j.ok) { JDD.d = j; JDD.n = j.open.length; JDD.nAt = Date.now(); jddDraw(); } }).catch(function () { }).then(function () { JDD.busy = false; }); }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-jddo]"); if (!b) return; var a = b.getAttribute("data-jddo"), id = b.getAttribute("data-id");
+    if (a === "all") { JDD.all = !JDD.all; jddDraw(); return; } if (a === "more") { JDD.cap = (JDD.cap || 20) + 20; jddDraw(); return; } if (a === "pick") { JDD.chg = id; jddDraw(); return; } if (a === "x") { JDD.chg = ""; jddDraw(); return; }
+    var P = b.parentNode.querySelectorAll("button"); P.forEach(function (x) { x.disabled = true; });
+    fetch("/api/jard/diff", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: id, act: a, emp: b.getAttribute("data-emp") || "" }) }).then(function (r) { return r.json(); }).then(function (j) { if (!j || !j.ok) { alert(j && j.err === "newer" ? "فيه فرق أحدث لنفس الصنف" : "ما انحفظ، جرّب مرة ثانية"); P.forEach(function (x) { x.disabled = false; }); return; } JDD.chg = ""; JDD.busy = false; jddLoad(); }).catch(function () { P.forEach(function (x) { x.disabled = false; }); alert("تعذّر الاتصال، جرّب مرة ثانية"); });
+  });
+  /* the red counter on «الجرد»: differences waiting (owner) / items to count again or explain (staff) */
+  (function () { var st = document.createElement("style"); st.textContent = "[data-jdn]{position:relative!important;overflow:visible!important}[data-jdn]::after{content:attr(data-jdn);position:absolute;top:-6px;inset-inline-end:-4px;background:#d32f2f;color:#fff;border-radius:20px;padding:0 7px;font-size:12px;font-weight:800;line-height:1.6}"; document.head.appendChild(st);
+    setInterval(function () {
+      if (document.hidden || typeof S === "undefined" || !S.db) return;
+      if (Date.now() - JDD.nAt > 12e4) { JDD.nAt = Date.now(); fetch(jcQ("/api/jard/todo"), { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) { if (j && j.ok) JDD.n = j.n; }).catch(function () { }); }
+      document.querySelectorAll('[data-jdgo],[data-jcsq],[data-jcgo],[data-sx3$="|jard"],[data-sx3$="nbx-jc"]').forEach(function (x) { var v = JDD.n ? String(JDD.n) : ""; if ((x.getAttribute("data-jdn") || "") !== v) { if (v) x.setAttribute("data-jdn", v); else x.removeAttribute("data-jdn"); } });
+      var c = document.getElementById("jddCard"); if (c && c.hidden !== !JDX.show) c.hidden = !JDX.show; if (JDX.show && jdOwn() && Date.now() - JDD.at > 6e4) jddLoad();
+    }, 1000); })();
   function jdxBox() {
     var v = jcView(); if (!v) return null; var c = document.getElementById("jdxCard");
     if (!c) { c = document.createElement("div"); c.className = "card"; c.id = "jdxCard"; c.hidden = true; v.appendChild(c); }
@@ -446,7 +496,7 @@
   }
   function jcBox() { var v = jcView(); if (!v) return null; var b = document.getElementById("jcBox"); if (!b) { b = document.createElement("div"); b.id = "jcBox"; b.hidden = true; v.insertBefore(b, v.firstChild); } else if (b.parentNode !== v) v.insertBefore(b, v.firstChild); return b; }
   function jcOpen() {
-    var b = jcBox(); if (!b) return; jm("open"); JC.on = true; try { localStorage.setItem("jcOn", JSON.stringify({ at: Date.now(), who: jcWho() })); } catch (e) { } document.body.classList.add("jcFull"); b.hidden = false; try { window.scrollTo({ top: 0 }); } catch (e) { } if (document.body.classList.contains("sxOwn")) { JDX.show = true; var jc = jdxBox(); if (jc) jc.hidden = false; jdxLoad(true); }
+    var b = jcBox(); if (!b) return; jm("open"); JC.on = true; try { localStorage.setItem("jcOn", JSON.stringify({ at: Date.now(), who: jcWho() })); } catch (e) { } document.body.classList.add("jcFull"); b.hidden = false; try { window.scrollTo({ top: 0 }); } catch (e) { } if (document.body.classList.contains("sxOwn")) { JDX.show = true; var jc = jdxBox(); if (jc) jc.hidden = false; jdxLoad(true); jddDraw(); jddLoad(); }
     var BS = 'display:block;width:100%;padding:14px 12px;margin:8px 0;border-radius:14px;font-size:1.1em;font-weight:800;text-align:center';
     b.innerHTML = '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">الجرد</h2><button type="button" class="btn sm ghost" data-jcback>رجوع</button></div>'
       + '<div class="small muted" id="jcProg" style="margin:6px 0 8px"></div>'
@@ -512,16 +562,18 @@
   function jcPrev(c) {
     var g = function (id) { return document.getElementById(id); }, B = g("jcPrev"), L = g("jcQL"), N = g("jcN"), SB = document.querySelector("[data-jcsave]"), A = g("jcAR"); if (!L) return;
     JC.cnt = c || null;
+    if (c && c.hide && !c.fresh) { JC.cnt = null; JC.set = true; if (B) { B.hidden = true; B.innerHTML = ""; } if (A) A.hidden = true; if (SB) SB.hidden = false; L.textContent = "كم في الرف؟ عدّه كله واكتب العدد"; return; }
     if (!c) { if (B) { B.hidden = true; B.innerHTML = ""; } if (A) A.hidden = true; if (SB) SB.hidden = false; return; }
     if (!B) { B = document.createElement("div"); B.id = "jcPrev"; B.style.cssText = "margin-top:10px;color:#9a3412;font-weight:700"; L.parentNode.insertBefore(B, L); }
     if (!A && SB) { A = document.createElement("div"); A.id = "jcAR"; A.style.cssText = "display:flex;gap:8px;margin-top:10px"; var bs = "flex:1;padding:12px 6px;border-radius:12px;font-weight:800;font-size:1.05em;text-align:center";
       A.innerHTML = '<button type="button" class="btn" data-jcadd style="' + bs + '">أضف على العدد<span class="small" id="jcAddP" style="display:block;font-weight:400"></span></button><button type="button" class="btn ghost" data-jcrep style="' + bs + '">استبدل العدد<span class="small" id="jcRepP" style="display:block;font-weight:400"></span></button>'; SB.parentNode.insertBefore(A, SB); }
+    if (c.hide) { JC.rem = null; B.hidden = false; B.textContent = "عدّيت هذا الصنف قبل شوي"; if (N) N.value = ""; L.textContent = "اكتب العدد ثم اختر"; if (SB) SB.hidden = true; if (A) A.hidden = false; return; }
     var d = new Date(c.at + 3 * 36e5), h = d.getUTCHours(), tm = (h % 12 || 12) + ":" + String(d.getUTCMinutes()).padStart(2, "0") + (h < 12 ? " ص" : " م"), dm = String(d.getUTCDate()).padStart(2, "0") + "/" + String(d.getUTCMonth() + 1).padStart(2, "0");
     var sold = +c.sold || 0, rem = Math.max(0, Math.round((c.q - sold) * 1000) / 1000); JC.rem = rem;
     B.hidden = false; B.innerHTML = "جرد " + esc(c.q) + " · بيع " + esc(sold) + " · الباقي " + esc(rem) + " <span class=\"small muted\" style=\"font-weight:400\">— " + esc((c.by || []).join("، ")) + " · " + dm + " · " + tm + "</span>";
     if (N) N.value = ""; L.textContent = "اكتب العدد ثم اختر"; if (SB) SB.hidden = true; if (A) A.hidden = false; jcARp();
   }
-  function jcARp() { try { if (!JC.cnt) return; var N = document.getElementById("jcN"), v = String(N.value || "").trim().replace(/[٠-٩]/g, function (d) { return d.charCodeAt(0) - 1632; }).replace(/[٫,]/g, "."), ok = v !== "" && !isNaN(+v) && +v >= 0, a = document.getElementById("jcAddP"), r = document.getElementById("jcRepP"); if (a) a.textContent = ok && +v > 0 ? "يصير " + Math.round((JC.rem + +v) * 1000) / 1000 : ""; if (r) r.textContent = ok ? "يصير " + +v : ""; } catch (e) { } }
+  function jcARp() { try { if (!JC.cnt || JC.cnt.hide) return; var N = document.getElementById("jcN"), v = String(N.value || "").trim().replace(/[٠-٩]/g, function (d) { return d.charCodeAt(0) - 1632; }).replace(/[٫,]/g, "."), ok = v !== "" && !isNaN(+v) && +v >= 0, a = document.getElementById("jcAddP"), r = document.getElementById("jcRepP"); if (a) a.textContent = ok && +v > 0 ? "يصير " + Math.round((JC.rem + +v) * 1000) / 1000 : ""; if (r) r.textContent = ok ? "يصير " + +v : ""; } catch (e) { } }
   document.addEventListener("input", function (e) { if (e.target && e.target.id === "jcN") jcARp(); });
   /* owner 9 Dec: the wholesale barcode of a piece item — scanned with the camera, with the number of pieces it holds */
   function jcCar(L) {
@@ -566,8 +618,9 @@
     };
     im.src = url;
   }
+  window.addEventListener("jdwhy", function (e) { if (JC.whyId === e.detail) JC.whyId = null; if (JC.on) jcLoad(); });
   function jcFind(t) {
-    jm("find");
+    jm("find"); if (JC.whyId) { var W9 = document.getElementById("jcWhy"); if (W9 && W9.firstChild) { W9.scrollIntoView({ block: "center" }); return; } JC.whyId = null; }
     t = String(t || "").trim().replace(/[٠-٩]/g, function (d) { return d.charCodeAt(0) - 1632; }).replace(/[۰-۹]/g, function (d) { return d.charCodeAt(0) - 1776; }); if (!t) return; var L = document.getElementById("jcList");
     /* owner 24 Nov: a full barcode that is not in the catalogue is a new item; part of a barcode lists the matches (never a wrong «new item») */
     if (/^\d{4,}$/.test(t)) { jcGet("/api/jard/find?code=" + encodeURIComponent(t)).then(function (j) { if (!j.ok) return; if (j.hit) { jcShow(j.hit[0], j.hit[1], false); if (j.ws) { var wr = document.getElementById("jcWarn"); if (wr) { wr.innerHTML = "هذا باركود جملة (×" + esc(j.ws.n) + ") — الجرد على الحبة: اكتب عدد <b>الحبات</b> (الكرتون = " + esc(j.ws.n) + " حبة)"; wr.hidden = false; } } return; }
@@ -670,8 +723,10 @@
     var nm = !g("jcNameIn").hidden ? g("jcNameIn").value.trim() : ""; if (JC.c.nw && !nm) { g("jcNameIn").focus(); return; }
     var pv = 0; if (JC.c.np) { pv = +String(g("jcP").value || "").trim().replace(/[٠-٩]/g, function (d) { return d.charCodeAt(0) - 1632; }).replace(/[٫,]/g, "."); if (!(pv > 0) && !JC.c.nw) { g("jcP").focus(); return; } if (!(pv > 0)) pv = 0; }
     jm("save"); JC.busy = true; var sb = document.querySelector("[data-jcsave]"); sb.disabled = true; sb.textContent = "⏳ يحفظ…";
-    fetch(jcQ("/api/jard/count"), { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: JC.c.c, q: +v, set: JC.set, addr: JC.addr || 0, cid: JC.cid, p: pv, name: nm && nm !== JC.c.n ? nm : (JC.set ? JC.c.n : "") }) }).then(function (r) { return r.json(); }).then(function (j) {
-      if (j.ok) { jm("saved"); JC.cid = null; jcBeep(true); jm("beeped"); g("jcCur").hidden = true; g("jcWarn").hidden = true; g("jcIn").value = ""; JC.c = null; g("jcProg").innerHTML = '<b style="color:#15803d">✓ ' + esc(j.row.rn || j.row.name) + ' · المجموع ' + j.row.q + '</b>'; jcLoad(true); }
+    fetch(jcQ("/api/jard/count"), { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: JC.c.c, q: +v, set: JC.set, addr: JC.addr || 0, cid: JC.cid, emp: ((typeof S !== "undefined" && S.xId) || {}).emp, pw: ((typeof S !== "undefined" && S.xId) || {}).pw, p: pv, name: nm && nm !== JC.c.n ? nm : (JC.set ? JC.c.n : "") }) }).then(function (r) { return r.json(); }).then(function (j) {
+      if (j.ok) { jm("saved"); JC.cid = null; jcBeep(true); jm("beeped"); g("jcCur").hidden = true; g("jcWarn").hidden = true; g("jcIn").value = ""; JC.c = null; g("jcProg").innerHTML = '<b style="color:#15803d">✓ ' + esc(j.row.rn || j.row.name) + (jdOwn() ? ' · المجموع ' + j.row.q : ' · انحفظ') + '</b>'; if (j.why) { JC.whyId = j.why; var WB = document.getElementById("jcWhy"); if (!WB) { WB = document.createElement("div"); WB.id = "jcWhy"; g("jcCur").parentNode.insertBefore(WB, g("jcCur")); } WB.innerHTML = window.jdWhyHTML(j.why, j.row.rn || j.row.name); WB.scrollIntoView({ block: "center" }); } jcLoad(true); }
+      else if (j.err === "again") { JC.cid = null; JC.set = true; JC.cnt = null; jcBeep(false); g("jcWarn").innerHTML = "<b>" + window.JD_AGAIN + "</b>"; g("jcWarn").hidden = false; g("jcN").value = ""; g("jcQL").textContent = "كم في الرف كله؟"; if (g("jcPrev")) g("jcPrev").hidden = true; if (g("jcAR")) g("jcAR").hidden = true; sb.hidden = false; g("jcN").focus(); }
+      else if (j.err === "who") alert("اختر اسمك من «مو أنت؟ غيّر» وحط رقمك السري");
       else if (j.err === "photo") { jcPhUi(true); alert("الصنف بلا صورة، صوّره أولاً"); }
       else if (j.err === "price") { g("jcPW").hidden = false; g("jcP").focus(); alert("اكتب سعر البيع"); } else alert(j.err === "name" ? "اكتب اسم الصنف" : "ما انحفظ، جرّب مرة ثانية");
     }).catch(function () { alert("تعذّر الاتصال، جرّب مرة ثانية"); }).then(function () { JC.busy = false; sb.disabled = !!JC.needPh; sb.textContent = JC.needPh ? "احفظ (يُفتح بعد الصورة)" : "احفظ"; });
@@ -683,10 +738,10 @@
       if (P) P.innerHTML = (keepMsg ? P.innerHTML + "<br>" : "") + line;
       jm("list" + ((j.mine || []).length)); JC.mine = j.mine || []; var tm = function (a) { var d = new Date(a), h = d.getHours(); return (h % 12 || 12) + ":" + String(d.getMinutes()).padStart(2, "0") + (h < 12 ? " ص" : " م"); };
       /* owner 29 Nov: no separate red block on top — an unpriced new item is red in its own place in the list (by the time it was counted) */
-      JC.nop = []; var NB = document.getElementById("jcNop"); if (NB) NB.innerHTML = "";
+      JC.nop = []; var NB = document.getElementById("jcNop"), TD = (j.todo || []).filter(function (x) { return x.id !== JC.whyId; }); if (NB) NB.innerHTML = TD.some(function (x) { return x.t === "re"; }) ? '<h3 style="margin:14px 0 4px;font-size:15px;color:#b71c1c">المالك طلب إعادة عدّها</h3>' + TD.filter(function (x) { return x.t === "re"; }).map(function (x) { return '<div style="display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line,#e5e7eb)"><b style="flex:1;min-width:0">' + esc(x.name) + '</b><button type="button" class="btn sm" data-jcre="' + esc(x.code) + '" data-n="' + esc(x.name) + '">عدّه</button></div>'; }).join("") : ""; if (NB) TD.forEach(function (x) { if (x.t === "why") NB.insertAdjacentHTML("beforeend", window.jdWhyHTML(x.id, x.name)); });
       var npN = JC.mine.filter(function (x) { return x.nw && !(x.p > 0); }).length;
       var MN = document.getElementById("jcMineN"); if (MN) MN.innerHTML = (JC.mine.length ? "(" + JC.mine.length + ")" : "") + (npN ? ' <span style="color:#b91c1c">· بدون سعر ' + npN + '</span>' : "");
-      /* owner 9 Dec: the list shows the last 10; «المزيد» adds ten more */ JC.mineRow = function (x, i) { return '<div data-jcm="' + i + '" style="display:flex;justify-content:space-between;gap:8px;padding:9px 2px;border-bottom:1px solid var(--line,#e5e7eb);cursor:pointer' + (x.nw && !(x.p > 0) ? ';background:#fee2e2;color:#7f1d1d;border:1px solid #fca5a5;border-radius:8px;margin:4px 0;padding:9px 6px' : '') + '"><span>' + esc(x.rn || x.name) + (x.nw ? ' <span class="small" style="color:#c2410c">جديد</span>' : '') + (x.rn ? ' <span class="small" style="color:#1d4ed8">اسم معدّل</span>' : '') + '</span><span><b>' + x.q + '</b> <span class="small muted">' + tm(x.at) + '</span></span></div>'; }; JC.tm = tm; jcMineDraw();
+      /* owner 9 Dec: the list shows the last 10; «المزيد» adds ten more */ JC.mineRow = function (x, i) { return '<div data-jcm="' + i + '" style="display:flex;justify-content:space-between;gap:8px;padding:9px 2px;border-bottom:1px solid var(--line,#e5e7eb);cursor:pointer' + (x.nw && !(x.p > 0) ? ';background:#fee2e2;color:#7f1d1d;border:1px solid #fca5a5;border-radius:8px;margin:4px 0;padding:9px 6px' : '') + '"><span>' + esc(x.rn || x.name) + (x.nw ? ' <span class="small" style="color:#c2410c">جديد</span>' : '') + (x.rn ? ' <span class="small" style="color:#1d4ed8">اسم معدّل</span>' : '') + '</span><span><b>' + (x.q == null ? "" : x.q) + '</b> <span class="small muted">' + (x.q == null ? "✓ " + jddDay(x.at) : tm(x.at)) + '</span></span></div>'; }; JC.tm = tm; jcMineDraw();
     }).catch(function (e) { jdFail("load", 0, e && e.stack || e, Date.now()); });
   }
   document.addEventListener("click", function (e) {
@@ -695,6 +750,7 @@
     
     if (t.closest("[data-jcph]")) { var fi2 = document.getElementById("jcPhF"); if (!fi2) { fi2 = document.createElement("input"); fi2.type = "file"; fi2.accept = "image/*"; fi2.setAttribute("capture", "environment"); fi2.id = "jcPhF"; fi2.style.display = "none"; fi2.addEventListener("change", function () { var f = fi2.files && fi2.files[0]; fi2.value = ""; if (f) jcPhShot(f); }); document.body.appendChild(fi2); } fi2.click(); return; }
     if (t.closest("[data-jcback]")) { jcClose(); return; }
+    var re9 = t.closest("[data-jcre]"); if (re9) { jcShow(re9.getAttribute("data-jcre"), re9.getAttribute("data-n"), false); return; }
     if (t.closest("[data-jccam]")) { JC.camFor = null; jcCam(); return; } if (t.closest("[data-jcphoto]")) { /* owner 29 Nov: every barcode read is live like «امسح بالكاميرا» */ if (!JC.cam) jcCam(); return; jcCamStop(); var fi = document.getElementById("jcFile"); if (!fi) { fi = document.createElement("input"); fi.type = "file"; fi.accept = "image/*"; fi.setAttribute("capture", "environment"); fi.id = "jcFile"; fi.style.display = "none"; document.body.appendChild(fi); fi.addEventListener("change", function () { var f = fi.files && fi.files[0]; fi.value = ""; if (f) jcRead(f); }); } fi.click(); return; }
     if (t.closest("[data-jcfind]")) { jcFind(document.getElementById("jcIn").value); return; }
     if (t.closest("[data-jcsave]")) { jcSave(); return; }
@@ -1123,7 +1179,6 @@
 /* owner 28 Dec («ابنه»): «النواقص» في الأصناف — كل مندوب ونواقصه، والعامل يتأكد من الرف ويكتب السبب فيصير الصنف «مجرود»، وإرسال الطلب للمندوب صورة وتحتها كتابة */
 (function () {
   var D = null, open = false, sup = "", pick = false, CATS = ["كماليات", "مواد غذائية", "حلويات"], FD = { t: "", q: "", r: [] }, ft = 0, ed = "", at = 0, busy = false, Q = {}, X = {}, rp = "", F = { qty: "", why: "" };
-  var WHY = ["بضاعة وصلت وما انسجلت", "غلط في الجرد", "تالف أو ضايع", "من البرنامج"];
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function num(s) { return String(s == null ? "" : s).replace(/[٠-٩]/g, function (d) { return "٠١٢٣٤٥٦٧٨٩".indexOf(d); }).replace(/٫/g, ".").replace(/[^0-9.]/g, ""); }
   function say(t) { try { toast(t); } catch (e) { alert(t); } }
@@ -1161,8 +1216,8 @@
     el.style.display = "";
     return el;
   }
-  function cached() { if (D) return; try { D = JSON.parse(localStorage.getItem("daftar-short7") || "null"); if (D && !XT) setSkip(D); } catch (e) { } }
-  function load() { cached(); if (busy) return; busy = true; at = Date.now(); var t1 = at; fetch("/api/short", { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) { busy = false; if (j && j.ok) { D = j; if (!XP && XT < t1) setSkip(j); try { localStorage.setItem("daftar-short7", JSON.stringify(j)); } catch (e) { } square(); draw(); } }).catch(function () { busy = false; }); }
+  function cached() { if (D) return; try { D = JSON.parse(localStorage.getItem("daftar-short8") || "null"); if (D && !XT) setSkip(D); } catch (e) { } }
+  function load() { cached(); if (busy) return; busy = true; at = Date.now(); var t1 = at; fetch("/api/short", { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) { busy = false; if (j && j.ok) { D = j; if (!XP && XT < t1) setSkip(j); try { localStorage.setItem("daftar-short8", JSON.stringify(j)); } catch (e) { } square(); draw(); } }).catch(function () { busy = false; }); }
   window.shRL = function () { cached(); return D && D.rl; };
   /* while the list is open the ticks of the other phones arrive within half a minute */
   setInterval(function () { if (open && !document.hidden && D && !busy && !XP && Date.now() - at > 30000 && !/^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName || "")) load(); }, 5000);
@@ -1199,8 +1254,8 @@
     var q = want(x), k = nk(x.c), out = X[k], e = E[k], neg = x.st === "neg", b = 'type="button" class="btn sm ghost" style="flex:1 1 0;min-width:0;padding:9px 4px"';
     var h = '<div data-shrow="' + esc(x.c) + '" style="margin-top:14px;padding:12px;border:2px solid #cfc8b4!important;border-radius:14px;background:#fff"><label style="display:flex;gap:10px;align-items:center"><input type="checkbox" data-shx="' + esc(x.c) + '"' + (out ? "" : " checked") + ' aria-label="مع الطلب" style="width:26px;height:26px;flex:0 0 26px;margin:0"><b style="flex:1;min-width:0;font-size:17px">' + esc(x.n) + "</b></label>";
     if (out) h += '<div class="small" style="margin-top:4px;color:#b71c1c">مو مع هذي الطلبية</div>';
-    h += '<div><div style="display:flex;gap:6px;margin-top:8px' + (out ? ";opacity:.45" : "") + '">' + cell("الباقي", neg ? "؟" : x.left <= 0 ? "خلص" : x.left, neg || x.left <= 0 ? "#b71c1c" : "") + cell("يبيع بالشهر", x.m) + cell("يكفي", neg ? "؟" : x.left <= 0 ? "0 يوم" : x.days != null ? x.days + " يوم" : x.m ? Math.floor(x.left / x.m * 30) + " يوم" : "—") + "</div>";
-    if (neg) h += '<div class="small" style="margin-top:6px;color:#b71c1c">باع أكثر من المسجّل، فالنظام ما يعرف الباقي. عدّ الرف ويطلع لك العدد.</div>';
+    h += '<div><div style="display:flex;gap:6px;margin-top:8px' + (out ? ";opacity:.45" : "") + '">' + (x.hid ? "" : cell("الباقي", neg ? "؟" : x.left <= 0 ? "خلص" : x.left, neg || x.left <= 0 ? "#b71c1c" : "")) + cell("يبيع بالشهر", x.m) + (x.hid ? "" : cell("يكفي", neg ? "؟" : x.left <= 0 ? "0 يوم" : x.days != null ? x.days + " يوم" : x.m ? Math.floor(x.left / x.m * 30) + " يوم" : "—")) + "</div>";
+    if (neg) h += '<div class="small" style="margin-top:6px;color:#b71c1c">' + (x.hid ? "عدّ الرف أول عشان يطلع كم تطلب." : "باع أكثر من المسجّل، فالنظام ما يعرف الباقي. عدّ الرف ويطلع لك العدد.") + "</div>";
     if (x.chk) h += '<div class="small" style="margin-top:6px;color:#2e7d32">✓ عدّه ' + esc(x.by) + " " + day(x.at) + "</div>";
     if (x.rm) h += '<div class="small" style="margin-top:6px;color:#6a1b9a">' + (x.rx ? "منها " + x.rx + " حبة لرمضان" : "صنف رمضان") + "</div>";
     h += '<div style="margin-top:8px;padding:8px 10px;border-radius:12px;background:#eef6f1' + (out && pe !== x.c ? ";opacity:.45" : "") + '"><div style="font-weight:800;margin-bottom:6px">اطلب</div>' + qbox(x, q) + (e ? '<div class="small" style="margin-top:6px;color:#b45309">عدّلها ' + esc(e.by) + ". النظام: " + (sysq(x) === "" ? "بدون عدد" : esc(words(x, sysq(x), 1))) + ' <button type="button" class="btn sm ghost" data-shqr="' + esc(x.c) + '" style="padding:4px 10px">رجّع عدد النظام</button></div>' : "");
@@ -1210,8 +1265,7 @@
     if (x.o) h += line("انطلب", esc(words(x, x.o.q, 1)) + " يوم " + day(x.o.at), "#1565c0");
     h += srcs(x) + (x.late ? line("", esc(nm(x.late)) + " ما جا من " + x.lateD + " يوم", "#8a6d00") : "") + "</div>";
     if (ed === x.c) {
-      var diff = x.left != null && F.qty !== "" && Math.abs(+F.qty - x.left) > 0.001;
-      h += '<div style="margin-top:8px;padding:8px;background:#f5f5f5;border-radius:10px"><div style="display:flex;gap:6px;align-items:center"><span class="small">كم في المحل؟</span><input inputmode="decimal" data-shn="1" value="' + esc(F.qty) + '" style="width:90px;height:40px;text-align:center;font-size:18px;border:2px solid #888;border-radius:8px"><button type="button" class="btn sm" data-shok="' + esc(x.c) + '">حفظ</button></div><div data-shwhy="1" style="' + (diff ? "" : "display:none;") + 'margin-top:6px"><div class="small">السبب:</div>' + WHY.map(function (w) { return '<button type="button" class="btn sm' + (F.why === w ? "" : " ghost") + '" data-shw="' + esc(w) + '" style="margin:3px 0 0 4px">' + w + "</button>"; }).join("") + "</div>" + (S.owner && (x.qas || x.both) ? '<div class="small" style="margin-top:8px">القسم:</div>' + CATS.map(function (c) { return '<button type="button" class="btn sm' + (x.cat === c ? "" : " ghost") + '" data-shic="' + esc(c) + '" data-shc="' + esc(x.c) + '" style="margin:2px 0 2px 4px">' + c + "</button>"; }).join("") : "") + "</div>";
+h += F.whyId ? window.jdWhyHTML(F.whyId) : '<div style="margin-top:8px;padding:8px;background:#f5f5f5;border-radius:10px">' + (F.again ? '<b style="display:block;margin-bottom:6px;color:#b71c1c">' + window.JD_AGAIN + "</b>" : "") + '<div style="display:flex;gap:6px;align-items:center"><span class="small">كم في الرف؟</span><input inputmode="decimal" data-shn="1" value="' + esc(F.qty) + '" style="width:90px;height:40px;text-align:center;font-size:18px;border:2px solid #888;border-radius:8px"><button type="button" class="btn sm" data-shok="' + esc(x.c) + '">حفظ</button></div>' + (S.owner && (x.qas || x.both) ? '<div class="small" style="margin-top:8px">القسم:</div>' + CATS.map(function (c) { return '<button type="button" class="btn sm' + (x.cat === c ? "" : " ghost") + '" data-shic="' + esc(c) + '" data-shc="' + esc(x.c) + '" style="margin:2px 0 2px 4px">' + c + "</button>"; }).join("") : "") + "</div>";
     }
     h += '<div style="display:flex;gap:6px;margin-top:8px"><button ' + b + ' data-shed="' + esc(x.c) + '">عدّ الرف</button>' + (S.owner ? "<button " + b + ' data-shrp="' + esc(x.c) + '">غيّر المندوب</button>' : "") + (S.owner && out ? "<button " + b + ' data-shoff="' + esc(x.c) + '">ما نطلبه خلاص</button>' : "") + "</div>";
     if (S.owner && rp === x.c) h += '<div style="max-height:180px;overflow:auto;margin-top:6px;padding:6px;background:#f5f5f5;border-radius:10px">' + (D.reps || []).concat(["مندوب أولكر", "مندوب كيت كات"]).map(function (s) { return '<button type="button" class="btn sm ghost" data-shrs="' + esc(s) + '" data-shc="' + esc(x.c) + '" style="margin:3px 0 0 4px">' + esc(s) + "</button>"; }).join("") + "</div>";
@@ -1358,7 +1412,7 @@
     if (t.dataset.shpc) PF.c = num(t.value); if (t.dataset.shps) PF.s = num(t.value);
     if (t.dataset.shfq) FD.q = num(t.value);
     if (t.dataset.shf) { FD.t = t.value; FD.r = []; var put = function () { var el = document.querySelector("[data-shfr]"); if (el) el.innerHTML = found(); }; put(); clearTimeout(ft); ft = setTimeout(function () { var q0 = FD.t; fetch("/api/short/find?q=" + encodeURIComponent(q0), { credentials: "same-origin" }).then(function (r) { return r.json(); }).then(function (j) { if (j.ok && q0 === FD.t) { FD.r = j.items; put(); } }).catch(function () { }); }, 350); }
-    if (t.dataset.shn) { F.qty = num(t.value); var x = D.items.find(function (i) { return i.c === ed; }), w = document.querySelector("[data-shwhy]"); if (x && w) w.style.display = x.left != null && F.qty !== "" && Math.abs(+F.qty - x.left) > 0.001 ? "" : "none"; }
+    if (t.dataset.shn) { F.qty = num(t.value); }
   });
   document.addEventListener("click", function (e) {
     var t = e.target; if (!t || !t.closest) return; var b;
@@ -1381,7 +1435,6 @@
     }
     if (b = t.closest("[data-shs]")) { sup = b.getAttribute("data-shs"); ed = ""; FD = { t: "", q: "", r: [] }; redraw(); return; }
     if (b = t.closest("[data-shed]")) { var c = b.getAttribute("data-shed"); ed = ed === c ? "" : c; F = { qty: "", why: "" }; redraw(); return; }
-    if (b = t.closest("[data-shw]")) { F.why = b.getAttribute("data-shw"); redraw(); return; }
     if (t.closest("[data-shsend]")) { send(); return; }
     if (b = t.closest("[data-shpick]")) { var o = { g: sup, c: b.getAttribute("data-shpick"), n: b.getAttribute("data-shpn"), q: FD.q || 1 }; FD = { t: "", q: "", r: [] }; redraw(); addPost(o); return; }
     if (b = t.closest("[data-shdel]")) { addPost({ del: b.getAttribute("data-shdel") }); return; }
@@ -1393,13 +1446,15 @@
     if (b = t.closest("[data-shok]")) {
       var code = b.getAttribute("data-shok"), x = D.items.find(function (i) { return i.c === code; }); if (!x) return;
       if (F.qty === "") return say("اكتب العدد");
-      if (x.left != null && Math.abs(+F.qty - x.left) > 0.001 && !F.why) { redraw(); return say("اختر السبب"); }
       var id = S.xId || {}; b.disabled = true;
-      fetch("/api/short/count", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ code: code, qty: F.qty, why: F.why, emp: id.emp, pw: id.pw }) }).then(function (r) { return r.json(); }).then(function (j) {
+      fetch("/api/short/count", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ code: code, qty: F.qty, cid: Date.now().toString(36), emp: id.emp, pw: id.pw }) }).then(function (r) { return r.json(); }).then(function (j) {
+        if (j && j.err === "again") { F.again = 1; F.qty = ""; redraw(); return; }
+        if (j && j.ok && j.why) { F.whyId = j.why; delete Q[code]; redraw(); return; }
         if (!j || !j.ok) { b.disabled = false; return say(j && (j.err === "who" || j.err === "new" || j.err === "pin") ? "اختر اسمك من «مو أنت؟ غيّر» وحط رقمك السري" : "ما انحفظ — جرّب مرة ثانية"); }
         ed = ""; delete Q[code]; say("✓ مجرود"); redraw(); load();
       }).catch(function () { b.disabled = false; say("ما انحفظ — تأكد من النت"); });
     }
   }, true);
+  window.addEventListener("jdwhy", function (e) { if (F.whyId !== e.detail) return; F = { qty: "", why: "" }; ed = ""; say("✓ مجرود"); redraw(); load(); });
   setInterval(function () { if (!ready() || document.hidden || !cont()) return; if (Date.now() - at > (open ? 120000 : 600000)) load(); square(); draw(); }, 1000);
 })();
