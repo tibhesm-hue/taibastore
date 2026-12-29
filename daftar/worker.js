@@ -1932,6 +1932,7 @@ async function ordMut(env, id, fn) {
   }
   return null;
 }
+const ordErr = async (env, w, e) => { try { await env.DB.prepare("INSERT OR REPLACE INTO meta (k,v) VALUES ('ord_err',?)").bind(JSON.stringify({ at: Date.now(), w, e: String((e && e.stack) || e).slice(0, 500) })).run(); } catch (x) { } };
 const ordTop = (its, rl) => { const n = {}; for (const x of its) { const s = (rl[x.k] || [])[0]; if (s) n[s] = (n[s] || 0) + 1; } return Object.keys(n).sort((a, b) => n[b] - n[a])[0] || ""; };
 async function ordNew(env, g, at, by, its) {
   const sv = await shortStored(env) || JSON.parse((await env.DB.prepare("SELECT v FROM meta WHERE k='short_v'").first() || {}).v || "{}"), rl = (sv.v || {}).rl || {}, si = new Map(((sv.v || {}).items || []).map(x => [nqNorm(x.c), x])), cat = await posCat(env), nm = new Map(); for (const [c, w] of cat.by) { const k = nqNorm(c); if (!nm.has(k)) nm.set(k, [String(c), String(w[1] || "")]); }
@@ -2000,6 +2001,7 @@ async function ordApi(env, me, o) {
 }
 /* an invoice entered in the ledger is compared too: it answers for a shop that sent no paper, and it is held against the quote when there was one */
 async function ordInv(env) {
+  await ordFill(env);
   for (const o of await ordList(env)) for (const s of o.sh || []) {
     const C = await ordCtx(env, o, s.s); if (!C.S.length) continue;
     const V = (await env.DB.prepare("SELECT id, at a, json_extract(data,'$.at') t, json_extract(data,'$.amount') amt, json_extract(data,'$.ai.items') it, json_extract(data,'$.rcLines') rc FROM docs WHERE col='ledger' AND json_extract(data,'$.type')='invoice' AND json_extract(data,'$.at')>? AND COALESCE(json_extract(data,'$.deleted'),0) IN (0,'') AND COALESCE(json_extract(data,'$.ret'),0) IN (0,'') AND json_extract(data,'$.supplierId') IN (SELECT value FROM json_each(?)) ORDER BY json_extract(data,'$.at') LIMIT 6").bind(s.at, JSON.stringify(C.S)).all()).results || []; if (!V.length) continue;
@@ -2009,7 +2011,7 @@ async function ordInv(env) {
     await ordMut(env, o.id, d => { const z = d.sh.find(y => y.id === s.id); if (!z) return false; z.isig = sig; const at = Math.max(...V.map(x => +x.t || 0)); if (!z.p || z.p.src === "inv") { const old = z.p && z.p.L || []; for (const l of L) { const w = old.find(y => y.n === l.n && y.k && (y.how === "hand" || y.how === "ai")); if (w && !l.k) { l.k = w.k; l.how = w.how; const q = ordPcs(C, l, w.k); l.u = q.u; l.pcs = q.pcs; } } z.p = { at, by: "الفاتورة", src: "inv", amt, L }; } else z.inv = { at, amt, L }; });
   }
 }
-async function shortTick(env) { try { await jdStale(env); } catch (e) { } try { await alFold(env); } catch (e) { } try { await carHeal(env); } catch (e) { } try { await arrFill(env); } catch (e) { } try { await carPour(env); } catch (e) { } try { await ordInv(env); } catch (e) { } const o = await shortStored(env); if (!o || Date.now() - o.t > 240000) await shortSave(env); }
+async function shortTick(env) { try { await jdStale(env); } catch (e) { } try { await alFold(env); } catch (e) { } try { await carHeal(env); } catch (e) { } try { await arrFill(env); } catch (e) { } try { await carPour(env); } catch (e) { } try { await ordInv(env); } catch (e) { await ordErr(env, "tick", e); } const o = await shortStored(env); if (!o || Date.now() - o.t > 240000) await shortSave(env); }
 async function shortData(env) {
   if (SHORTC && Date.now() - SHORTC.t < 180000) return SHORTC.v;
   const all = async (q, ...a) => (await env.DB.prepare(q).bind(...a).all()).results || [], now = Date.now(), m30 = now - 30 * 864e5;
@@ -4119,7 +4121,7 @@ export default {
       }
       if (p === "/api/short/ord") {
         if (!me) return json({ ok: false, err: "auth" }, 401);
-        if (req.method === "GET") { try { await ordFill(env); } catch (e) { } return json({ ok: true, L: await ordList(env) }); }
+        if (req.method === "GET") { try { await ordFill(env); } catch (e) { await ordErr(env, "get", e); } return json({ ok: true, L: await ordList(env) }); }
         if (me.viewAs) return json({ ok: false, err: "view" }, 403);
         return ordApi(env, me, await req.json().catch(() => ({})));
       }
