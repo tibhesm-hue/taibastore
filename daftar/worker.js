@@ -11,7 +11,7 @@ const STAFF_EMAIL = "tibh.esm1@gmail.com";
 const PUB = "https://tibhesm-hue.github.io/taibastore/daftar";
 const SES_DAYS = 399;
 // db access rules, same as the ledger's declared rules on Claude
-const OWNER_READ = ["ocin", "ocout", "oledger", "omonths", "snap", "posinv", "posshift", "posord", "rewlog", "rewin", "jddiff", "jdtry", "bcask", "bcallog"];
+const OWNER_READ = ["ocin", "ocout", "oledger", "omonths", "snap", "posinv", "posshift", "posord", "rewlog", "rewin", "jddiff", "jdtry", "shfix", "bcask", "bcallog"];
 const OWNER_WRITE = ["ocout", "settings", "sales", "slqok", "slcat", "stockq", "slsales", "slday", "slrecent", "slcust", "pgoff", "appver", "notify", "oledger", "omonths", "rewards", "snap", "posinv", "posshift", "posord", "posnm", "posvoid", "postr", "pocust", "poloc", "positem", "bcal", "bcallog", "bcok", "bcask", "carcr", "arrv", "ordp", "ordlk"];
 
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS", "Access-Control-Allow-Headers": "Content-Type, X-Key" };
@@ -2977,7 +2977,8 @@ async function jdOwn(env, code, q) { const k = await alKey(env, jdKey(code)), op
 /* a first count that differed and was never finished still reaches the owner */
 async function jdStale(env) { const now = Date.now(); for (const r of (await env.DB.prepare("SELECT id, data FROM docs WHERE col='jdtry' AND at<?").bind(now - 18e5).all()).results || []) { const t = JSON.parse(r.data), op = await jdOpen(env, r.id); if (!op) { const p = await jdPrice(env, r.id), d = jdR(t.q - t.sys); await jdPut(env, { id: "dd" + now.toString(36) + "-" + r.id, k: r.id, code: t.code, name: t.name, sys: t.sys, got: t.q, d, p, val: r2(Math.abs(d) * p), base: t.base, by: t.by, at: t.at, why: "", inc: 1, st: "open" }); } await env.DB.prepare("DELETE FROM docs WHERE col='jdtry' AND id=?").bind(r.id).run(); } }
 /* owner 29 Dec: items the records put below zero (more was sold than was ever counted) are listed for the staff to count, the largest first */
-async function jdNeg(env) { try { const L = JSON.parse((await env.DB.prepare("SELECT v FROM meta WHERE k='short_l'").first() || {}).v || "{}").m || {}, K = Object.keys(L).filter(k => L[k][0] < 0).sort((a, b) => L[a][0] - L[b][0]).slice(0, 200); if (!K.length) return []; const st = JSON.parse((await env.DB.prepare("SELECT data FROM docs WHERE col='stock' AND id='main'").first()).data).items || {}, nm = new Map(); for (const [c, w] of (await posCat(env)).by) { const k = nqNorm(c); if (L[k] && !nm.has(k)) nm.set(k, [String(c), String(w[1] || "")]); } return K.filter(k => nm.has(k) && st[k] && +st[k].at === L[k][2]).map(k => ({ id: "ng" + k, code: nm.get(k)[0], name: String(st[k].name || nm.get(k)[1]), t: "neg" })); } catch (e) { return []; } }
+async function jdNeg(env) { try { const L = JSON.parse((await env.DB.prepare("SELECT v FROM meta WHERE k='short_l'").first() || {}).v || "{}").m || {}, K = Object.keys(L).filter(k => L[k][0] < 0).sort((a, b) => L[a][0] - L[b][0]).slice(0, 200); const st = JSON.parse((await env.DB.prepare("SELECT data FROM docs WHERE col='stock' AND id='main'").first()).data).items || {}, nm = new Map(); for (const [c, w] of (await posCat(env)).by) { const k = nqNorm(c); if (L[k] && !nm.has(k)) nm.set(k, [String(c), String(w[1] || "")]); } /* owner 29 Dec («حل كل المشاكل»): counts that may hold an invoice added twice (jdre/main, written once) are asked for too, until the shelf is counted again */ let re = {}; try { re = JSON.parse((await env.DB.prepare("SELECT data FROM docs WHERE col='jdre' AND id='main'").first() || {}).data || "{}").m || {}; } catch (e) { } const K2 = Object.keys(re).filter(k => !K.includes(k) && st[k] && +st[k].at === +re[k]), cat = (await posCat(env)).by; for (const [c, w] of cat) { const k = nqNorm(c); if (re[k] && !nm.has(k)) nm.set(k, [String(c), String(w[1] || "")]); }
+  return K.filter(k => nm.has(k) && st[k] && +st[k].at === L[k][2]).concat(K2.filter(k => nm.has(k))).slice(0, 300).map(k => ({ id: "ng" + k, code: nm.get(k)[0], name: String(st[k].name || nm.get(k)[1]), t: "neg" })); } catch (e) { return []; } }
 async function jdTodo(env, who) { return ((await env.DB.prepare("SELECT id, data FROM docs WHERE col='jddiff' AND json_extract(data,'$.st') IN ('open','re') ORDER BY at DESC LIMIT 300").all()).results || []).map(r => Object.assign(JSON.parse(r.data), { id: r.id })).filter(x => x.st === "re" || (!x.why && !x.inc && x.by === who)).map(x => ({ id: x.id, code: x.code, name: x.name, t: x.st === "re" ? "re" : "why" })); }
 async function jdOwnerApi(env, req, me, p) {
   if (!me.owner) return json({ ok: false }, 403); const now = Date.now();
@@ -3323,7 +3324,7 @@ async function posJardApi(env, req, me, p, q) {
 async function jardLedger(env, req, me, p, q) {
   const who = String(q.get("who") || "").replace(/\s+/g, " ").trim().slice(0, 40);
   const m2 = Object.assign({}, me, { name: who || me.name || me.email, led: 1 });
-  if (p === "/api/jard/todo") return json({ ok: true, n: me.owner ? (((await env.DB.prepare("SELECT COUNT(*) n FROM docs WHERE col='jddiff' AND json_extract(data,'$.st')='open'").first()) || {}).n || 0) + (((await env.DB.prepare("SELECT COUNT(*) n FROM docs WHERE col='bcask' AND json_extract(data,'$.st')='open'").first()) || {}).n || 0) : (await jdTodo(env, m2.name)).length });
+  if (p === "/api/jard/todo") return json({ ok: true, n: me.owner ? (((await env.DB.prepare("SELECT COUNT(*) n FROM docs WHERE col='bcask' AND json_extract(data,'$.st')='open'").first()) || {}).n || 0) : (await jdTodo(env, m2.name)).length });
   if (p === "/api/jard/diffs" || p === "/api/jard/diff") return jdOwnerApi(env, req, me, p);
   if (p === "/api/jard/read" && req.method === "POST") {
     /* owner 24 Nov: the phone camera could not read barcodes — read the digits printed under the barcode from a photo */
@@ -4184,12 +4185,22 @@ export default {
         let w = null; for (const [c, z] of (await posCat(env)).by) if (nqNorm(c) === k) { w = z; break; } if (!w && !old.name) return json({ ok: false, err: "none" }, 404);
         const code = String(w ? w[0] : o.code), name = old.name || String(w[1] || ""); let gt = {};
         let r1 = null; try { const cj = await jdCur(env), er = cj && await env.DB.prepare("SELECT data FROM docs WHERE col=? AND id=?").bind("jardc/" + cj.id, code).first(); r1 = er ? JSON.parse(er.data) : null; } catch (e) { }
-        if (o.wv && !o.wh && !me.owner) { const z = await whAsk(env, k, qty); if (z) return json({ ok: false, err: "wh", q: z.q, at: z.at }); }
-        if (me.owner) await jdOwn(env, code, qty); else if (!(r1 && r1.u === who && +r1.at0 > now - 8 * 3600e3)) { gt = await jdGate(env, { code, name, T: qty, who, cid: String(o.cid || ""), direct: +o.v !== 2, why: +o.v !== 2 ? String(o.why || "").slice(0, 80) : "", src: o.sk ? "المخزون" : "النواقص" }); if (gt.again) return json({ ok: false, err: "again" }); }
+        /* owner 29 Dec («خله يعدل … على طول يتغير الرف … يجي عندي فقط اللي غير عن طريق النواقص»): a worker's correction from «النواقص» is taken at once (no «count again», no questions); the owner sees what was changed (col shfix). The difference is still kept for accounting */
+        if (me.owner) await jdOwn(env, code, qty); else {
+          let was = null; try { const L = await jdLeft(env, k); if (L) was = Math.max(0, jdR(L.left)); } catch (e) { } if (was === null && old.qty != null) was = +old.qty;
+          try { await jdGate(env, { code, name, T: qty, who, cid: String(o.cid || ""), direct: 1, why: "تعديل من النواقص", src: o.sk ? "المخزون" : "النواقص" }); } catch (e) { }
+          if (was === null || Math.abs(was - qty) > 0.001) await writeDoc(env, "shfix", "f" + now.toString(36) + "-" + k, { k, code, name, from: was, to: qty, by: who, at: now, seen: 0 });
+        }
         const rec = Object.assign({}, old, { qty, at: now, by: "مجرود (" + who + ")", name, src: "chk", jd: 1, pend: false });
         await env.DB.prepare("UPDATE docs SET data=json_set(data,?,json(?),'$.at',?), at=?, v=v+1 WHERE col='stock' AND id='main'").bind('$.items."' + k + '"', JSON.stringify(rec), now, now).run();
         try { const cj = await jdCur(env), er = cj && await env.DB.prepare("SELECT data FROM docs WHERE col=? AND id=?").bind("jardc/" + cj.id, code).first(); if (er) { const y = JSON.parse(er.data); y.prev = (y.prev || []).concat({ q: y.q, at: y.at, by: y.by, u: y.u }).slice(-5); y.q = qty; y.u = who; y.at = now; await writeDoc(env, "jardc/" + cj.id, code, y); } } catch (e) { }
-        await shortDrop(env); return json(Object.assign({ ok: true, by: who, rec }, gt.id ? { why: gt.id } : {}));
+        await shortDrop(env); return json({ ok: true, by: who, rec });
+      }
+      if (p === "/api/short/fixes") {
+        if (!me || !me.owner || me.viewAs) return json({ ok: false }, 403);
+        if (req.method === "POST") { const o = await req.json().catch(() => ({})), id = String(o.id || "").slice(0, 80); await env.DB.prepare("UPDATE docs SET data=json_set(data,'$.seen',1), v=v+1 WHERE col='shfix' AND (?='*' OR id=?) AND at<=?").bind(o.all ? "*" : "-", id, +o.upto || Date.now()).run(); return json({ ok: true }); }
+        const r = (await env.DB.prepare("SELECT id, data FROM docs WHERE col='shfix' AND json_extract(data,'$.seen')=0 ORDER BY at DESC LIMIT 200").all()).results || [];
+        return json({ ok: true, items: r.map(x => Object.assign(JSON.parse(x.data), { id: x.id })) });
       }
       if (p === "/api/exp/costs" && req.method === "POST") {
         if (!me) return json({ ok: false }, 401);
