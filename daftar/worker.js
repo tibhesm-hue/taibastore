@@ -1877,11 +1877,14 @@ const nqLineKey = n => String(n || "").replace(/\(\s*فاتور[^)]*\)/g, "").re
 const NQ_SAME = [["المراعي", /المراعي|^almarai/i], ["ديمة", /^(بسكويت |بسكوت |بطاطس )?ديم[ةه]$|^صناعات الأغذية المتحدة|^united food industries/i], ["لونا", /^لونا|^الشركة الوطنية للصناعات الغذائية/], ["كودو", /كودو|^kudu|^complete food production/i], ["السهم", /^السهم لتوزيع|^arrow food/i], ["باجة للصناعات الغذائية", /^باجة|^baja food/i], ["بيلاديس العربية للصناعات الغذائية", /^بي?لاديس/], ["لولوه التاج", /^لول[وة]ه? التاج/], ["حليب السعودية", /^حليب السعودية|^الشركة السعودية لمنتجات الألبان والأغذية/], ["رايسون", /^رايسون|^raisoon/i], ["كوكا كولا", /كوكا كولا|^كاكولا/], ["ليز", /^ليز|pepsico saudi snack/i], ["العوجان", /العوجان|^الدوجان|^aujan/i], ["التموين العربي", /^التموين العربي|^جلكسي$/]];
 const nqOwn = /طيبة|taib|tybah/i;
 const nqSame = n => { n = String(n || "").replace(/ی/g, "ي").replace(/ک/g, "ك").trim(); const x = NQ_SAME.find(a => a[1].test(n)); return x ? x[0] : n; };
-/* owner 28 Dec («سوها… نطلبها الحين مع الطلبية»): Ramadan items go with this Qassim order. The share is an estimate (no earlier Ramadan in the records); it stops by itself on 1 March 2027 */
+/* owner 29 Dec («أبي البرنامج يتعرف بنفسه… داخل سمارت لايف وتشوف مبيعات الأصناف»): what each item sold in Ramadan 2024, 2025 and 2026 against the two months before it, from the Smart Life archive (daftar-sl2/3), is kept in rmdh/main: m[barcode] = [extra pieces, normal month then, sold in Ramadan 2026], z = items known there with no steady rise. Items that rose in most of those years rose again 82 times of 100 in the test year. The names below only serve items that archive never saw */
+const RMD_START = ["2027-02-08", "2028-01-28", "2029-01-16", "2030-01-05", "2030-12-26", "2031-12-16"].map(d => Date.parse(d + "T00:00:00+03:00"));
+/* 0 outside the season; 1 until it starts, then what is left of the month. A monthly order must hold it 45 days ahead, a rep who comes often three weeks */
+const rmdShare = (now, far) => { const s = RMD_START.find(x => now < x + 15 * 864e5); return !s || now < s - (far ? 45 : 21) * 864e5 ? 0 : now < s ? 1 : (s + 30 * 864e5 - now) / (30 * 864e5); };
 const NQ_RMD = [
   [1, /^تمر |^علب تمر|^تمر المراعي/], [1, /فيمتو|فميتو|تانج|تانغ|قمر الدين/], [1, /^شورب|^جريش|شوفان.*شورب/], [1, /سمبوس|رقائق بف|لقيمات/],
   [0.5, /عصير|نكتار|سن ?توب/], [0.5, /^(قشط|بوك قشط|لونا قشط|لونا شبيه قشط|التاج قشط|ماريتا شبيه)/], [0.5, /كريم كراميل|كاسترد|مهلبي|ساجو|قطايف|^كنافة|جيلي.*(قودي|زدني|رزاز)/], [0.5, /^دقيق|^طحين /], [0.5, /^زيت (عافي|طبخ|ذرة|ذره|دوار|نباتي)/]];
-const nqRmd = (name, now) => now < Date.parse("2027-03-01T00:00:00+03:00") && !/بسكو|ويفر|كيك|صحون|مربى|بهارات/.test(name) ? (NQ_RMD.find(x => x[1].test(String(name).trim())) || [0])[0] : 0;
+const nqRmd = name => !/بسكو|ويفر|كيك|صحون|مربى|بهارات/.test(name) ? (NQ_RMD.find(x => x[1].test(String(name).trim())) || [0])[0] : 0;
 /* owner 28 Dec («ليش كذا ما يفتح الزر»): the server prepares the list every few minutes, so a tap gets the stored copy at once. A change made from the list (short_d) makes older copies invalid */
 async function shortSkip(env) { try { const r = await env.DB.prepare("SELECT data FROM docs WHERE col='shortskip' AND id='main'").first(), d = r ? JSON.parse(r.data) : {}, old = Date.now() - 14 * 864e5, q = {}; for (const k in d.q || {}) if (d.q[k].at > old) q[k] = d.q[k]; return { skip: Object.keys(d.m || {}), qe: q }; } catch (e) { return { skip: [], qe: {} }; } }
 /* ops: [field m|q, item, value | null to remove]. Each key is written alone, so two phones never overwrite each other */
@@ -1908,7 +1911,8 @@ async function shortData(env) {
   const led = new Map(), seen = new Map(), ledAt = new Map();
   for (const r of await all("SELECT id, json_extract(data,'$.supplierId') s, json_extract(data,'$.deleted') x, json_extract(data,'$.type') ty, json_extract(data,'$.at') a FROM docs WHERE col='ledger'")) if (!r.x && r.s) { led.set(r.id, r.s); ledAt.set(r.id, +r.a || 0); if (r.ty === "invoice" && +r.a > (seen.get(r.s) || 0)) seen.set(r.s, +r.a); }
   const sn = new Map(); for (const r of await all("SELECT id, json_extract(data,'$.name') n FROM docs WHERE col='suppliers'")) sn.set(r.id, nqOwn.test(String(r.n || "")) ? "" : nqSame(String(r.n || "").replace(/\(.*?\)/g, "").split(" / ")[0].replace(/\s*-\s*\d+\s*$/, "").trim()));
-  const cfg = await one("shortcat", "main");
+  const cfg = await one("shortcat", "main"), rh = await one("rmdh", "main"), rhM = rh.m || {}, rhZ = new Set(rh.z || []);
+  const rmdOf = (k, name, month, far) => { const w = rmdShare(now, far), h = rhM[k]; if (!w) return 0; if (h) return Math.round(w * h[0] * (h[1] >= 10 && month >= 3 ? Math.max(0.5, Math.min(1.5, month / h[1])) : 1)); return rhZ.has(k) ? 0 : Math.ceil(w * month * nqRmd(name)); };
   const arr = new Map(), sup = new Map();
   const has = new Map(), supR = new Map(), who1 = new Map(), setSup = (k, s, t) => { if (AL[k]) k = AL[k].k; if (!k || !s || !sn.get(s)) return; let q0 = who1.get(k); if (!q0) who1.set(k, q0 = new Map()); if (t > (q0.get(sn.get(s)) || 0)) q0.set(sn.get(s), t); if (!nqQas(cfg, sn.get(s))) { const z = supR.get(k); if (!z || t > z[1]) supR.set(k, [s, t]); } let h = has.get(k); if (!h) has.set(k, h = new Set()); h.add(s); const o = sup.get(k); if (!o || t > o[1]) sup.set(k, [s, t]); };
   /* a received line saved without a barcode: the price request of the same invoice line knows it (only when it names exactly one piece barcode) */
@@ -1997,11 +2001,11 @@ async function shortData(env) {
     /* owner 29 Dec («حق شهر ونص»): Qassim is ordered once a month and must last 45 days; cakes, croissants and the like 37. Local reps: as before */
     const rows = [...(sales.get(k) || []), ...also.flatMap(a => sales.get(a) || []), ...mine.flatMap(p => (sales.get(nqNorm(p.cc)) || []).map(x => [x[0], x[1] * carSn(p)]))];
     /* a rep who does not come often (or has no invoice yet) is ordered by the month like Qassim, so his items do not drop out */
-    const far = qas || both || !reps.some(regular), rt = far ? nqRate(rows, left, now, Date.parse("2026-10-22T00:00:00+03:00")) : null, rm = far ? nqRmd(iname, now) : 0, extra = rm ? Math.ceil(rt.d * 30 * rm) : 0, need = rt ? rt.d * (NQ_SHORT.test(iname) && !NQ_LONG.test(iname) ? 37 : 45) + extra : 0;
-    if (far ? !rt.d && !rm : !m) { if (sname) idle[sname] = (idle[sname] || 0) + 1; continue; }
-    if (state === "ok" && !(left < (far ? need : m / 4)) && !(rm && !rt.d)) continue;
+    const far = qas || both || !reps.some(regular), rt = far ? nqRate(rows, left, now, Date.parse("2026-10-22T00:00:00+03:00")) : null, extra = rmdOf(k, iname, rt ? rt.d * 30 : m, far), rm = extra > 0, need = rt ? rt.d * (NQ_SHORT.test(iname) && !NQ_LONG.test(iname) ? 37 : 45) + extra : m + extra;
+    if (far ? !rt.d && !rm : !m && !rm) { if (sname) idle[sname] = (idle[sname] || 0) + 1; continue; }
+    if (state === "ok" && !(left < (far ? need : m / 4 + extra))) continue;
     const hp = pkH[k], pk0 = hp ? { p: [hp.c || 0, hp.s || 0], src: ["hand", hp.by, hp.at] } : nqPack(packU.get(k) || [], mine.map(p => +p.n), iname), pk = pk0 && (pk0.p[0] || pk0.p[1]) ? pk0.p : null;
-    items.push({ c: nm[0], n: iname, pk, pks: pk0 ? pk0.src : null, s: sname, qas, both, src, cat, lp, g, late, lateD: late && last.get(late) ? Math.floor((now - last.get(late)) / 864e5) : 0, sl: [...(qas || both ? [cat] : []), ...reps, ...(rm ? ["رمضان"] : [])], o: sent, left, m: rt ? Math.round(rt.d * 30) : m, days: rt && rt.d && left > 0 ? Math.floor(left / rt.d) : null, out: !!(rt && rt.out), st: state, chk, by, at, q: state === "ok" ? Math.max(0, Math.ceil((far ? need : m) - left)) : 0, rm: !!rm, rx: state === "ok" && extra ? Math.min(extra, Math.max(0, Math.ceil(need - left))) : 0 });
+    items.push({ c: nm[0], n: iname, pk, pks: pk0 ? pk0.src : null, s: sname, qas, both, src, cat, lp, g, late, lateD: late && last.get(late) ? Math.floor((now - last.get(late)) / 864e5) : 0, sl: [...(qas || both ? [cat] : []), ...reps, ...(rm ? ["رمضان"] : [])], o: sent, left, m: rt ? Math.round(rt.d * 30) : m, days: rt && rt.d && left > 0 ? Math.floor(left / rt.d) : null, out: !!(rt && rt.out), st: state, chk, by, at, q: state === "ok" ? Math.max(0, Math.ceil(need - left)) : 0, rm: !!rm, rh: rm && rhM[k] && rhM[k][2] > m ? rhM[k][2] : 0, rx: state === "ok" && extra ? Math.min(extra, Math.max(0, Math.ceil(need - left))) : 0 });
   }
   items.sort((a, b) => b.m - a.m);
   /* the rep of every counted item (not only the short ones), so the stock screen shows the same link */
@@ -2833,21 +2837,34 @@ async function jdCarOf(env, c, code) { try { const cr = await env.DB.prepare("SE
    2) a delivery recorded on a linked wholesale barcode is added to the piece item. What was poured is kept in carcr/main */
 async function carPour(env, only) {
   const rd = async (c, i) => { const x = await env.DB.prepare("SELECT data FROM docs WHERE col=? AND id=?").bind(c, i).first(); try { return x ? JSON.parse(x.data) : {}; } catch (e) { return {}; } };
-  const P = ((await rd("stockq", "car")).pairs || []).filter(p => p && p.cc && p.pc && +p.n > 0 && String(p.cc) !== String(p.pc) && (!only || nqNorm(p.cc) === nqNorm(only))); if (!P.length) return [];
+  const P = ((await rd("stockq", "car")).pairs || []).filter(p => p && p.cc && p.pc && +p.n > 0 && String(p.cc) !== String(p.pc) && (!only || nqNorm(p.cc) === nqNorm(only)));
   const done = await rd("carcr", "main"), dp = done.p || {}, dl = done.l || {}, AL = await alMap(env), main = c => { const k = nqNorm(c); return AL[k] ? AL[k].k : k; }, out = [], now = Date.now();
-  const put = async (k, A, add, by) => { const L = await jdLeft(env, k); if (!L) return false; const q = jdR(L.left + add); await alPut(env, k, Object.assign({}, A, { qty: q, at: Date.now(), by, src: "auto", jd: 1, pend: false })); out.push([k, L.left, q, by]); return true; };
+  const put = async (k, A, add, by) => { const L = await jdLeft(env, k); if (!L) return false; const q = jdR(L.left + add); await alPut(env, k, Object.assign({}, A, { qty: q, at: Date.now(), by, src: "auto", jd: 1, pend: false, ct: ctOf(A) })); out.push([k, L.left, q, by]); return true; };
+  /* when somebody last counted the shelf (ct is carried by the records written here) */
+  const ctOf = A => A.src === "auto" && +A.ct > 0 ? +A.ct : +A.at || 0;
   const counted = v => !!(v && v.qty != null && (v.jd || v.src === "jard" || v.src === "chk"));
-  const st = (await rd("stock", "main")).items || {}; let fix = null;
+  const st = (await rd("stock", "main")).items || {}; let fix = null, ch = 0;
+  const salesOf = async (cc, from) => ((await env.DB.prepare("SELECT json_extract(d.data,'$.at') t, json_extract(l.value,'$[0]') c, json_extract(l.value,'$[2]') p, json_extract(l.value,'$[3]') q FROM docs d, json_each(d.data,'$.lines') l WHERE d.col>=? AND d.col<'posinv0' AND json_extract(d.data,'$.at')>? AND ltrim(json_extract(l.value,'$[0]'),'0')=?").bind("posinv/" + posDay(from), from, cc).all()).results || []);
+  /* owner 29 Dec («لو حصل خطأ بكرة… دايركت النظام يتعرف من نفسه ويتغير العدد»): the size of a linked box was corrected, or the link was removed: what had been poured is corrected with it, unless the shelf was counted again since */
+  for (const key of new Set([...Object.keys(dp), ...Object.values(dl).map(x => x.k).filter(Boolean)])) {
+    const [cc, k] = key.split("|"); if (only && cc !== nqNorm(only)) continue; const p = P.find(x => nqNorm(x.cc) === cc && main(x.pc) === k), n2 = p ? carSn(p) : 0, E = [...(dp[key] ? [[dp[key].boxes, dp[key]]] : []), ...Object.values(dl).filter(x => x.k === key && x.n > 1).map(x => [x.q, x])]; if (!E.length || E.every(x => x[1].n === n2)) continue;
+    const A = st[k], n1 = E[0][1].n; if (counted(A) && A.src === "auto") {
+      if (!fix) { await shortSave(env); fix = await carFix(env); }
+      const t0 = Math.min(...E.map(x => x[1].at)), gone = (await salesOf(cc, t0)).reduce((x, y) => y.t <= A.at && y.c != null && +y.p > 0 ? x + (+y.q || 0) : x, 0), boxes = E.reduce((x, y) => x + y[0], 0) - gone;
+      if (!(await put(k, A, (n2 - n1) * boxes, p ? "تعديل الجملة" : "فك الجملة"))) continue; st[k] = await alItem(env, k);
+    }
+    ch = 1; for (const x of E) x[1].n = n2; if (!p) { delete dp[key]; for (const i in dl) if (dl[i].k === key) { dl[i].k = ""; dl[i].cc = cc; } }
+  }
   for (const p of P) {
     const cc = nqNorm(p.cc), k = main(p.pc), key = cc + "|" + k, C = st[cc], A = st[k], t = p.at0 != null ? +p.at0 : +p.at || 0;
-    if (dp[key] || !t || !counted(C) || !counted(A) || !(t - (+A.at || 0) > 36e5)) continue;
+    if (dp[key] || !t || !counted(C) || !counted(A) || !(t - ctOf(A) > 36e5)) continue;
     /* the stored figures may be older than the link */
     if (!fix) { await shortSave(env); fix = await carFix(env); }
     const sold = from => all.reduce((s, x) => x.t > from && fix(x.c, x.p) === cc ? s + (+x.q || 0) : s, 0), from = Math.min(+A.at || 0, +C.at || 0);
-    const all = (await env.DB.prepare("SELECT json_extract(d.data,'$.at') t, json_extract(l.value,'$[0]') c, json_extract(l.value,'$[2]') p, json_extract(l.value,'$[3]') q FROM docs d, json_each(d.data,'$.lines') l WHERE d.col>=? AND d.col<'posinv0' AND json_extract(d.data,'$.at')>? AND ltrim(json_extract(l.value,'$[0]'),'0')=?").bind("posinv/" + posDay(from), from, cc).all()).results || [];
-    const boxes = Math.max(0, (+C.qty || 0) - sold(+C.at || 0)), n = carSn(p);
+    const all = await salesOf(cc, from);
+    const back = Object.values(dl).filter(x => !x.k && x.cc === cc && x.n === 0 && x.ra > (+C.at || 0)), boxes = Math.max(0, (+C.qty || 0) - sold(+C.at || 0)), n = carSn(p), add = back.reduce((x, y) => x + y.q, 0);
     /* the piece item had been charged for every box sold since its own count: those boxes came out of the box stock */
-    if (await put(k, A, n * (sold(+A.at || 0) + boxes), "ربط الجملة")) dp[key] = { at: now, boxes, n };
+    if (await put(k, A, n * (sold(+A.at || 0) + boxes + add), "ربط الجملة")) { dp[key] = { at: Date.now(), boxes, n }; for (const x of back) Object.assign(x, { k: key, n, at: Date.now() }); }
   }
   /* received lines: the unit (box or piece) is the one whose cost is nearer to what the line cost */
   const by = new Map(P.map(p => [nqNorm(p.cc), p])), rows = (await env.DB.prepare("SELECT d.id, json_extract(d.data,'$.at') t, json_extract(j.value,'$.i') i, json_extract(j.value,'$.code') c, json_extract(j.value,'$.q') q, json_extract(j.value,'$.at') a, json_extract(d.data,'$.ai.items['||json_extract(j.value,'$.i')||'].qty') iq, json_extract(d.data,'$.ai.items['||json_extract(j.value,'$.i')||'].price') ip FROM docs d, json_each(d.data,'$.rcLines') j WHERE d.col='ledger' AND COALESCE(json_extract(d.data,'$.deleted'),0) IN (0,'') AND ltrim(json_extract(j.value,'$.code'),'0') IN (SELECT value FROM json_each(?))").bind(JSON.stringify([...by.keys()])).all()).results || [];
@@ -2856,10 +2873,10 @@ async function carPour(env, only) {
     for (const r of rows.sort((x, y) => x.a - y.a)) {
       const p = by.get(nqNorm(r.c)), k = main(p.pc), key = r.id + "|" + r.i, A = await alItem(env, k), n = carSn(p); if (dl[key] || !counted(A) || !(+r.q > 0) || !(+r.t > (+A.at || 0) && +r.a > (+A.at || 0))) continue;
       const u = +r.iq > 0 && +r.ip > 0 ? +r.iq * +r.ip / +r.q : 0, cb = cost(p.cc), c1 = cost(p.pc) || cb / n; if (!(u > 0 && (cb || c1))) continue; const box = Math.abs(Math.log(u / (cb || c1 * n))) < Math.abs(Math.log(u / c1));
-      if (await put(k, A, +r.q * (box ? n : 1), "فاتورة (جملة)")) dl[key] = { at: now, q: +r.q, n: box ? n : 1 };
+      if (await put(k, A, +r.q * (box ? n : 1), "فاتورة (جملة)")) dl[key] = { at: Date.now(), q: +r.q, n: box ? n : 1, ra: +r.a, k: nqNorm(r.c) + "|" + k };
     }
   }
-  if (out.length) { await writeDoc(env, "carcr", "main", { p: dp, l: dl, at: now }); await shortDrop(env); }
+  if (out.length || ch) { await writeDoc(env, "carcr", "main", { p: dp, l: dl, at: now }); await shortDrop(env); }
   return out;
 }
 async function jdRows(env, id) { return ((await env.DB.prepare("SELECT id,data FROM docs WHERE col=?").bind("jardc/" + id).all()).results || []).map(x => JSON.parse(x.data)); }
@@ -2981,7 +2998,7 @@ async function posJardApi(env, req, me, p, q) {
     const ex = doc.pairs.find(x => String(x.cc) === cc);
     if (o.del) { if (!me.owner) return json({ ok: false, err: "auth" }, 403); doc.pairs = doc.pairs.filter(x => !(String(x.cc) === cc && String(x.pc) === pc)); }
     else { if (!(n > 1 && n <= 5000)) return json({ ok: false, err: "n" }); if (ex && String(ex.pc) !== pc) { const wo = c.by.get(String(ex.pc)); return json({ ok: false, err: "used", name: wo ? String(wo[1] || "") : String(ex.pc) }); } if (doc.pairs.some(x => String(x.pc) === cc)) return json({ ok: false, err: "ispc" }); const rec = { cc, pc, n, by: me.name || me.email, at: Date.now() }; if (ex) { rec.at0 = ex.at0 != null ? ex.at0 : +ex.at || 0; Object.assign(ex, rec); delete ex.sn; } else doc.pairs.push(rec); }
-    doc.at = Date.now(); await writeDoc(env, "stockq", "car", doc); POSCAT = null; if (!o.del) { try { await carPour(env, cc); } catch (e) { } } return json({ ok: true, car: await jdCarOf(env, c, pc), row: o.del ? null : [cc, (String(wp[1] || "").replace(/\s+/g, " ").trim() + " ×" + n).slice(0, 90), +wc[2] || 0] });
+    doc.at = Date.now(); await writeDoc(env, "stockq", "car", doc); POSCAT = null; try { await carPour(env, cc); } catch (e) { } return json({ ok: true, car: await jdCarOf(env, c, pc), row: o.del ? null : [cc, (String(wp[1] || "").replace(/\s+/g, " ").trim() + " ×" + n).slice(0, 90), +wc[2] || 0] });
   }
   if (p === "/api/pos/jard/photo" && req.method === "POST") {
     const code = String(q.get("code") || "").trim().slice(0, 40), w = c.by.get(code), nm = (w ? String(w[1] || "") : String(q.get("name") || "")).replace(/\s+/g, " ").trim().slice(0, 120), un = me.name || me.email, now = Date.now();
