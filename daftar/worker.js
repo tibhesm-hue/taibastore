@@ -2929,7 +2929,7 @@ async function carPour(env, only) {
     const all = await salesOf(cc, from);
     const back = Object.values(dl).filter(x => !x.k && x.cc === cc && x.n === 0 && x.ra > ((C && +C.at) || 0)), boxes = cn ? Math.max(0, (+C.qty || 0) - sold(+C.at || 0)) : 0, n = carSn(p), add = back.reduce((x, y) => x + y.q, 0);
     /* the piece item had been charged for every box sold since its own count: those boxes came out of the box stock. When the boxes were never counted, their past sales are only taken back if they had pushed the item below nothing: then they were not in the count */
-    if (!cn) { const L = await jdLeft(env, k), x9 = n * sold(+A.at || 0); if (!L || !(L.left < 0) || L.left + x9 < 0 || !x9) continue; }
+    if (!cn) { const L = await jdLeft(env, k), x9 = n * sold(+A.at || 0); if (!L || !(L.left < 0) || L.left + x9 < 0 || !x9 || L.base.arr > 0) continue; /* 29 Dec: boxes that came after the count are the boxes that were sold */ }
     if (await put(k, A, n * (sold(+A.at || 0) + boxes + add), "ربط الجملة")) { dp[key] = { at: Date.now(), boxes, n }; for (const x of back) Object.assign(x, { k: key, n, at: Date.now() }); }
   }
   /* deliveries on a wholesale barcode are written by arrFill (29 Dec) */
