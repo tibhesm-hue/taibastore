@@ -1998,7 +1998,7 @@ async function ordApi(env, me, o) {
     let sh = (d.sh || []).find(x => x.id === o.sh); const los = x => !x.p && !x.w && !x.ask, add = s => { const x = { id: "s" + (d.sh.length + (d.gone || []).length + 1), s, at: d.at, by: who, ask: null }; d.sh.push(x); return x; };
     /* a paper or an answer with no shop chosen: the shop is read from the paper; it fills the shop that was waiting, or stands as one more quote */
     if (!sh && (a === "paper" || a === "hand")) { const nm = a === "hand" ? String(o.s || "").trim().slice(0, 80) : await ordShop(env, o.name); if (a === "hand" && nm.length < 2) { err = "s"; return false; } sh = (nm && d.sh.find(x => x.s === nm && !los(x))) || d.sh.find(los); if (sh && los(sh)) { if (nm) sh.s = nm; else if (d.sh.some(x => x.p)) sh.s = "عرض " + (d.sh.filter(x => x.p).length + 1); } if (!sh) sh = add(nm || "عرض " + (d.sh.filter(x => x.p).length + 1)); if (a === "hand" && sh.p) { err = "has"; return false; } }
-    if (a !== "fwd" && !sh) { err = "sh"; return false; } last = sh ? sh.id : "";
+    if (a !== "fwd" && a !== "min" && !sh) { err = "sh"; return false; } last = sh ? sh.id : "";
     if (a === "paper") { const L = (Array.isArray(o.lines) ? o.lines : []).slice(0, 400).map(ordLine).filter(l => l.n); if (!L.length) { err = "empty"; return false; } const C = await ordCtx(env, d, sh.s);
       /* the same shop again: other lines are the rest of the same quote, the same lines are a newer copy */
       if (!o.sh && sh.p && ["pdf", "photo"].includes(sh.p.src)) { const K = new Set(sh.p.L.map(l => nqLineKey(l.n))), same = L.filter(l => K.has(nqLineKey(l.n))).length; if (same < L.length * 0.3) { const M1 = ordMatch(C, Object.assign({ sup: sh.s }, d), sh.p.L.concat(L)); sh.p.L = M1; sh.p.amt = num(o.amt) || sh.p.amt; sh.p.ai = 0; sh.p.at = now; return; } }
@@ -2013,6 +2013,7 @@ async function ordApi(env, me, o) {
     }
     if (a === "pick") { const k = String(o.k || "").slice(0, 40); if (!d.it.some(x => x.k === k)) { err = "k"; return false; } d.pick = d.pick || {}; if (d.pick[k] === sh.id) delete d.pick[k]; else d.pick[k] = sh.id; return; }
     if (a === "snt") { const m = {}; for (const [k, v] of Object.entries(o.m || {}).slice(0, 400)) if (d.it.some(x => x.k === k) && num(v) > 0) m[k] = num(v); if (!Object.keys(m).length) { err = "m"; return false; } sh.snt = { at: now, by: who, m }; return; }
+    if (a === "min") { d.mn = Math.max(0, Math.min(5000, num(o.v) || 0)); return; }
     if (a === "unsnt") { if (sh.snt) sh.oldsnt = sh.snt; delete sh.snt; return; }
     if (a === "have") { const k = String(o.k || "").slice(0, 40); if (!sh.p || !d.it.some(x => x.k === k)) { err = "k"; return false; } sh.ed = sh.ed || {}; if (o.q == null) delete sh.ed[k]; else sh.ed[k] = num(o.q); return; }
     /* owner 29 Dec («خاصية الحذف، لو تراجع تطلع كاملة»): the paper is taken off and the order is whole again; what was taken off stays in the record */
@@ -2025,8 +2026,19 @@ async function ordApi(env, me, o) {
   if (!d) return json({ ok: false, err: "none" }, 404); if (err) return json({ ok: false, err }, 400); return json({ ok: true, o: Object.assign(d, { id }), sh: last });
 }
 /* an invoice entered in the ledger is compared too: it answers for a shop that sent no paper, and it is held against the quote when there was one */
+/* what every ordered item cost at its last purchase BEFORE the order, from the invoices themselves (piece, with VAT, date, shop); no clear invoice → the cost on record, without a date */
+async function ordLast(env, o) {
+  const M = (await arrRead(env)).m || {}, K = new Set(o.it.map(x => x.k)), H = new Map(), all = async (q, ...a) => (await env.DB.prepare(q).bind(...a).all()).results || [];
+  for (const [key, a] of Object.entries(M)) if (a.length === 1 && K.has(a[0].k) && a[0].q > 0 && a[0].t < o.at) { if (!H.has(a[0].k)) H.set(a[0].k, []); H.get(a[0].k).push({ key, q: a[0].q, t: a[0].t }); }
+  const ids = new Set(); for (const L of H.values()) { L.sort((a, b) => b.t - a.t); L.length = Math.min(L.length, 4); for (const y of L) ids.add(y.key.split("|")[0]); }
+  const V = new Map(), I = [...ids]; for (let i = 0; i < I.length; i += 80) for (const v of await all("SELECT l.id, json_extract(l.data,'$.amount') amt, json_extract(l.data,'$.ai.items') it, json_extract(l.data,'$.rcLines') rc, (SELECT json_extract(s.data,'$.name') FROM docs s WHERE s.col='suppliers' AND s.id=json_extract(l.data,'$.supplierId')) n FROM docs l WHERE l.col='ledger' AND l.id IN (SELECT value FROM json_each(?))", JSON.stringify(I.slice(i, i + 80)))) { let it = [], rc = []; try { it = JSON.parse(v.it || "[]") || []; rc = JSON.parse(v.rc || "[]") || []; } catch (e) { } const S = it.reduce((a, x) => a + (+x.total > 0 ? +x.total : (+x.qty || 0) * (+x.price || 0)), 0), r = S > 0 ? (+v.amt || 0) / S : 0; V.set(v.id, { it, rc, f: Math.abs(r - 1) < 0.02 ? 1 : Math.abs(r - 1.15) < 0.02 ? 1.15 : 0, n: nqSame(String(v.n || "").replace(/\(.*?\)/g, "").split(" / ")[0].replace(/\s*-\s*\d+\s*$/, "").trim()) }); }
+  const C = new Map(); for (const [c, w] of (await posCat(env)).by) C.set(nqNorm(c), +w[3] || 0); const m = {};
+  for (const x of o.it) { const c = C.get(x.k) || 0; for (const y of H.get(x.k) || []) { const [id, i] = y.key.split("|"), v = V.get(id), l = v && v.it[i]; if (!l || !v.f) continue; const rc = v.rc.find(z => z.i === +i), t = +l.total > 0 ? +l.total : (+l.qty || 0) * (+l.price || 0); /* received in pieces («12» of «2 × 6») is the whole line; any other difference means part of it did not come */ const rr = rc && +l.qty > 0 ? +rc.q / +l.qty : 1; if (!(t > 0) || (rr !== 1 && !(rr > 1 && [+l.ppu, ...arrNums(l.name), ...arrNums(l.nameAr)].includes(rr)))) continue; const u = t * v.f / y.q; if (c > 0 && (u < c * 0.5 || u > c * 2)) continue; m[x.k] = [Math.round(u * 1e4) / 1e4, y.t, v.n]; break; } if (!m[x.k] && c > 0) m[x.k] = [c, 0, ""]; }
+  return { at: Date.now(), m };
+}
 async function ordInv(env) {
   await ordFill(env);
+  for (const o of await ordList(env)) if (!o.lp || (o.lp.at < o.at + 3 * 864e5 && Date.now() - o.lp.at > 864e5)) { const lp = await ordLast(env, o); await ordMut(env, o.id, d => { d.lp = lp; }); }
   for (const o of await ordList(env)) for (const s of o.sh || []) {
     const C = await ordCtx(env, o, s.s); if (!C.S.length) continue;
     const V = (await env.DB.prepare("SELECT id, at a, json_extract(data,'$.at') t, json_extract(data,'$.amount') amt, json_extract(data,'$.ai.items') it, json_extract(data,'$.rcLines') rc FROM docs WHERE col='ledger' AND json_extract(data,'$.type')='invoice' AND json_extract(data,'$.at')>? AND COALESCE(json_extract(data,'$.deleted'),0) IN (0,'') AND COALESCE(json_extract(data,'$.ret'),0) IN (0,'') AND json_extract(data,'$.supplierId') IN (SELECT value FROM json_each(?)) ORDER BY json_extract(data,'$.at') LIMIT 6").bind(s.at, JSON.stringify(C.S)).all()).results || []; if (!V.length) continue;
