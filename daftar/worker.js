@@ -1952,7 +1952,7 @@ async function ordFill(env) {
 }
 async function ordList(env) {
   const L = ((await env.DB.prepare("SELECT id, data FROM docs WHERE col='ordp' ORDER BY json_extract(data,'$.at') DESC LIMIT 60").all()).results || []).map(r => Object.assign(JSON.parse(r.data), { id: r.id })), now = Date.now(), out = [];
-  for (const o of L) { if (now - o.at > 14 * 864e5) continue; out.push(o); } return out;
+  for (const o of L) { if (now - o.at > 14 * 864e5 || o.rm) continue; out.push(o); } return out;
 }
 /* everything needed to turn paper lines into ordered items and pieces */
 async function ordCtx(env, o, sup) {
@@ -1998,6 +1998,7 @@ async function ordApi(env, me, o) {
     let sh = (d.sh || []).find(x => x.id === o.sh); const los = x => !x.p && !x.w && !x.ask, add = s => { const x = { id: "s" + (d.sh.length + (d.gone || []).length + 1), s, at: d.at, by: who, ask: null }; d.sh.push(x); return x; };
     /* a paper or an answer with no shop chosen: the shop is read from the paper; it fills the shop that was waiting, or stands as one more quote */
     if (!sh && (a === "paper" || a === "hand")) { const nm = a === "hand" ? String(o.s || "").trim().slice(0, 80) : await ordShop(env, o.name); if (a === "hand" && nm.length < 2) { err = "s"; return false; } sh = (nm && d.sh.find(x => x.s === nm && !los(x))) || d.sh.find(los); if (sh && los(sh)) { if (nm) sh.s = nm; else if (d.sh.some(x => x.p)) sh.s = "عرض " + (d.sh.filter(x => x.p).length + 1); } if (!sh) sh = add(nm || "عرض " + (d.sh.filter(x => x.p).length + 1)); if (a === "hand" && sh.p) { err = "has"; return false; } }
+    if (a === "rm") { if (!me.owner && who !== d.by) { err = "who"; return false; } d.rm = { at: now, by: who }; return; }
     if (a !== "fwd" && a !== "min" && !sh) { err = "sh"; return false; } last = sh ? sh.id : "";
     if (a === "paper") { const L = (Array.isArray(o.lines) ? o.lines : []).slice(0, 400).map(ordLine).filter(l => l.n); if (!L.length) { err = "empty"; return false; } const C = await ordCtx(env, d, sh.s);
       /* the same shop again: other lines are the rest of the same quote, the same lines are a newer copy */
@@ -2023,7 +2024,10 @@ async function ordApi(env, me, o) {
     if (a === "fwd") { const s = String(o.s || "").trim().slice(0, 80), ask = {}; for (const [k, v] of Object.entries(o.ask || {}).slice(0, 400)) if (d.it.some(x => x.k === k) && num(v) > 0) ask[k] = num(v); if (s.length < 2 || !Object.keys(ask).length) { err = "s"; return false; } d.sh = d.sh || []; if (d.sh.some(x => x.s === s && !los(x))) { const z = d.sh.find(x => x.s === s && !los(x)); if (!z.p) { z.at = now; z.ask = o.all ? null : ask; } return; } Object.assign(add(s), { at: now, ask: o.all ? null : ask, w: 1 }); return; }
     err = "a"; return false;
   });
-  if (!d) return json({ ok: false, err: "none" }, 404); if (err) return json({ ok: false, err }, 400); return json({ ok: true, o: Object.assign(d, { id }), sh: last });
+  if (!d) return json({ ok: false, err: "none" }, 404); if (err) return json({ ok: false, err }, 400); /* the order was taken back (kept in the store, hidden): its items are «not ordered» again */
+  if (a === "rm") { const r = await env.DB.prepare("SELECT data FROM docs WHERE col='shortord' AND id='main'").first(); let m = {}; try { m = JSON.parse(r.data).m || {}; } catch (e) { } let n = 0; const own = d.it.filter(x => !m[x.k]); for (const k in m) if (m[k].at === d.at && m[k].s === d.g) { delete m[k]; n++; }
+    /* what was added by hand left the list when it was sent: it comes back too */ if (own.length) { const ra = await env.DB.prepare("SELECT data FROM docs WHERE col='shortadd' AND id='main'").first(); let am = {}; try { am = JSON.parse(ra.data).m || {}; } catch (e) { } own.forEach((x, i) => { const y = "a" + now.toString(36) + i; am[y] = { id: y, g: d.g, c: String(x.c || "").slice(0, 30), n: String(x.n || "").slice(0, 100), q: x.q, by: d.by || who, at: now }; }); await writeDoc(env, "shortadd", "main", { m: am, at: now }); } if (n) await writeDoc(env, "shortord", "main", { m, at: now }); await shortDrop(env); }
+  return json({ ok: true, o: Object.assign(d, { id }), sh: last });
 }
 /* an invoice entered in the ledger is compared too: it answers for a shop that sent no paper, and it is held against the quote when there was one */
 /* what every ordered item cost at its last purchase BEFORE the order, from the invoices themselves (piece, with VAT, date, shop); no clear invoice → the cost on record, without a date */
