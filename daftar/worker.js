@@ -1897,7 +1897,7 @@ async function shortSet(env, ops) {
 async function shortSave(env) { const t = Date.now(); SHORTC = null; const w = await shortData(env), v = Object.assign({}, w); delete v.lf; await env.DB.prepare("INSERT OR REPLACE INTO meta (k,v) VALUES ('short_l',?)").bind(JSON.stringify({ t, m: w.lf })).run(); await env.DB.prepare("INSERT OR REPLACE INTO meta (k,v) VALUES ('short_v',?)").bind(JSON.stringify({ t, v })).run(); return v; }
 async function shortDrop(env) { SHORTC = null; await env.DB.prepare("INSERT OR REPLACE INTO meta (k,v) VALUES ('short_d',?)").bind(String(Date.now())).run(); }
 async function shortStored(env) { try { const rs = (await env.DB.prepare("SELECT k, v FROM meta WHERE k IN ('short_v','short_d')").all()).results || [], g = k => (rs.find(r => r.k === k) || {}).v, o = JSON.parse(g("short_v") || "null"); return o && o.t > (+g("short_d") || 0) ? o : null; } catch (e) { return null; } }
-async function shortTick(env) { try { await jdStale(env); } catch (e) { } try { await alFold(env); } catch (e) { } try { await carPour(env); } catch (e) { } const o = await shortStored(env); if (!o || Date.now() - o.t > 240000) await shortSave(env); }
+async function shortTick(env) { try { await jdStale(env); } catch (e) { } try { await alFold(env); } catch (e) { } try { await carHeal(env); } catch (e) { } try { await carPour(env); } catch (e) { } const o = await shortStored(env); if (!o || Date.now() - o.t > 240000) await shortSave(env); }
 async function shortData(env) {
   if (SHORTC && Date.now() - SHORTC.t < 180000) return SHORTC.v;
   const all = async (q, ...a) => (await env.DB.prepare(q).bind(...a).all()).results || [], now = Date.now(), m30 = now - 30 * 864e5;
@@ -2879,6 +2879,14 @@ async function carPour(env, only) {
   if (out.length || ch) { await writeDoc(env, "carcr", "main", { p: dp, l: dl, at: now }); await shortDrop(env); }
   return out;
 }
+/* owner 29 Dec («راجعه»: Dairy Milk 9g asked for 1,889): the size typed for a wholesale barcode was the supplier's whole carton (24 × 12 = 288) while the barcode rung at the till is one box of 24, so every box sold counted as 288 pieces. When the size is at least 1.8 times what the costs say, and a divisor of it fits the cost within 5% and the price too, that divisor is the pieces per sale (sn). n stays the supplier's carton */
+const carSize = (n, kc, ki, pc, pi) => { if (!(n > 1 && kc > 0 && ki > 0 && pc > 0 && pi > 0)) return 0; const k = kc / ki, p = pc / pi; if (n < 1.8 * k || n < 1.8 * p || k < 1.8) return 0; let b = 0; for (let d = 2; d < n; d++) if (n % d === 0 && Math.abs(d / k - 1) <= 0.05 && p / d >= 0.7 && p / d <= 1.15 && (!b || Math.abs(d - k) < Math.abs(b - k))) b = d; return b; };
+async function carHeal(env) {
+  const x = await env.DB.prepare("SELECT data FROM docs WHERE col='stockq' AND id='car'").first(); if (!x) return 0; const P = JSON.parse(x.data).pairs || [], cat = await posCat(env), by = new Map(), now = Date.now(); let ch = 0; for (const [c, w] of cat.by) by.set(nqNorm(c), w);
+  for (let i = 0; i < P.length; i++) { const p = P[i]; if (p.sn) continue; const c = by.get(nqNorm(p.cc)), q = by.get(nqNorm(p.pc)); if (!c || !q) continue; const d = carSize(+p.n, +c[3], +q[3], +c[2], +q[2]); if (!d) continue;
+    const u = await env.DB.prepare("UPDATE docs SET data=json_set(data,?,?,'$.at',?), at=?, v=v+1 WHERE col='stockq' AND id='car' AND json_extract(data,?)=?").bind("$.pairs[" + i + "].sn", d, now, now, "$.pairs[" + i + "].cc", String(p.cc)).run(); if (u && u.meta && u.meta.changes) ch++; }
+  if (ch) { POSCAT = null; await shortDrop(env); } return ch;
+}
 async function jdRows(env, id) { return ((await env.DB.prepare("SELECT id,data FROM docs WHERE col=?").bind("jardc/" + id).all()).results || []).map(x => JSON.parse(x.data)); }
 /* owner 30 Nov: in الجرد an item with no photo cannot be counted until it is photographed — «has a photo» is the same test the ledger uses (cashier photo of the barcode under a year, an uploaded photo by name, or the price-page sheet photo) */
 let JDPH = null;
@@ -2998,7 +3006,7 @@ async function posJardApi(env, req, me, p, q) {
     const ex = doc.pairs.find(x => String(x.cc) === cc);
     if (o.del) { if (!me.owner) return json({ ok: false, err: "auth" }, 403); doc.pairs = doc.pairs.filter(x => !(String(x.cc) === cc && String(x.pc) === pc)); }
     else { if (!(n > 1 && n <= 5000)) return json({ ok: false, err: "n" }); if (ex && String(ex.pc) !== pc) { const wo = c.by.get(String(ex.pc)); return json({ ok: false, err: "used", name: wo ? String(wo[1] || "") : String(ex.pc) }); } if (doc.pairs.some(x => String(x.pc) === cc)) return json({ ok: false, err: "ispc" }); const rec = { cc, pc, n, by: me.name || me.email, at: Date.now() }; if (ex) { rec.at0 = ex.at0 != null ? ex.at0 : +ex.at || 0; Object.assign(ex, rec); delete ex.sn; } else doc.pairs.push(rec); }
-    doc.at = Date.now(); await writeDoc(env, "stockq", "car", doc); POSCAT = null; try { await carPour(env, cc); } catch (e) { } return json({ ok: true, car: await jdCarOf(env, c, pc), row: o.del ? null : [cc, (String(wp[1] || "").replace(/\s+/g, " ").trim() + " ×" + n).slice(0, 90), +wc[2] || 0] });
+    doc.at = Date.now(); await writeDoc(env, "stockq", "car", doc); POSCAT = null; try { await carHeal(env); } catch (e) { } try { await carPour(env, cc); } catch (e) { } return json({ ok: true, car: await jdCarOf(env, c, pc), row: o.del ? null : [cc, (String(wp[1] || "").replace(/\s+/g, " ").trim() + " ×" + n).slice(0, 90), +wc[2] || 0] });
   }
   if (p === "/api/pos/jard/photo" && req.method === "POST") {
     const code = String(q.get("code") || "").trim().slice(0, 40), w = c.by.get(code), nm = (w ? String(w[1] || "") : String(q.get("name") || "")).replace(/\s+/g, " ").trim().slice(0, 120), un = me.name || me.email, now = Date.now();
