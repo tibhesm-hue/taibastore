@@ -1349,6 +1349,148 @@ h += F.whyId ? window.jdWhyHTML(F.whyId) : '<div style="margin-top:8px;padding:8
     if (S.owner && rp === x.c) h += '<div style="max-height:180px;overflow:auto;margin-top:6px;padding:6px;background:#f5f5f5;border-radius:10px">' + (D.reps || []).concat(["مندوب أولكر", "مندوب كيت كات"]).map(function (s) { return '<button type="button" class="btn sm ghost" data-shrs="' + esc(s) + '" data-shc="' + esc(x.c) + '" style="margin:3px 0 0 4px">' + esc(s) + "</button>"; }).join("") + "</div>";
     return h + "</div>";
   }
+  /* owner 29 Dec («الجهاز يقارن… نكمل من محل ثاني»): the sent lists. The paper a shop answers with (quote or invoice, PDF or photo) is read, held against what was asked, and only what is missing goes to the next shop, until nothing is left */
+  var OL = null, OA = 0, OB = 0, OV = null, OP = {}, OX = {}, OT = null, ON = "", OQ = "", OE = "", OG = "";
+  function oload(f) { if (OB || (!f && Date.now() - OA < 60000)) return; OB = 1; OA = Date.now(); fetch("/api/short/ord", { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) { if (j && j.ok) { OL = j.L; if (!typing()) redraw(); ocheck(); } }).catch(function () { }).then(function () { OB = 0; }); }
+  function opost(b, ok) { b.emp = me0(); return fetch("/api/short/ord", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then(function (r) { return r.json(); }).then(function (j) { if (!j || !j.ok) throw 0; OL = (OL || []).map(function (o) { return o.id === j.o.id ? j.o : o; }); if (ok) ok(j.o); redraw(); return j.o; }).catch(function () { say("ما انحفظ — تأكد من النت"); redraw(); return null; }); }
+  function oget() { return OV && (OL || []).filter(function (o) { return o.id === OV.id; })[0]; }
+  function oask(o, s) { if (s.ask) return s.ask; var m = {}; o.it.forEach(function (x) { m[x.k] = x.q; }); return m; }
+  function osum(L) { var m = {}; (L || []).forEach(function (l) { if (l.k) m[l.k] = (m[l.k] || 0) + (l.pcs || 0); }); return m; }
+  function ohave(o, s) { if (!s.p) return {}; var m = s.p.all ? Object.assign({}, oask(o, s)) : osum(s.p.L); for (var k in s.ed || {}) m[k] = s.ed[k]; return m; }
+  function omin(x) { var u = units(x); return u[u.length - 1][0]; }
+  function olack(x, q, got) { var r = Math.round((q - got) * 1000) / 1000; return r > 0 && r >= omin(x) * 0.5 ? r : 0; }
+  /* what no shop has promised yet: a shop that has not answered still holds what it was asked for */
+  function orem(o) { var got = {}; o.sh.forEach(function (s) { var m = s.p ? ohave(o, s) : oask(o, s); for (var k in m) got[k] = (got[k] || 0) + m[k]; }); return o.it.map(function (x) { return { x: x, r: olack(x, x.q, got[x.k] || 0) }; }).filter(function (y) { return y.r > 0; }); }
+  function ounk(s) { return s.p ? s.p.L.map(function (l, i) { return { l: l, i: i }; }).filter(function (y) { return !y.l.k && !y.l.how; }) : []; }
+  function ocmp(o, s) { var a = oask(o, s), h = ohave(o, s), R = { f: [], p: [], n: [] }; o.it.forEach(function (x) { if (!a[x.k]) return; var g = h[x.k] || 0, l = olack(x, a[x.k], g); R[!l ? "f" : g > 0 ? "p" : "n"].push({ x: x, a: a[x.k], g: g, l: l }); }); R.u = ounk(s); return R; }
+  function ow(x, q) { return q > 0 ? words(x, q, 1) || q + " حبة" : "0"; }
+  function obtn(a, t, g, ex) { return '<button type="button" class="btn' + (g ? " ghost" : "") + '" data-oa="' + a + '"' + (ex || "") + ' style="width:100%;margin-top:10px;padding:13px 6px;font-size:16px' + (g ? "" : ";background:#1f9d55;border-color:#1f9d55;color:#fff") + '">' + t + "</button>"; }
+  function osm(a, t, ex, on) { return '<button type="button" class="btn sm' + (on ? "" : " ghost") + '" data-oa="' + a + '"' + (ex || "") + ' style="flex:1 1 0;min-width:0;padding:10px 4px">' + t + "</button>"; }
+  function oshow(o) { if (Date.now() - o.at > 14 * 864e5) return false; var w = o.sh.some(function (s) { return !s.p; }), r = orem(o).length; return w || r > 0 || Date.now() - o.at < 2 * 864e5; }
+  function ostrip() {
+    var L = (OL || []).filter(oshow); if (!L.length) return "";
+    return '<div class="small muted">الطلبيات المرسلة:</div><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:10px">' + L.map(function (o) {
+      var w = o.sh.filter(function (s) { return !s.p; })[0], r = orem(o).length, t = w ? ["بانتظار " + nm(w.s), "#b45309"] : r ? ["باقي " + r + " صنف", "#c62828"] : ["✓ كاملة", "#1f7a4d"];
+      return '<button type="button" data-oo="' + esc(o.id) + '" style="padding:9px 4px;border-radius:10px;font-family:inherit;font-weight:700;border:1px solid #ddd!important;background:#fff;color:#222">' + esc(nm(o.g)) + " " + day(o.at) + '<span class="small" style="display:block;color:' + t[1] + '">' + esc(t[0]) + "</span></button>"; }).join("") + "</div>";
+  }
+  function oview() {
+    var o = oget(); if (!o) { OV = null; return ""; } var R = orem(o), back = '<button type="button" class="btn sm ghost" data-oa="back" style="padding:8px 14px;margin-bottom:8px">رجوع</button>';
+    if (OV.v === "f") return back + ofwd(o, R);
+    var sx = OV.sh && o.sh.filter(function (s) { return s.id === OV.sh; })[0]; if (sx && sx.p) return back + ocard(o, sx, R);
+    var wait = o.sh.filter(function (s) { return !s.p; }).length;
+    var h = back + '<div style="font-size:19px;font-weight:800">طلبية ' + esc(nm(o.g)) + " " + day(o.at) + '</div><div class="small muted">' + o.it.length + " صنف" + (o.by ? " — أرسلها " + esc(o.by) : "") + (R.length ? ' · <b style="color:#c62828">باقي ' + R.length + " صنف</b>" : "") + "</div>";
+    o.sh.forEach(function (s, i) {
+      var pr = OP[o.id + s.id], n = Object.keys(oask(o, s)).length, st, c = s.p ? ocmp(o, s) : null; if (pr) st = [pr, "#1565c0"]; else if (!s.p) st = ["بانتظار الفاتورة أو عرض السعر · " + n + " صنف", "#b45309"]; else { var lk = c.p.length + c.n.length; st = [(s.p.src === "hand" ? "رد بدون ورقة" : s.p.src === "inv" ? "انقارنت بالفاتورة" : "الورقة وصلت") + " · " + (lk ? "كامل " + c.f.length + " · ناقص " + lk : "كامل") + (c.u.length ? " · ما انعرف " + c.u.length : ""), lk || c.u.length ? "#c62828" : "#1f7a4d"]; }
+      h += '<div style="padding:12px;margin-top:10px;border:1px solid #cfc8b4!important;border-radius:12px;background:#fff"><div' + (s.p && !pr ? ' data-osh="' + s.id + '"' : "") + ' style="display:flex;gap:10px;align-items:center' + (s.p ? ";cursor:pointer" : "") + '"><b style="width:28px;height:28px;border-radius:50%;background:#efede6;display:flex;align-items:center;justify-content:center;flex:none">' + (i + 1) + '</b><div style="flex:1;min-width:0"><b style="display:block">' + esc(nm(s.s)) + '</b><span class="small" style="font-weight:700;color:' + st[1] + '">' + esc(st[0]) + "</span></div>" + (s.p && s.p.amt ? '<b style="white-space:nowrap">' + Math.round(s.p.amt).toLocaleString("en-US") + " ر</b>" : "") + "</div>";
+      if (!s.p && !pr) h += '<button type="button" class="btn" data-oa="file" data-s="' + s.id + '" style="width:100%;margin-top:10px;padding:13px 6px">أضف الفاتورة أو عرض السعر</button><div style="display:flex;gap:6px;margin-top:6px">' + osm("hand", "رد بدون ورقة", ' data-s="' + s.id + '"') + osm("ren", "غيّر المحل", ' data-s="' + s.id + '"') + "</div>";
+      if (OE === s.id) h += opick("rn", o, []);
+      if (s.p && !pr) h += '<div style="display:flex;gap:6px;margin-top:10px">' + osm("cmp", "شوف المقارنة", ' data-s="' + s.id + '"') + "</div>";
+      if (s.inv) { var iv = oinv(o, s); h += '<div class="small" style="margin-top:8px;font-weight:700;color:' + (iv.length ? "#c62828" : "#1f7a4d") + '">' + (iv.length ? "الفاتورة أقل من الورقة في " + iv.length + " صنف:" : "✓ الفاتورة مثل الورقة") + "</div>" + iv.slice(0, 40).map(function (y) { return '<div class="small" style="padding:4px 0;border-top:1px solid #eee">' + esc(y.x.n) + ": الورقة " + ow(y.x, y.a) + "، الفاتورة " + (y.g ? ow(y.x, y.g) : "ما طلع فيها") + "</div>"; }).join(""); }
+      h += "</div>";
+    });
+    if (R.length) h += obtn("fwd", "أرسل الباقي لمحل ثاني (" + R.length + " صنف)"); else if (!wait) h += '<div style="margin-top:12px;padding:12px;border-radius:12px;background:#e7f4ec;color:#1f7a4d;font-weight:800;text-align:center">✓ الطلبية كاملة</div>';
+    return h;
+  }
+  function oinv(o, s) { var a = ohave(o, s), g = osum(s.inv.L), q = oask(o, s); return o.it.filter(function (x) { return a[x.k] > 0 && q[x.k]; }).map(function (x) { return { x: x, a: a[x.k], g: g[x.k] || 0 }; }).filter(function (y) { return olack(y.x, y.a, y.g) > 0; }); }
+  function ocard(o, s, R) {
+    var c = ocmp(o, s), rm = {}, f = (OV.f === "u" && !c.u.length ? "" : OV.f) || (c.u.length ? "u" : "l"), src = {}; R.forEach(function (y) { rm[y.x.k] = y.r; }); s.p.L.forEach(function (l, i) { if (l.k) (src[l.k] = src[l.k] || []).push({ l: l, i: i }); });
+    var sq = function (k, n, t, col, on) { return '<button type="button" data-of="' + k + '" style="flex:1 1 0;min-width:0;padding:10px 2px;border-radius:12px;font-family:inherit;background:#fff;color:#222;border:' + (on ? "2px solid " + col : "1px solid #ddd") + '!important"><b style="display:block;font-size:22px;color:' + col + '">' + n + '</b><span style="font-weight:700">' + t + "</span></button>"; };
+    var h = '<div style="font-size:19px;font-weight:800">' + esc(nm(s.s)) + '</div><div class="small muted">' + (s.p.src === "hand" ? "رد بدون ورقة: عدّل اللي ناقص عنده" : s.p.src === "inv" ? "من الفاتورة " + day(s.p.at) : "الورقة " + day(s.p.at) + (s.p.by ? " — أضافها " + esc(s.p.by) : "")) + " · طلبت منه " + Object.keys(oask(o, s)).length + " صنف</div>";
+    h += '<div style="display:flex;gap:7px;margin:10px 0 4px">' + sq("f", c.f.length, "كامل", "#1f7a4d", f === "f") + sq("p", c.p.length, "ناقص", "#c62828", f === "p" || f === "l") + sq("n", c.n.length, "ما عنده", "#c62828", f === "n" || f === "l") + (c.u.length ? sq("u", c.u.length, "ما انعرف", "#b45309", f === "u") : "") + "</div>";
+    if (OP[o.id + s.id]) h += '<div class="small" style="color:#1565c0;font-weight:700">' + esc(OP[o.id + s.id]) + "</div>";
+    if (s.p.lc && s.p.lc > s.p.L.length) h += '<div class="small" style="color:#c62828;font-weight:700">الورقة فيها ' + s.p.lc + " سطر، وانقرأ منها " + s.p.L.length + "</div>";
+    var xt = s.p.L.filter(function (l) { return l.how === "extra" && l.q > 0; }); if (xt.length) h += '<button type="button" data-of="x" style="display:block;width:100%;text-align:start;background:none;border:0;padding:8px 0;font-family:inherit;font-weight:700;color:#b45309">في الورقة ' + xt.length + " صنف ما طلبناه " + (f === "x" ? "▴" : "▾") + "</button>";
+    if (f === "x") return h + xt.map(function (l) { return '<div style="padding:8px 0;border-top:1px solid #eee"><b>' + esc(l.n) + '</b><span class="small muted"> · ' + esc(l.q) + " " + esc(l.unit || "") + "</span></div>"; }).join("");
+    if (f === "u") { h += '<div class="small muted" style="padding:6px 0">أسطر في الورقة ما عرفنا أي صنف هي:</div>' + c.u.map(function (y) { var g = y.l.sg && o.it.filter(function (x) { return x.k === y.l.sg; })[0], e = ' data-i="' + y.i + '"'; return '<div style="padding:10px 0;border-top:1px solid #eee"><b>' + esc(y.l.n) + '</b><span class="small muted"> · ' + esc(y.l.q) + " " + esc(y.l.unit || "") + "</span>" + (OT === y.i ? opickItem(o, c) : (g ? '<div class="small" style="margin-top:4px">هو «<b>' + esc(g.n) + "</b>»؟</div>" : "") + '<div style="display:flex;gap:6px;margin-top:6px">' + (g ? osm("yes", "نعم", e, 1) : "") + osm("oth", g ? "لا، صنف ثاني" : "اختر الصنف", e) + osm("no", "ما طلبناه", e) + "</div>") + "</div>"; }).join(""); return h + (c.p.length + c.n.length ? '<button type="button" class="btn ghost" data-of="l" style="width:100%;margin-top:12px;padding:13px 6px">شوف الناقص (' + (c.p.length + c.n.length) + " صنف)</button>" : ""); }
+    var L = f === "f" ? c.f : f === "p" ? c.p : f === "n" ? c.n : c.p.concat(c.n);
+    h += L.map(function (y) {
+      var k = y.x.k, r = rm[k], w = (src[k] || []).filter(function (z) { return z.l.how !== "link"; })[0], ed = s.ed && s.ed[k] != null;
+      return '<div style="display:flex;gap:10px;align-items:flex-start;padding:11px 0;border-top:1px solid #eee">' + (r ? '<input type="checkbox" data-ox="' + esc(k) + '"' + (OX[o.id + k] ? "" : " checked") + ' aria-label="مع الباقي" style="width:26px;height:26px;flex:0 0 26px;margin:0">' : "") + '<div style="flex:1;min-width:0"><b style="display:block">' + esc(y.x.n) + '</b><span class="small">طلبت ' + ow(y.x, y.a) + " · " + (y.g ? "عنده <b>" + ow(y.x, y.g) + "</b>" : '<b style="color:#c62828">ما عنده</b>') + (ed ? " (معدّل)" : "") + "</span>" + (w ? '<span class="small muted" style="display:block">في الورقة: ' + esc(w.l.n) + "</span>" : "") + (r ? '<b class="small" style="display:block;color:#c62828">باقي ' + ow(y.x, up(y.x, r)) + "</b>" : y.l ? '<span class="small" style="display:block;color:#1f7a4d">الباقي عند محل ثاني</span>' : "")
+        + (OE === "q" + k ? '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px">' + split(y.x, y.g).map(function (a) { return '<label style="display:flex;gap:5px;align-items:center"><input inputmode="numeric" data-ou="' + a[2] + '" value="' + (a[0] || "") + '" placeholder="0" aria-label="' + a[1] + '" style="width:58px;height:42px;text-align:center;font-size:18px;font-weight:700;border:2px solid #1f6f54;border-radius:10px"><span style="font-weight:700">' + a[1] + "</span></label>"; }).join("") + '<button type="button" class="btn sm" data-oa="save" data-k="' + esc(k) + '">حفظ</button></div>' : '<div style="display:flex;gap:6px;margin-top:6px">' + osm("ed", "عدّل اللي عنده", ' data-k="' + esc(k) + '"') + (w ? osm("no", "مو هذا الصنف", ' data-i="' + w.i + '"') : "") + "</div>") + "</div></div>";
+    }).join("") || '<div class="small muted" style="padding:12px 0;text-align:center">ما فيه أصناف</div>';
+    var n = R.filter(function (y) { return !OX[o.id + y.x.k]; }).length;
+    if (n && f !== "f") h += obtn("fwd", "أرسل الباقي لمحل ثاني (" + n + " صنف)");
+    if (s.p.src !== "inv" && !OP[o.id + s.id]) h += obtn("file", s.p.src === "hand" ? "أضف الفاتورة أو عرض السعر" : "أضف ورقة ثانية بدل هذه", 1, ' data-s="' + s.id + '"');
+    return h;
+  }
+  function opickItem(o, c) { var t = OG.trim(), W = t.split(/\s+/).filter(Boolean), A = c.n.concat(c.p, c.f).filter(function (y) { return W.every(function (w) { return y.x.n.indexOf(w) >= 0; }); }).slice(0, 8); return '<input data-og="1" value="' + esc(OG) + '" placeholder="ابحث في أصناف الطلبية" style="width:100%;box-sizing:border-box;height:42px;margin-top:6px;font-size:16px;border:1px solid #999;border-radius:10px;padding:0 10px"><div data-ogr="1">' + opickRows(A) + "</div>"; }
+  function opickRows(A) { return A.map(function (y) { return '<button type="button" data-opk="' + esc(y.x.k) + '" style="display:block;width:100%;text-align:start;margin-top:4px;padding:10px;border:1px solid #ddd!important;border-radius:8px;background:#fff;color:#222;font-family:inherit">' + esc(y.x.n) + "</button>"; }).join(""); }
+  /* shops: whoever brought most of what is left first, then the Qassim shops */
+  function oshops(o, R) { var n = {}, K = {}; R.forEach(function (y) { K[y.x.k] = 1; }); ((D && D.items) || []).forEach(function (x) { if (K[nk(x.c)]) (x.src || []).forEach(function (s) { if (s[3] !== "b" && s[3] !== "h" && s[1]) n[s[0]] = (n[s[0]] || 0) + 1; }); }); ((D && D.qreps) || []).forEach(function (s) { n[s] = n[s] || 0; }); var had = o.sh.map(function (s) { return s.s; }); return Object.keys(n).filter(function (s) { return had.indexOf(s) < 0; }).sort(function (a, b) { return n[b] - n[a]; }).slice(0, 7); }
+  function opick(a, o, R) { return '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:10px">' + oshops(o, R).map(function (s) { return '<button type="button" data-o' + a + '="' + esc(s) + '" style="padding:12px 4px;border-radius:12px;font-family:inherit;font-weight:700;background:#fff;color:#222;border:' + (ON === s && a === "to" ? "2px solid #b8860b" : "1px solid #ddd") + '!important">' + esc(nm(s)) + "</button>"; }).join("") + '</div><div style="display:flex;gap:6px;margin-top:7px"><input data-onw="1" value="' + esc(OQ) + '" placeholder="محل ثاني: اكتب اسمه" style="flex:1;min-width:0;height:44px;font-size:16px;border:1px solid #999;border-radius:10px;padding:0 10px"><button type="button" class="btn sm" data-oa="' + a + 'w">اختر</button></div>'; }
+  function omsg(R) { return "السلام عليكم، طلبية أسواق طيبة (" + day(Date.now()) + "):\n" + R.map(function (y) { return "• " + y.x.n + " : " + words(y.x, up(y.x, y.r)); }).join("\n"); }
+  function ofwd(o, R0) {
+    var R = R0.filter(function (y) { return !OX[o.id + y.x.k]; }); if (!R.length) return '<div class="small muted">ما بقي شي ينرسل.</div>';
+    var h = '<div style="font-size:19px;font-weight:800">أرسل الباقي لمين؟</div><div class="small muted">' + R.length + " صنف باقية من طلبية " + esc(nm(o.g)) + " " + day(o.at) + "</div>" + opick("to", o, R);
+    return h + (ON ? obtn("send", "أرسل بالواتساب: " + esc(nm(ON))) : "") + '<div style="margin-top:12px;background:#e7f8e3;border-radius:14px;padding:12px;line-height:1.9;white-space:pre-line;color:#222">' + esc(omsg(R)) + "</div>";
+  }
+  function osend(o) {
+    var R = orem(o).filter(function (y) { return !OX[o.id + y.x.k]; }), to = ON, ask = {}; if (!R.length || !to) return; R.forEach(function (y) { ask[y.x.k] = up(y.x, y.r); });
+    if (!navigator.share) return say("هذا المتصفح ما يرسل — افتح الدفتر من الجوال");
+    navigator.share({ text: omsg(R) }).then(function () { return opost({ a: "fwd", id: o.id, s: to, ask: ask }, function () { ON = ""; OQ = ""; OV = { id: o.id, v: "o" }; }); }).catch(function () { });
+  }
+  /* reading the paper: two PDF pages (or one photo) at a time, so a long paper is read whole */
+  var OPR = "هذه صورة عرض سعر أو فاتورة من محل جملة سعودي، جاءت رداً على طلبية من «أسواق طيبة». اقرأ كل سطر صنف في الجدول كما هو مكتوب، من أول الصفحة إلى آخرها، ولا تخترع ما لا يُقرأ ولا تترك سطراً. لا تكتب أسطر المجاميع. إذا ظهر السطر نفسه في صورتين متداخلتين فاكتبه مرة واحدة.\nلكل سطر: name = الاسم كما هو مكتوب حرفياً، nameAr = الاسم بالعربي مع الحجم ورقم الصنف إن وجد، qty = الكمية المكتوبة رقماً، unit = الوحدة المكتوبة (كرتون أو شد أو علبة أو حبة) أو فارغ، price = سعر الوحدة، total = إجمالي السطر، ppu = عدد الحبات في الكرتون إن كان مكتوباً، na = true فقط إذا كُتب أن الصنف غير متوفر.\nأعد JSON فقط: {\"supplier\":\"\",\"amount\":null,\"lineCount\":null,\"items\":[{\"name\":\"\",\"nameAr\":\"\",\"qty\":0,\"unit\":\"\",\"price\":null,\"total\":null,\"ppu\":null,\"na\":false}]}\namount = المبلغ النهائي إن ظهر في هذه الصفحات. lineCount = رقم آخر سطر في الجدول إن كانت الأسطر مرقّمة.";
+  function ofile(o, sid) {
+    var f = document.getElementById("shPap"); if (!f) { f = document.createElement("input"); f.type = "file"; f.accept = "image/*,application/pdf"; f.multiple = true; f.id = "shPap"; f.style.display = "none"; f.addEventListener("change", function () { var L = Array.prototype.slice.call(f.files || []); f.value = ""; if (L.length) oread(f.dataset.o, f.dataset.s, L); }); document.body.appendChild(f); }
+    f.dataset.o = o.id; f.dataset.s = sid; f.click();
+  }
+  async function oread(oid, sid, files) {
+    var key = oid + sid, pr = function (t) { if (t) OP[key] = t; else delete OP[key]; redraw(); }, isP = function (f) { return f.type === "application/pdf" || /\.pdf$/i.test(f.name || ""); }, pdf = files.some(isP); if (OP[key]) return; pr("أفتح الورقة…");
+    try {
+      var G = [];
+      for (var f of files) { if (isP(f)) { var pg = await pdfToImgs(f); for (var i = 0; i < pg.length; i += 2) G.push(pg.slice(i, i + 2)); } else { var b = f; try { b = await shrink(f, true); } catch (e) { } try { var im = await loadImg(b); if (im.naturalWidth > im.naturalHeight * 1.15) { var dg = await detectRot(b); if (dg) b = await rotateBlob(b, dg); } } catch (e) { } G.push(await toTiles([b])); } }
+      var smp = await useSample(); if (!smp) throw new Error("nosample"); var L = [], amt = null, name = "", lc = 0;
+      for (var g = 0; g < G.length; g++) {
+        pr("أقرأ الورقة… " + (G.length > 1 ? (g + 1) + " من " + G.length : "")); var r = await readTry(smp, OPR, { images: G[g], modelTier: "default" }, function (x) { return Array.isArray(x.items); }, null, null, 180000); if (!r || !Array.isArray(r.items)) throw new Error("read");
+        var tail = L.slice(-12).map(function (x) { return x.name + "|" + x.qty + "|" + x.total; }); r.items.forEach(function (x) { if (!x || !(x.name || x.nameAr)) return; if (tail.indexOf(x.name + "|" + x.qty + "|" + x.total) >= 0) return; L.push(x); });
+        if (r.amount != null) amt = numA(r.amount); if (r.supplier && !name) name = r.supplier; lc = Math.max(lc, Math.round(numA(r.lineCount)) || 0);
+      }
+      if (!L.length) throw new Error("empty"); pr("أقارنها بالطلبية…");
+      var o = await opost({ a: "paper", id: oid, sh: sid, src: pdf ? "pdf" : "photo", lines: L.map(function (x) { return { name: x.name, nameAr: x.nameAr, qty: numA(x.qty), unit: x.unit, price: x.price == null ? 0 : numA(x.price), total: x.total == null ? 0 : numA(x.total), ppu: x.ppu == null ? 0 : numA(x.ppu), na: x.na === true }; }), amt: amt, name: name, lc: lc });
+      if (o) { if (OV && OV.id === oid) OV = { id: oid, v: "o", sh: sid }; await oai(oid, sid, smp); }
+    } catch (e) { say("ما انقرأت الورقة — جرّب مرة ثانية أو صوّرها أوضح"); try { diag({ stage: "ordPaper", err: String(e && e.message || e).slice(0, 160) }); } catch (x) { } }
+    pr("");
+  }
+  /* lines whose names are written differently: the reader ties them to the ordered items by meaning; the server refuses a tie whose size or number is different */
+  var OAI = {};
+  async function oai(oid, sid, smp) {
+    var key = oid + sid, o = (OL || []).filter(function (x) { return x.id === oid; })[0], s = o && o.sh.filter(function (x) { return x.id === sid; })[0]; if (!s || !s.p || OAI[key + s.p.at]) return; OAI[key + s.p.at] = 1;
+    var U = ounk(s), used = {}; if (!U.length) return; s.p.L.forEach(function (l) { if (l.k) used[l.k] = 1; }); var a = oask(o, s), I = o.it.filter(function (x) { return a[x.k] && !used[x.k]; }); if (!I.length) return;
+    OP[key] = "أتعرّف على الأصناف…"; redraw(); try {
+      smp = smp || await useSample(); if (!smp) return; var m = {}, sure = {};
+      for (var i = 0; i < U.length; i += 45) {
+        var P = U.slice(i, i + 45), left = I.filter(function (x) { return !Object.keys(m).some(function (q) { return m[q] === x.k; }); });
+        var q = "محل بقالة أرسل طلبية، ورد عليه محل الجملة بورقة فيها الأصناف بأسماء مكتوبة بطريقته. لكل سطر من الورقة حدّد أي صنف من الطلبية هو نفس المنتج (نفس الماركة ونفس النوع والنكهة ونفس الحجم). اختلاف الحجم أو النكهة أو الرقم يعني صنفاً آخر. إن لم يوجد فاكتب null. sure = true فقط إذا كنت متأكداً أنه نفس المنتج.\nأسطر الورقة:\n" + P.map(function (y, j) { return "L" + j + ": " + y.l.n + (y.l.n2 && y.l.n2 !== y.l.n ? " / " + y.l.n2 : "") + (y.l.ppu ? " (الكرتون " + y.l.ppu + ")" : ""); }).join("\n") + "\nأصناف الطلبية:\n" + left.map(function (x, j) { return "I" + j + ": " + x.n + (x.pk && x.pk[0] ? " (الكرتون " + x.pk[0] + ")" : ""); }).join("\n") + '\nأعد JSON فقط: {"m":[{"l":0,"i":0,"sure":true}]} حيث l رقم السطر و i رقم الصنف أو null.';
+        var r = await readTry(smp, q, { modelTier: "default" }, function (x) { return Array.isArray(x.m); }, null, null, 120000); ((r && r.m) || []).forEach(function (z) { var y = P[+String(z.l).replace(/\D/g, "")], x = z.i == null ? null : left[+String(z.i).replace(/\D/g, "")]; if (y && x) { m[y.i] = x.k; sure[y.i] = z.sure === true; } });
+      }
+      await opost({ a: "map", id: oid, sh: sid, by: "ai", m: m, sure: sure });
+    } catch (e) { } finally { delete OP[key]; redraw(); }
+  }
+  /* an invoice compared by the server while nobody was here still has names to tie */
+  function ocheck() { var o = oget(); if (!o) return; o.sh.forEach(function (s) { if (s.p && !s.p.ai && s.p.src !== "hand" && !OP[o.id + s.id] && ounk(s).length) oai(o.id, s.id); }); }
+  function oclick(t) {
+    var b, o; if (b = t.closest("[data-oo]")) { OV = { id: b.getAttribute("data-oo"), v: "o" }; OE = ""; ON = ""; redraw(); ocheck(); return true; }
+    if (!OV || !(o = oget())) return false; var go = function (v) { OV = Object.assign({ id: o.id }, v); OE = ""; OT = null; redraw(); var e = document.getElementById("shBox"); if (e) { e.scrollIntoView(); scrollBy(0, -75); } };
+    if (b = t.closest("[data-osh]")) { go({ v: "o", sh: b.getAttribute("data-osh") }); return true; }
+    if (b = t.closest("[data-of]")) { OV.f = OV.f === b.getAttribute("data-of") ? "l" : b.getAttribute("data-of"); OE = ""; OT = null; redraw(); return true; }
+    if (t.dataset && t.dataset.ox != null) { OX[o.id + t.dataset.ox] = t.checked ? 0 : 1; setTimeout(redraw, 0); return true; }
+    if (b = t.closest("[data-oto]")) { ON = b.getAttribute("data-oto"); redraw(); return true; }
+    if (b = t.closest("[data-orn]")) { opost({ a: "name", id: o.id, sh: OE, s: b.getAttribute("data-orn") }); OE = ""; return true; }
+    if (b = t.closest("[data-opk]")) { var mm = {}; mm[OT] = b.getAttribute("data-opk"); OT = null; OG = ""; opost({ a: "map", id: o.id, sh: OV.sh, by: "hand", m: mm }); return true; }
+    if (!(b = t.closest("[data-oa]"))) return false; var a = b.getAttribute("data-oa"), sid = b.getAttribute("data-s"), i = b.getAttribute("data-i"), k = b.getAttribute("data-k"), m1 = {};
+    if (a === "back") { if (OV.v === "f" && OV.sh) go({ v: "o", sh: OV.sh }); else if (OV.v === "f" || OV.sh) go({ v: "o" }); else { OV = null; redraw(); } }
+    else if (a === "fwd") { ON = ""; go({ v: "f", sh: OV.sh }); } else if (a === "send") osend(o); else if (a === "file") ofile(o, sid);
+    else if (a === "cmp") go({ v: "o", sh: sid }); else if (a === "hand") { b.disabled = true; opost({ a: "hand", id: o.id, sh: sid }, function () { OV = { id: o.id, v: "o", sh: sid, f: "f" }; }); }
+    else if (a === "ren") { OE = OE === sid ? "" : sid; OQ = ""; redraw(); }
+    else if (a === "tow" || a === "rnw") { var v = OQ.replace(/\s+/g, " ").trim(); if (v.length < 2) { say("اكتب اسم المحل"); return true; } if (a === "tow") { ON = v; redraw(); } else { opost({ a: "name", id: o.id, sh: OE, s: v }); OE = ""; OQ = ""; } }
+    else if (a === "yes") { m1[i] = OV.sh && o.sh.filter(function (s) { return s.id === OV.sh; })[0].p.L[i].sg; opost({ a: "map", id: o.id, sh: OV.sh, by: "hand", m: m1 }); }
+    else if (a === "no") { m1[i] = ""; opost({ a: "map", id: o.id, sh: OV.sh, by: "hand", m: m1 }); } else if (a === "oth") { OT = +i; OG = ""; redraw(); }
+    else if (a === "ed") { OE = OE === "q" + k ? "" : "q" + k; redraw(); }
+    else if (a === "save") { var q = 0; Array.prototype.forEach.call(b.parentNode.querySelectorAll("[data-ou]"), function (e) { q += (+num(e.value) || 0) * +e.dataset.ou; }); OE = ""; opost({ a: "have", id: o.id, sh: OV.sh, k: k, q: q }); }
+    return true;
+  }
+  function oinput(t) { if (t.dataset.onw) OQ = t.value; if (t.dataset.og) { OG = t.value; var o = oget(), s = o && o.sh.filter(function (x) { return x.id === OV.sh; })[0], el = t.parentNode.querySelector("[data-ogr]"); if (s && el) { var c = ocmp(o, s), W = OG.trim().split(/\s+/).filter(Boolean); el.innerHTML = opickRows(c.n.concat(c.p, c.f).filter(function (y) { return W.every(function (w) { return y.x.n.indexOf(w) >= 0; }); }).slice(0, 8)); } } }
   function found() {
     if (FD.t.trim().length < 2) return "";
     var b = function (c, n, label) { return '<button type="button" data-shpick="' + esc(c) + '" data-shpn="' + esc(n) + '" style="display:block;width:100%;text-align:start;margin-top:4px;padding:9px;border:1px solid #ddd;border-radius:8px;background:#fff;color:#222;font-family:inherit">' + label + "</button>"; };
@@ -1360,12 +1502,12 @@ h += F.whyId ? window.jdWhyHTML(F.whyId) : '<div style="margin-top:8px;padding:8
     var h = "";
     if (open) {
       h += '<div style="padding:10px;border:1px solid #e0c36a;border-radius:12px;background:#fff;color:#222">';
-      if (!D) h += "جاري الحساب…";
+      if (OV) h += oview(); if (OV) { } else if (!D) h += "جاري الحساب…";
       else {
         var g = {}; D.items.forEach(function (x) { x.sl.forEach(function (s) { if (!x.o || x.o.s === s) g[s] = (g[s] || 0) + 1; }); });
         (D.adds || []).forEach(function (a) { g[a.g] = (g[a.g] || 0) + 1; });
         var tile = function (s) { return '<button type="button" data-shs="' + esc(s) + '" style="padding:8px 4px;border-radius:10px;font-family:inherit;font-weight:700;border:' + (sup === s ? "2px solid #b8860b" : "1px solid #ddd") + ';background:#fff;color:#222">' + esc(s) + ' <span style="color:#d32f2f">' + (g[s] || "") + "</span></button>"; };
-        h += '<div class="small muted">من القصيم:</div><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px">' + CATS.map(tile).join("") + "</div>";
+        h += ostrip() + '<div class="small muted">من القصيم:</div><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px">' + CATS.map(tile).join("") + "</div>";
         h += '<div class="small muted" style="margin-top:8px">المناديب:</div><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;max-height:200px;overflow:auto">' + Object.keys(g).filter(function (s) { return CATS.indexOf(s) < 0; }).sort(function (a, b) { return g[b] - g[a]; }).map(tile).join("") + "</div>";
         if (!sup) h += '<div class="small muted" style="margin-top:8px">اضغط على قسم أو مندوب.</div>';
         else {
@@ -1466,7 +1608,7 @@ h += F.whyId ? window.jdWhyHTML(F.whyId) : '<div style="margin-top:8px;padding:8
     if ((b = t.closest("#mtRow [data-mtgo], #mtRow [data-shsq], #mtRow [data-jdgo]"))) {
       e.preventDefault(); e.stopImmediatePropagation();
       var k = b.getAttribute("data-mtgo"); go("apv");
-      if (k) mtThen('#sxApv [data-sx3="sxApv|' + k + '"]', 0); else if (b.hasAttribute("data-jdgo")) mtThen("#sxApv [data-jdgo]", 0); else { open = true; cached(); if (stale()) load(); redraw(); }
+      if (k) mtThen('#sxApv [data-sx3="sxApv|' + k + '"]', 0); else if (b.hasAttribute("data-jdgo")) mtThen("#sxApv [data-jdgo]", 0); else { open = true; OV = null; oload(1); cached(); if (stale()) load(); redraw(); }
       return;
     }
     if (t.closest('nav.tabs [data-go="home"]')) setTimeout(function () { var h = document.querySelector("#sxHome button:not(.ghost)"); if (h && h.dataset.sx2 === "sxHome|expiry") mtThen('[data-sx2="sxHome|sales"]', 0); }, 250);
@@ -1480,7 +1622,7 @@ h += F.whyId ? window.jdWhyHTML(F.whyId) : '<div style="margin-top:8px;padding:8
     if (!navigator.share) return say("هذا المتصفح ما يرسل — افتح الدفتر من الجوال");
     navigator.share({ text: text }).then(function () {
       var done = function () { L.forEach(function (x) { delete Q[x.c]; clearTimeout(qt[x.c]); }); L.forEach(function (x) { delete E[nk(x.c)]; }); skipped.forEach(function (c) { delete X[nk(c)]; }); XT = Date.now(); };
-      return fetch("/api/short/sent", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ sup: to, skipped: skipped, emp: (S.xId || {}).emp, adds: A.map(function (a) { return a.id; }), items: L.map(function (x) { return { code: x.c, qty: x.order }; }) }) }).then(function (r) { return r.json(); }).catch(function () { return null; }).then(function (j) { if (!j || !j.ok) return say("انرسلت، بس ما تسجلت في الدفتر — تأكد من النت"); done(); redraw(); load(); });
+      return fetch("/api/short/sent", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ sup: to, skipped: skipped, emp: (S.xId || {}).emp, adds: A.map(function (a) { return a.id; }), addl: A.map(function (a) { return { c: a.c, n: a.n, q: a.q }; }), items: L.map(function (x) { return { code: x.c, qty: x.order }; }) }) }).then(function (r) { return r.json(); }).catch(function () { return null; }).then(function (j) { if (!j || !j.ok) return say("انرسلت، بس ما تسجلت في الدفتر — تأكد من النت"); done(); redraw(); load(); oload(1); });
     }).catch(function () { });
   }
   document.addEventListener("input", function (e) {
@@ -1490,14 +1632,14 @@ h += F.whyId ? window.jdWhyHTML(F.whyId) : '<div style="margin-top:8px;padding:8
     if (t.dataset.shpc) PF.c = num(t.value); if (t.dataset.shps) PF.s = num(t.value);
     if (t.dataset.shfq) FD.q = num(t.value);
     if (t.dataset.shf) { FD.t = t.value; FD.r = []; var put = function () { var el = document.querySelector("[data-shfr]"); if (el) el.innerHTML = found(); }; put(); clearTimeout(ft); ft = setTimeout(function () { var q0 = FD.t; fetch("/api/short/find?q=" + encodeURIComponent(q0), { credentials: "same-origin" }).then(function (r) { return r.json(); }).then(function (j) { if (j.ok && q0 === FD.t) { FD.r = j.items; put(); } }).catch(function () { }); }, 350); }
-    if (t.dataset.shbt) BC.t = num(t.value); if (t.dataset.shnt) NE.t = t.value;
+    oinput(t); if (t.dataset.shbt) BC.t = num(t.value); if (t.dataset.shnt) NE.t = t.value;
     if (t.dataset.shn) { F.qty = num(t.value); }
   });
   document.addEventListener("click", function (e) {
     var t = e.target; if (!t || !t.closest) return; var b;
-    if (t.closest("[data-shsq]")) { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); open = !open; ed = ""; if (open) { cached(); if (stale()) load(); } square(); redraw(); return; }
+    if (t.closest("[data-shsq]")) { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); open = !open; ed = ""; OV = null; if (open) { oload(1); cached(); if (stale()) load(); } square(); redraw(); return; }
     if (open && t.closest("#sxCl button, #sxV button, #sxApv button, #mtRow button, nav.tabs button")) { open = false; redraw(); return; }
-    if (!t.closest("#shBox")) return;
+    if (!t.closest("#shBox")) return; if (oclick(t)) return;
     var cfg = function (o) { fetch("/api/short/cat", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(o) }).then(function (r) { if (!r.ok) return say("ما انحفظ التصنيف"); ed = ""; load(); }).catch(function () { say("ما انحفظ التصنيف — تأكد من النت"); }); };
     if (b = t.closest("[data-shoff]")) { cfg({ code: b.getAttribute("data-shoff"), off: true }); return; }
     if (b = t.closest("[data-shon]")) { cfg({ code: b.getAttribute("data-shon"), off: false }); return; }
@@ -1549,5 +1691,5 @@ h += F.whyId ? window.jdWhyHTML(F.whyId) : '<div style="margin-top:8px;padding:8
     }
   }, true);
   window.addEventListener("jdwhy", function (e) { if (F.whyId !== e.detail) return; F = { qty: "", why: "" }; ed = ""; say("✓ مجرود"); redraw(); load(); });
-  setInterval(function () { if (!ready() || document.hidden || !cont()) return; if (Date.now() - at > (open ? 120000 : 600000)) load(); square(); draw(); }, 1000);
+  setInterval(function () { if (!ready() || document.hidden || !cont()) return; if (Date.now() - at > (open ? 120000 : 600000)) load(); if (open && !typing()) oload(); square(); draw(); }, 1000);
 })();

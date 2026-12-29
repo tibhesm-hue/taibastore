@@ -12,7 +12,7 @@ const PUB = "https://tibhesm-hue.github.io/taibastore/daftar";
 const SES_DAYS = 399;
 // db access rules, same as the ledger's declared rules on Claude
 const OWNER_READ = ["ocin", "ocout", "oledger", "omonths", "snap", "posinv", "posshift", "posord", "rewlog", "rewin", "jddiff", "jdtry", "bcask", "bcallog"];
-const OWNER_WRITE = ["ocout", "settings", "sales", "slqok", "slcat", "stockq", "slsales", "slday", "slrecent", "slcust", "pgoff", "appver", "notify", "oledger", "omonths", "rewards", "snap", "posinv", "posshift", "posord", "posnm", "posvoid", "postr", "pocust", "poloc", "positem", "bcal", "bcallog", "bcok", "bcask", "carcr", "arrv"];
+const OWNER_WRITE = ["ocout", "settings", "sales", "slqok", "slcat", "stockq", "slsales", "slday", "slrecent", "slcust", "pgoff", "appver", "notify", "oledger", "omonths", "rewards", "snap", "posinv", "posshift", "posord", "posnm", "posvoid", "postr", "pocust", "poloc", "positem", "bcal", "bcallog", "bcok", "bcask", "carcr", "arrv", "ordp", "ordlk"];
 
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS", "Access-Control-Allow-Headers": "Content-Type, X-Key" };
 const json = (o, s, h) => new Response(JSON.stringify(o), { status: s || 200, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...(h || {}) } });
@@ -1907,7 +1907,109 @@ async function shortSet(env, ops) {
 async function shortSave(env) { const t = Date.now(); SHORTC = null; const w = await shortData(env), v = Object.assign({}, w); delete v.lf; await env.DB.prepare("INSERT OR REPLACE INTO meta (k,v) VALUES ('short_l',?)").bind(JSON.stringify({ t, m: w.lf })).run(); await env.DB.prepare("INSERT OR REPLACE INTO meta (k,v) VALUES ('short_v',?)").bind(JSON.stringify({ t, v })).run(); return v; }
 async function shortDrop(env) { SHORTC = null; await env.DB.prepare("INSERT OR REPLACE INTO meta (k,v) VALUES ('short_d',?)").bind(String(Date.now())).run(); }
 async function shortStored(env) { try { const rs = (await env.DB.prepare("SELECT k, v FROM meta WHERE k IN ('short_v','short_d')").all()).results || [], g = k => (rs.find(r => r.k === k) || {}).v, o = JSON.parse(g("short_v") || "null"); return o && o.t > (+g("short_d") || 0) ? o : null; } catch (e) { return null; } }
-async function shortTick(env) { try { await jdStale(env); } catch (e) { } try { await alFold(env); } catch (e) { } try { await carHeal(env); } catch (e) { } try { await arrFill(env); } catch (e) { } try { await carPour(env); } catch (e) { } const o = await shortStored(env); if (!o || Date.now() - o.t > 240000) await shortSave(env); }
+/* owner 29 Dec («الدفتر يقارنها بالطلبية»): the lines of a paper (quote or invoice) are tied to the ordered items. A line tied to its barcode before is certain; the rest are compared by name among the ordered items only, each item once: the words (one letter of difference allowed), the weight, and whether the price fits the item's cost. A line that is not clear stays «ما انعرف» with its nearest item to confirm */
+const ordEd = (a, b) => { if (a === b) return true; if (a.length < 4 || b.length < 4 || Math.abs(a.length - b.length) > 1) return false; let i = 0, j = 0, d = 0; while (i < a.length && j < b.length) { if (a[i] === b[j]) { i++; j++; continue; } if (++d > 1) return false; if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; } } return d + (a.length - i) + (b.length - j) <= 1; };
+/* loose numbers (رقم 4، الجود 21): two different numbers are two different items */
+const ordNum = s => { const T0 = String(s || "").replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)), R = [...T0.matchAll(/(?:رقم|مقاس|no\.?|#)\s*(\d+)/gi)].map(m => +m[1]); if (R.length) return R; const T = T0.replace(/\d+(?:\.\d+)?(?:\s*[*×xX\/]\s*\d+(?:\.\d+)?)+/g, " ").replace(/[*×xX]\s*\d+/g, " ").replace(/\d+(?:\.\d+)?\s*(كيلو|كجم|كغم|كغ|جرام|غرام|جم|غم|ج|غ|مليلتر|ملل|مل|لتر|ل|kg|gm|g|ml|l|حب|كيس|منديل|قطع|شفر|بوص|انز|متر|م|سم|حفاض|فوط|رول|%)/gi, " "); return (T.match(/\d+/g) || []).map(Number).filter(n => n > 0 && n < 1000); };
+function ordNames(L, items, idf) { /* L: [{i, names:[], fit(k)}] · items: [{k, n}] → Map i → {k, s, ok} */
+  const I = items.map(x => Object.assign(nqKey(x.n), { k: x.k, num: ordNum(x.n) })), P = [];
+  for (const l of L) for (const nm of l.names) { const a = nqKey(nm), an = ordNum(nm); if (!a.tok.length) continue; const wa = a.tok.reduce((s, t) => s + idf(t), 0) || 1;
+    for (const b of I) { if (!b.tok.length) continue; const wb = b.tok.reduce((s, t) => s + idf(t), 0) || 1; let sa = 0, sb = 0; for (const t of a.tok) if (b.tok.some(u => ordEd(t, u))) sa += idf(t); for (const t of b.tok) if (a.tok.some(u => ordEd(t, u))) sb += idf(t); if (!sa) continue;
+      const near = (x, y) => Math.abs(x - y) <= Math.max(x, y) * 0.04, sz = a.size.length && b.size.length ? (a.size.some(x => b.size.some(y => near(x, y))) ? 1 : -1) : 0, f = l.fit(b.k), nu = an.length && b.num.length ? (an.some(x => b.num.includes(x)) ? 1 : -1) : 0;
+      P.push({ i: l.i, k: b.k, s: (sa / wa + sb / wb) / 2 + (sz > 0 ? 0.15 : sz < 0 ? -0.35 : 0) + (nu > 0 ? 0.15 : nu < 0 ? -0.35 : 0) + (f > 0 ? 0.12 : f === 0 ? -0.25 : 0) }); } }
+  const best = new Map(); for (const p of P) { const q = best.get(p.i + "|" + p.k); if (!q || p.s > q.s) best.set(p.i + "|" + p.k, p); }
+  const S = [...best.values()].sort((a, b) => b.s - a.s), out = new Map(), used = new Set(), byL = new Map(), byK = new Map(); for (const p of S) { (byL.get(p.i) || byL.set(p.i, []).get(p.i)).push(p); (byK.get(p.k) || byK.set(p.k, []).get(p.k)).push(p); }
+  for (const p of S) { if (out.has(p.i) || used.has(p.k) || p.s < 0.45) continue; const r1 = byL.get(p.i).find(x => x.k !== p.k && !used.has(x.k)), r2 = byK.get(p.k).find(x => x.i !== p.i && !out.has(x.i)), gap = p.s - Math.max(r1 ? r1.s : 0, r2 ? r2.s : 0); out.set(p.i, { k: p.k, s: p.s, gap, ok: p.s >= ORD_OK && gap >= ORD_GAP }); used.add(p.k); }
+  return out;
+}
+const ORD_OK = 0.85, ORD_GAP = 0.12;
+/* owner 29 Dec («طلبنا من المعتق وما جت كاملة… نبي نكمل من محل ثاني، أبي الجهاز يقارن»): each sent list is one order (col ordp): what was asked, the shops it went to, and the paper each shop answered with (a quote or an invoice, photo or PDF). The paper is for comparing only: stock, drawer and supplier accounts follow the invoice the cashier enters as before.
+   {g group, at, by, it:[{k,c,n,q pieces,pk}], sh:[{id, s shop, at, by, ask null = the whole order | {k: pieces}, p:{at,by,src pdf|photo|hand|inv, amt, L:[{n, q, u unit, pcs, k, how, sg}]}, ed:{k: pieces typed by hand}, inv:{at, L}}]} */
+async function ordMut(env, id, fn) {
+  for (let i = 0; i < 6; i++) {
+    const r = await env.DB.prepare("SELECT data, v FROM docs WHERE col='ordp' AND id=?").bind(id).first(); if (!r) return null; const d = JSON.parse(r.data), x = await fn(d); if (x === false) return d;
+    const u = await env.DB.prepare("UPDATE docs SET data=?, v=v+1, at=? WHERE col='ordp' AND id=? AND v=?").bind(JSON.stringify(d), Date.now(), id, r.v).run(); if (u.meta && u.meta.changes) return d;
+  }
+  return null;
+}
+const ordTop = (its, rl) => { const n = {}; for (const x of its) { const s = (rl[x.k] || [])[0]; if (s) n[s] = (n[s] || 0) + 1; } return Object.keys(n).sort((a, b) => n[b] - n[a])[0] || ""; };
+async function ordNew(env, g, at, by, its) {
+  const sv = await shortStored(env) || JSON.parse((await env.DB.prepare("SELECT v FROM meta WHERE k='short_v'").first() || {}).v || "{}"), rl = (sv.v || {}).rl || {}, si = new Map(((sv.v || {}).items || []).map(x => [nqNorm(x.c), x])), cat = await posCat(env), nm = new Map(); for (const [c, w] of cat.by) { const k = nqNorm(c); if (!nm.has(k)) nm.set(k, [String(c), String(w[1] || "")]); }
+  const st = JSON.parse((await env.DB.prepare("SELECT data FROM docs WHERE col='stock' AND id='main'").first() || {}).data || "{}").items || {};
+  const it = its.map(x => { const s = si.get(x.k), z = nm.get(x.k); return { k: x.k, c: x.k[0] === "a" ? "" : z ? z[0] : x.k, n: x.n || (s && s.n) || (st[x.k] || {}).name || (z && z[1]) || x.k, q: x.q, pk: (s && s.pk) || null }; }).filter(x => x.q > 0);
+  if (!it.length) return; const id = "o" + at.toString(36) + "-" + (await sha(g)).slice(0, 6), ex = await env.DB.prepare("SELECT 1 x FROM docs WHERE col='ordp' AND id=?").bind(id).first(); if (ex) return id;
+  const isG = ["كماليات", "مواد غذائية", "حلويات", "رمضان"].includes(g); await writeDoc(env, "ordp", id, { g, at, by, it, sh: [{ id: "s1", s: isG ? ordTop(it, rl) || g : g, at, by, ask: null }] }); return id;
+}
+/* lists sent before this existed, or from a phone that still holds the old page */
+async function ordFill(env) {
+  const r = await env.DB.prepare("SELECT data FROM docs WHERE col='shortord' AND id='main'").first(); let m = {}; try { m = JSON.parse(r.data).m || {}; } catch (e) { return; } const G = new Map(), now = Date.now();
+  for (const k in m) { const x = m[k]; if (now - x.at > 14 * 864e5) continue; const key = x.at + "|" + x.s; if (!G.has(key)) G.set(key, []); G.get(key).push({ k, q: +x.q || 0, by: x.by }); }
+  for (const [key, L] of G) { const i = key.indexOf("|"), at = +key.slice(0, i), g = key.slice(i + 1), id = "o" + at.toString(36) + "-" + (await sha(g)).slice(0, 6); if (!(await env.DB.prepare("SELECT 1 x FROM docs WHERE col='ordp' AND id=?").bind(id).first())) await ordNew(env, g, at, L[0].by, L); }
+}
+async function ordList(env) {
+  const L = ((await env.DB.prepare("SELECT id, data FROM docs WHERE col='ordp' ORDER BY json_extract(data,'$.at') DESC LIMIT 60").all()).results || []).map(r => Object.assign(JSON.parse(r.data), { id: r.id })), now = Date.now(), out = [];
+  for (const o of L) { if (now - o.at > 14 * 864e5) continue; out.push(o); } return out;
+}
+/* everything needed to turn paper lines into ordered items and pieces */
+async function ordCtx(env, o, sup) {
+  const one = async (c, i) => { const x = await env.DB.prepare("SELECT data FROM docs WHERE col=? AND id=?").bind(c, i).first(); try { return x ? JSON.parse(x.data) : {}; } catch (e) { return {}; } };
+  const P = ((await one("stockq", "car")).pairs || []).filter(p => p && p.cc && p.pc && +p.n > 0 && String(p.cc) !== String(p.pc)), AL = await alMap(env), main = c => { const k = nqNorm(c); return AL[k] ? AL[k].k : k; }, by = new Map(P.map(p => [nqNorm(p.cc), p])), sizes = new Map(), cost = new Map(), nmK = new Map(), df = new Map(); let tot = 0;
+  for (const p of P) { const k = main(p.pc); if (!sizes.has(k)) sizes.set(k, []); sizes.get(k).push(carSn(p), +p.n); }
+  for (const [c, w] of (await posCat(env)).by) { const k = nqNorm(c); cost.set(k, +w[3] || 0); const y = nqLineKey(w[1]); if (y.length >= 8) nmK.set(y, nmK.has(y) && nmK.get(y) !== k ? "" : k); tot++; for (const t of new Set(nqKey(w[1]).tok)) df.set(t, (df.get(t) || 0) + 1); }
+  const S = ((await env.DB.prepare("SELECT id, json_extract(data,'$.name') n FROM docs WHERE col='suppliers'").all()).results || []).filter(x => nqSame(String(x.n || "").replace(/\(.*?\)/g, "").split(" / ")[0].replace(/\s*-\s*\d+\s*$/, "").trim()) === sup || x.n === sup).map(x => x.id);
+  return { P, by, main, sizes, cost, nmK, S, links: (await one("bclink", "main")).links || {}, slm: (await one("slmap", "main")).map || {}, own: (await one("ordlk", "main")).m || {}, idf: t => Math.log(1 + tot / (1 + (df.get(t) || 0))), item: new Map(o.it.map(x => [x.k, x])) };
+}
+/* pieces of a line for item k: the unit whose cost fits what the line cost; without a price, the unit written on the paper, then the ordered carton */
+function ordPcs(C, l, k) {
+  const q = +l.q || 0, x = C.item.get(k), pk = (x && x.pk) || [], tot = +l.t > 0 ? +l.t : q * (+l.p || 0), sz = [...(C.sizes.get(k) || []), pk[0], pk[1], +l.ppu, ...arrNums(l.n), ...arrNums(l.n2), ...arrNums(x && x.n)].filter(v => v > 1);
+  if (!(q > 0)) return { u: 0, pcs: 0 }; let u = arrUnit(q, tot, C.cost.get(k) || 0, sz); const big = pk[0] || Math.max(0, ...(C.sizes.get(k) || [])) || (+l.ppu > 1 ? +l.ppu : 0);
+  if (!(u > 0)) u = /حب/.test(l.unit || "") ? 1 : /شد|علب/.test(l.unit || "") ? pk[1] || 1 : /كرت/.test(l.unit || "") ? big || 1 : big && x && q <= Math.ceil(x.q / big) * 1.5 ? big : 1;
+  return { u, pcs: jdR(q * u) };
+}
+const ordClash = (a, b) => { const A = nqKey(a), B = nqKey(b), na = ordNum(a), nb = ordNum(b); return !!((A.size.length && B.size.length && !A.size.some(x => B.size.some(y => Math.abs(x - y) <= Math.max(x, y) * 0.04))) || (na.length && nb.length && !na.some(x => nb.includes(x)))); };
+function ordMatch(C, o, L) {
+  const nk1 = v => nqLineKey(v), used = new Set(L.filter(l => l.k).map(l => l.k));
+  for (const l of L) { if (l.k || l.how) continue; const a = nk1(l.n), b = nk1(l.n2); let r = ""; for (const id of C.S) { const z = C.links[id + "|" + a] || C.links[id + "|" + b]; if (z && z.code) { r = nqNorm(z.code); break; } } if (!r) r = nqNorm(C.slm[a] || C.slm[b] || C.nmK.get(a) || C.nmK.get(b)); const w = C.own[o.sup + "|" + a]; if (w) r = w; if (!r) continue;
+    const pr = C.by.get(r), k = pr ? C.main(pr.pc) : r[0] === "a" ? r : C.main(r); if (C.item.has(k)) { l.k = k; l.how = "link"; used.add(k); } else { l.k = ""; l.how = "extra"; } }
+  const rest = L.map((l, i) => ({ l, i })).filter(x => !x.l.k && !x.l.how), free = o.it.filter(x => !used.has(x.k));
+  const R = ordNames(rest.map(({ l, i }) => ({ i, names: [l.n, l.n2].filter(Boolean), fit: k => { const x = C.item.get(k), pk = (x && x.pk) || []; return arrUnit(+l.q || 0, +l.t > 0 ? +l.t : (+l.q || 0) * (+l.p || 0), C.cost.get(k) || 0, [...(C.sizes.get(k) || []), pk[0], pk[1], +l.ppu, ...arrNums(l.n), ...arrNums(l.n2), ...arrNums(x && x.n)].filter(v => v > 1)); } })), free, C.idf);
+  for (const { l, i } of rest) { const z = R.get(i); if (!z) { l.sg = ""; continue; } if (z.ok && !ordClash(l.n, C.item.get(z.k).n)) { l.k = z.k; l.how = "name"; l.sg = ""; } else l.sg = z.k; }
+  for (const l of L) if (l.k) { const z = ordPcs(C, l, l.k); l.u = z.u; l.pcs = z.pcs; } return L;
+}
+const ordLine = x => { const s = (v, n) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, n), f = v => { v = +v; return isFinite(v) && Math.abs(v) < 1e7 ? v : 0; }; return { n: s(x.nameAr || x.name, 140), n2: s(x.name, 140), q: x.na ? 0 : f(x.qty), unit: s(x.unit, 20), p: f(x.price), t: f(x.total), ppu: f(x.ppu) }; };
+async function ordApi(env, me, o) {
+  const now = Date.now(), who = String(o.emp || (me.owner ? "المالك" : "الكاشير")).slice(0, 40), id = String(o.id || "").slice(0, 60), a = String(o.a || ""), num = v => { v = Math.round(+v * 1000) / 1000; return isFinite(v) && v >= 0 && v < 1e6 ? v : 0; };
+  if (!id) return json({ ok: false }, 400); let err = "";
+  const d = await ordMut(env, id, async d => {
+    const sh = (d.sh || []).find(x => x.id === o.sh); if (a !== "fwd" && !sh) { err = "sh"; return false; }
+    if (a === "paper") { const L = (Array.isArray(o.lines) ? o.lines : []).slice(0, 400).map(ordLine).filter(l => l.n); if (!L.length) { err = "empty"; return false; } const C = await ordCtx(env, d, sh.s); if (sh.p) sh.old = (sh.old || []).concat(sh.p).slice(-3); sh.p = { at: now, by: who, src: ["pdf", "photo"].includes(o.src) ? o.src : "photo", amt: num(o.amt), lc: Math.min(999, Math.round(+o.lc) || 0), nm: String(o.name || "").slice(0, 80), L: ordMatch(C, Object.assign({ sup: sh.s }, d), L) }; delete sh.ed; return; }
+    if (a === "hand") { if (sh.p) { err = "has"; return false; } sh.p = { at: now, by: who, src: "hand", L: [], all: 1 }; return; }
+    if (a === "map") {
+      if (!sh.p) { err = "p"; return false; } const C = await ordCtx(env, d, sh.s), hand = o.by === "hand", LK = {};
+      for (const [i, k0] of Object.entries(o.m || {}).slice(0, 400)) { const l = sh.p.L[+i]; if (!l) continue; if (!hand && (l.k || l.how)) continue; const k = String(k0 || "").slice(0, 40); if (!k) { if (hand) { l.k = ""; l.how = "extra"; l.sg = ""; LK[sh.s + "|" + nqLineKey(l.n)] = null; } continue; } if (!C.item.has(k)) continue;
+        if (!hand && (sh.p.L.some(y => y !== l && y.k === k && y.how !== "ai") || (o.sure || {})[i] === false || ordClash(l.n, C.item.get(k).n))) { l.sg = k; continue; }
+        l.k = k; l.how = hand ? "hand" : "ai"; l.sg = ""; const z = ordPcs(C, l, k); l.u = z.u; l.pcs = z.pcs; if (hand && k[0] !== "a") LK[sh.s + "|" + nqLineKey(l.n)] = k; }
+      if (!hand) sh.p.ai = now; if (Object.keys(LK).length) { const x = await env.DB.prepare("SELECT data FROM docs WHERE col='ordlk' AND id='main'").first(), m = x ? JSON.parse(x.data).m || {} : {}; for (const q in LK) if (LK[q]) m[q] = LK[q]; else delete m[q]; await writeDoc(env, "ordlk", "main", { m, at: now }); } return;
+    }
+    if (a === "have") { const k = String(o.k || "").slice(0, 40); if (!sh.p || !d.it.some(x => x.k === k)) { err = "k"; return false; } sh.ed = sh.ed || {}; if (o.q == null) delete sh.ed[k]; else sh.ed[k] = num(o.q); return; }
+    if (a === "name") { const s = String(o.s || "").trim().slice(0, 80); if (s.length < 2) { err = "s"; return false; } sh.s = s; return; }
+    if (a === "fwd") { const s = String(o.s || "").trim().slice(0, 80), ask = {}; for (const [k, v] of Object.entries(o.ask || {}).slice(0, 400)) if (d.it.some(x => x.k === k) && num(v) > 0) ask[k] = num(v); if (s.length < 2 || !Object.keys(ask).length) { err = "s"; return false; } d.sh = d.sh || []; d.sh.push({ id: "s" + (d.sh.length + 1), s, at: now, by: who, ask }); return; }
+    err = "a"; return false;
+  });
+  if (!d) return json({ ok: false, err: "none" }, 404); if (err) return json({ ok: false, err }, 400); return json({ ok: true, o: Object.assign(d, { id }) });
+}
+/* an invoice entered in the ledger is compared too: it answers for a shop that sent no paper, and it is held against the quote when there was one */
+async function ordInv(env) {
+  for (const o of await ordList(env)) for (const s of o.sh || []) {
+    const C = await ordCtx(env, o, s.s); if (!C.S.length) continue;
+    const V = (await env.DB.prepare("SELECT id, at a, json_extract(data,'$.at') t, json_extract(data,'$.amount') amt, json_extract(data,'$.ai.items') it, json_extract(data,'$.rcLines') rc FROM docs WHERE col='ledger' AND json_extract(data,'$.type')='invoice' AND json_extract(data,'$.at')>? AND COALESCE(json_extract(data,'$.deleted'),0) IN (0,'') AND COALESCE(json_extract(data,'$.ret'),0) IN (0,'') AND json_extract(data,'$.supplierId') IN (SELECT value FROM json_each(?)) ORDER BY json_extract(data,'$.at') LIMIT 6").bind(s.at, JSON.stringify(C.S)).all()).results || []; if (!V.length) continue;
+    const sig = V.map(x => x.id + ":" + x.a).join(","); if (s.isig === sig) continue; const L = []; let amt = 0;
+    for (const x of V) { let it = [], rc = []; try { it = JSON.parse(x.it || "[]") || []; rc = JSON.parse(x.rc || "[]") || []; } catch (e) { } amt += +x.amt || 0; it.forEach((y, i) => { const l = ordLine(y), r = rc.find(z => z.i === i); if (!l.n) return; if (r) { const c = nqNorm(r.code), p = C.by.get(c), k = c && C.main(p ? p.pc : c); if (k && C.item.has(k)) { l.k = k; l.how = "link"; } if (r.q === 0) l.q = 0; else if (+r.q > 0 && r.q0 != null && +r.q0 > 0 && +r.q !== +r.q0) l.q = jdR(l.q * r.q / r.q0); } L.push(l); }); }
+    if (!L.length) continue; ordMatch(C, Object.assign({ sup: s.s }, o), L); if (!L.some(l => l.k)) continue;
+    await ordMut(env, o.id, d => { const z = d.sh.find(y => y.id === s.id); if (!z) return false; z.isig = sig; const at = Math.max(...V.map(x => +x.t || 0)); if (!z.p || z.p.src === "inv") { const old = z.p && z.p.L || []; for (const l of L) { const w = old.find(y => y.n === l.n && y.k && (y.how === "hand" || y.how === "ai")); if (w && !l.k) { l.k = w.k; l.how = w.how; const q = ordPcs(C, l, w.k); l.u = q.u; l.pcs = q.pcs; } } z.p = { at, by: "الفاتورة", src: "inv", amt, L }; } else z.inv = { at, amt, L }; });
+  }
+}
+async function shortTick(env) { try { await jdStale(env); } catch (e) { } try { await alFold(env); } catch (e) { } try { await carHeal(env); } catch (e) { } try { await arrFill(env); } catch (e) { } try { await carPour(env); } catch (e) { } try { await ordInv(env); } catch (e) { } const o = await shortStored(env); if (!o || Date.now() - o.t > 240000) await shortSave(env); }
 async function shortData(env) {
   if (SHORTC && Date.now() - SHORTC.t < 180000) return SHORTC.v;
   const all = async (q, ...a) => (await env.DB.prepare(q).bind(...a).all()).results || [], now = Date.now(), m30 = now - 30 * 864e5;
@@ -4012,7 +4114,14 @@ export default {
         const gone = Array.isArray(o.adds) ? o.adds.map(String) : [];
         if (gone.length) { const ra = await env.DB.prepare("SELECT data FROM docs WHERE col='shortadd' AND id='main'").first(); let am = {}; try { am = JSON.parse(ra.data).m || {}; } catch (e) { } for (const id of gone) delete am[id]; await writeDoc(env, "shortadd", "main", { m: am, at: now }); }
         for (const x of L) { const k = nqNorm(x && x.code); if (k && sup) m[k] = { s: sup, q: +x.qty || 0, at: now, by: String(o.emp || (me.owner ? "المالك" : "")).slice(0, 40) }; }
+        try { const am = o.addl && typeof o.addl === "object" ? Object.values(o.addl).slice(0, 60) : []; await ordNew(env, sup, now, String(o.emp || (me.owner ? "المالك" : "")).slice(0, 40), [...L.map(x => ({ k: nqNorm(x && x.code), q: +x.qty || 0 })).filter(x => x.k), ...am.map((x, i) => ({ k: nqNorm(x.c) || "a" + now.toString(36) + i, n: String(x.n || "").slice(0, 100), q: +x.q || 0 }))]); } catch (e) { }
         await writeDoc(env, "shortord", "main", { m, at: now }); await shortSet(env, [...(Array.isArray(o.skipped) ? o.skipped.slice(0, 500) : []).map(c => ["m", nqNorm(c), null]), ...L.map(x => ["q", nqNorm(x && x.code), null])]); await shortDrop(env); return json({ ok: true });
+      }
+      if (p === "/api/short/ord") {
+        if (!me) return json({ ok: false, err: "auth" }, 401);
+        if (req.method === "GET") { try { await ordFill(env); } catch (e) { } return json({ ok: true, L: await ordList(env) }); }
+        if (me.viewAs) return json({ ok: false, err: "view" }, 403);
+        return ordApi(env, me, await req.json().catch(() => ({})));
       }
       if (p === "/api/short/count" && req.method === "POST") {
         if (!me) return json({ ok: false, err: "auth" }, 401);
