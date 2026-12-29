@@ -4056,7 +4056,7 @@ export default {
       if (p === "/api/short" && req.method === "GET") {
         if (!me) return json({ ok: false, err: "auth" }, 401);
         /* the items left out of the next order are shared by every phone, so they are read fresh and not from the stored copy */
-        const sk = await shortSkip(env), o = await shortStored(env);
+        const sk = await shortSkip(env), o = await shortStored(env); try { await ordFill(env); sk.ord = await ordList(env); } catch (e) { await ordErr(env, "short", e); }
         if (o && Date.now() - o.t < 36e5) { if (Date.now() - o.t > 420000) ctx.waitUntil(shortSave(env)); return json(Object.assign({ ok: true }, await shCard(env, o.v), sk)); }
         return json(Object.assign({ ok: true }, await shCard(env, await shortSave(env)), sk));
       }
