@@ -2944,6 +2944,18 @@ async function shCard(env, v) {
     return Object.assign({}, v, { items: v.items.map(x => { const k = nqNorm(x.c), o = {}, p = phOf(P, x.c, [x.n]); if (p) o.ph = p; if (O[k]) o.bk = O[k]; if (W[k]) o.bw = W[k]; return Object.assign({}, x, o); }) });
   } catch (e) { return v; }
 }
+/* owner 29 Dec («خل فيه تعديل الاسم»): the name corrected from the shortage card is the item's name everywhere at once, the same way as from the POS, and it is listed for the owner in the item changes */
+async function shName(env, req, me) {
+  const o = await req.json().catch(() => ({})), nm = String(o.name || "").replace(/\s+/g, " ").trim().slice(0, 80), k = await alKey(env, nqNorm(o.code)), w = bcFind(await posCat(env), k), now = Date.now(); if (nm.length < 2 || !w) return json({ ok: false, err: w ? "name" : "item" }, 400);
+  const code = String(w[0]), A = await alItem(env, k), n0 = String(w[1] || ""), was = String((A && A.name) || n0), by = me.owner ? "المالك" : String(o.emp || me.name || "الكاشير").slice(0, 40); if (nm === was && nm === n0) return json({ ok: true, name: nm });
+  /* a photo that is kept under the old name goes with the new one */
+  try { const f = phOf(await jdPhLoad(env), code, [was, n0]); if (f && !f.at) { const id = f.u ? "main" : "i0", r = await env.DB.prepare("SELECT data FROM docs WHERE col='pgimg' AND id=?").bind(id).first(), d = JSON.parse(r.data), M = f.u ? (d.upl = d.upl || {}) : (d.idx = d.idx || {}); let i = null; if (!f.u) { const P = await jdPhLoad(env); i = P.ni.get(P.nm(was)); if (i == null) i = P.ni.get(P.nm(n0)); } M[nm] = f.u || i; await writeDoc(env, "pgimg", id, d); JDPH = null; } } catch (e) { }
+  const nr = await env.DB.prepare("SELECT data FROM docs WHERE col='posnm' AND id='main'").first(); let no = {}; try { if (nr) no = JSON.parse(nr.data); } catch (e) { return json({ ok: false }, 500); } no.m = no.m || {}; no.m[code] = nm; if (no.n && no.n[code]) no.n[code][1] = nm; no.at = now; await writeDoc(env, "posnm", "main", no); POSCAT = null;
+  if (A) await alPut(env, k, Object.assign({}, A, { name: nm }));
+  try { const cj = await jdCur(env), r = cj && await env.DB.prepare("SELECT data FROM docs WHERE col=? AND id=?").bind("jardc/" + cj.id, code).first(); if (r) { const x = JSON.parse(r.data); x.old = x.old || x.name; x.rn = nm; await writeDoc(env, "jardc/" + cj.id, code, x); } } catch (e) { }
+  await writeDoc(env, "positem", "e" + now.toString(36) + "s" + Math.random().toString(36).slice(2, 5), { code, u: by, by: me.email || "", br: "shop", src: "short", day: posDay(now), t: posTime(now), at: now, seen: !!me.owner, k: "name", n0: was, n1: nm });
+  await shortDrop(env); return json({ ok: true, name: nm });
+}
 async function shBc(env, req, me, p) {
   const o = await req.json().catch(() => ({})), cat = await posCat(env), m = await alMap(env), k0 = nqNorm(o.code), k = m[k0] ? m[k0].k : k0, scan = String(o.scan || "").replace(/[٠-٩]/g, d => d.charCodeAt(0) - 1632).replace(/\s/g, ""), b0 = nqNorm(scan), b = m[b0] ? m[b0].k : b0, by = me.owner ? "المالك" : String(o.emp || me.name || "الكاشير").slice(0, 40), now = Date.now();
   if (!/^\d{3,14}$/.test(scan) || !k || !b) return json({ ok: false, err: "bc" }, 400); const wa = bcFind(cat, k); if (!wa) return json({ ok: false, err: "none" }, 404);
@@ -3887,6 +3899,7 @@ export default {
         if (o && Date.now() - o.t < 36e5) { if (Date.now() - o.t > 420000) ctx.waitUntil(shortSave(env)); return json(Object.assign({ ok: true }, await shCard(env, o.v), sk)); }
         return json(Object.assign({ ok: true }, await shCard(env, await shortSave(env)), sk));
       }
+      if (p === "/api/short/name" && req.method === "POST") { if (!me) return json({ ok: false, err: "auth" }, 401); if (me.viewAs) return json({ ok: false, err: "view" }, 403); return await shName(env, req, me); }
       if ((p === "/api/short/bc" || p === "/api/short/bcask") && req.method === "POST") { if (!me) return json({ ok: false, err: "auth" }, 401); if (me.viewAs) return json({ ok: false, err: "view" }, 403); return await shBc(env, req, me, p); }
       /* owner 29 Dec («ليش ما يكون بالجميع»): one item ticked or unticked, seen by all */
       if (p === "/api/short/skip" && req.method === "POST") {
