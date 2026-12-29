@@ -379,11 +379,29 @@
       + (j.done.length ? '<button type="button" class="btn ghost" data-jddo="all" style="display:block;width:100%;margin-top:12px;padding:12px">' + (JDD.all ? "إخفاء المنتهي" : "المنتهي (" + j.done.length + ")") + "</button>" + (JDD.all ? j.done.map(function (x) { return small(x, res(x) + " · " + jddDay(x.endAt || x.at), x.st === "ok" || x.st === "charge" ? '<button type="button" class="btn sm ghost" data-jddo="open" data-id="' + esc(x.id) + '">تراجع</button>' : ""); }).join("") : "") : "");
     if (c.__h !== h) { c.innerHTML = h; c.__h = h; }
   }
-  function jddLoad() { if (JDD.busy || !jdOwn()) return; JDD.busy = true; JDD.at = Date.now(); fetch("/api/jard/diffs", { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) { if (j && j.ok) { JDD.d = j; JDD.n = j.open.length; JDD.nAt = Date.now(); jddDraw(); } }).catch(function () { }).then(function () { JDD.busy = false; }); }
+  /* owner 29 Dec: links that need his approval, and goods that came on an invoice but have no barcode, so they never entered the stock */
+  var BCL = { d: null, at: 0, open: false, busy: false };
+  function bclDraw() {
+    var v = jcView(), a = document.getElementById("jddCard"); if (!v || !a || !jdOwn()) return; var c = document.getElementById("bclCard"); if (!c) { c = document.createElement("div"); c.className = "card"; c.id = "bclCard"; }
+    if (a.nextSibling !== c) v.insertBefore(c, a.nextSibling); c.hidden = !JDX.show; var j = BCL.d; if (!j) { c.innerHTML = '<h2 style="margin:0">بضاعة ما دخلت المخزون</h2><p class="small muted">يحمّل…</p>'; c.__h = ""; return; }
+    var g = {}, O = []; j.left.forEach(function (x) { if (!g[x.inv]) { g[x.inv] = []; O.push(x.inv); } g[x.inv].push(x); });
+    var h = j.ask.map(function (x) { return '<div style="margin-bottom:12px;padding:12px;border:2px solid #b45309!important;border-radius:14px;background:#fff"><b style="font-size:17px">ربط يحتاج موافقتك</b><div class="small" style="line-height:1.9;margin-top:4px"><div><span class="muted">في الفاتورة:</span> <b>' + esc(x.ln) + "</b>" + (x.lc ? " — تكلفته " + Math.round(x.lc * 100) / 100 + " ر" : "") + '</div><div><span class="muted">الباركود مسجّل باسم:</span> <b>' + esc(x.pn) + "</b> — تكلفته " + Math.round(x.pc * 100) / 100 + " ر وسعره " + x.pp + ' ر</div><div dir="ltr" style="text-align:right">' + esc(x.code) + "</div><div>" + esc(x.by) + " " + jddTm(x.at) + (x.s ? " — " + esc(x.s) : "") + '</div></div><div style="display:flex;gap:6px;margin-top:8px"><button type="button" class="btn sm" data-bcl="yes" data-id="' + esc(x.id) + '" style="flex:1;padding:10px 4px">نفس الصنف، اربطه</button><button type="button" class="btn sm ghost" data-bcl="no" data-id="' + esc(x.id) + '" style="flex:1;padding:10px 4px;color:#b71c1c">لا، غلط</button></div></div>'; }).join("")
+      + '<h2 style="margin:0">بضاعة ما دخلت المخزون</h2><p class="small muted" style="margin:4px 0 0">' + (j.left.length ? "وصلت بفواتير وما انمسح باركودها: " + j.left.length + " صنف في " + O.length + " فاتورة." : "كل البضاعة مربوطة.") + "</p>"
+      + (j.left.length ? '<button type="button" class="btn ghost" data-bcl="t" style="display:block;width:100%;margin-top:10px;padding:12px">' + (BCL.open ? "إخفاء" : "عرض القائمة") + "</button>" : "")
+      + (BCL.open ? O.map(function (id) { var L = g[id], f = L[0]; return '<div style="margin-top:12px;padding:12px;border:2px solid #cfc8b4!important;border-radius:14px;background:#fff"><div style="display:flex;gap:8px;align-items:center"><div style="flex:1;min-width:0"><b>' + esc(f.s || "فاتورة") + '</b><div class="small muted">' + jddDay(f.at) + " — " + esc(f.by) + '</div></div><button type="button" class="btn sm" data-bcl="open" data-id="' + esc(id) + '">افتح الفاتورة</button></div>' + L.map(function (x) { return '<div style="display:flex;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line,#e5e7eb);margin-top:6px"><span style="flex:1;min-width:0">' + esc(x.n) + '</span><b>' + x.q + '</b><button type="button" class="btn sm ghost" data-bcl="x" data-id="' + esc(id) + '" data-i="' + x.i + '">ما نبيعه</button></div>'; }).join("") + "</div>"; }).join("") : "");
+    if (c.__h !== h) { c.innerHTML = h; c.__h = h; }
+  }
+  function bclLoad() { if (BCL.busy || !jdOwn()) return; BCL.busy = true; BCL.at = Date.now(); fetch("/api/bcl", { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) { if (j && j.ok) { BCL.d = j; bclDraw(); } }).catch(function () { }).then(function () { BCL.busy = false; }); }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-bcl]"); if (!b) return; var a = b.getAttribute("data-bcl"), id = b.getAttribute("data-id");
+    if (a === "t") { BCL.open = !BCL.open; bclDraw(); return; } if (a === "open") { if (typeof slOpen === "function") slOpen(id); return; }
+    b.disabled = true; fetch(a === "x" ? "/api/bcl/no" : "/api/bcl/ans", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(a === "x" ? { inv: id, i: +b.getAttribute("data-i") } : { id: id, yes: a === "yes" ? 1 : 0 }) }).then(function (r) { return r.json(); }).then(function (j) { if (!j || !j.ok) throw 0; if (a === "x") BCL.d.left = BCL.d.left.filter(function (x) { return !(x.inv === id && x.i === +b.getAttribute("data-i")); }); else BCL.d.ask = BCL.d.ask.filter(function (x) { return x.id !== id; }); JDD.nAt = 0; bclDraw(); }).catch(function () { b.disabled = false; alert("ما انحفظ، جرّب مرة ثانية"); });
+  });
+  function jddLoad() { if (JDD.busy || !jdOwn()) return; JDD.busy = true; JDD.at = Date.now(); fetch("/api/jard/diffs", { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) { if (j && j.ok) { JDD.d = j; jddDraw(); bclDraw(); } }).catch(function () { }).then(function () { JDD.busy = false; }); }
   document.addEventListener("click", function (e) {
     var b = e.target.closest && e.target.closest("[data-jddo]"); if (!b) return; var a = b.getAttribute("data-jddo"), id = b.getAttribute("data-id");
     if (a === "all") { JDD.all = !JDD.all; jddDraw(); return; } if (a === "more") { JDD.cap = (JDD.cap || 20) + 20; jddDraw(); return; } if (a === "pick") { JDD.chg = id; jddDraw(); return; } if (a === "x") { JDD.chg = ""; jddDraw(); return; }
-    var P = b.parentNode.querySelectorAll("button"); P.forEach(function (x) { x.disabled = true; });
+    JDD.nAt = 0; var P = b.parentNode.querySelectorAll("button"); P.forEach(function (x) { x.disabled = true; });
     fetch("/api/jard/diff", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: id, act: a, emp: b.getAttribute("data-emp") || "" }) }).then(function (r) { return r.json(); }).then(function (j) { if (!j || !j.ok) { alert(j && j.err === "newer" ? "فيه فرق أحدث لنفس الصنف" : "ما انحفظ، جرّب مرة ثانية"); P.forEach(function (x) { x.disabled = false; }); return; } JDD.chg = ""; JDD.busy = false; jddLoad(); }).catch(function () { P.forEach(function (x) { x.disabled = false; }); alert("تعذّر الاتصال، جرّب مرة ثانية"); });
   });
   /* the red counter on «الجرد»: differences waiting (owner) / items to count again or explain (staff) */
@@ -392,7 +410,7 @@
       if (document.hidden || typeof S === "undefined" || !S.db) return;
       if (Date.now() - JDD.nAt > 12e4) { JDD.nAt = Date.now(); fetch(jcQ("/api/jard/todo"), { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) { if (j && j.ok) JDD.n = j.n; }).catch(function () { }); }
       document.querySelectorAll('[data-jdgo],[data-jcsq],[data-jcgo],[data-sx3$="|jard"],[data-sx3$="nbx-jc"]').forEach(function (x) { var v = JDD.n ? String(JDD.n) : ""; if ((x.getAttribute("data-jdn") || "") !== v) { if (v) x.setAttribute("data-jdn", v); else x.removeAttribute("data-jdn"); } });
-      var c = document.getElementById("jddCard"); if (c && c.hidden !== !JDX.show) c.hidden = !JDX.show; if (JDX.show && jdOwn() && Date.now() - JDD.at > 6e4) jddLoad();
+      var c = document.getElementById("jddCard"); if (c && c.hidden !== !JDX.show) c.hidden = !JDX.show; c = document.getElementById("bclCard"); if (c && c.hidden !== !JDX.show) c.hidden = !JDX.show; if (JDX.show && jdOwn() && Date.now() - JDD.at > 6e4) jddLoad();
     }, 1000); })();
   function jdxBox() {
     var v = jcView(); if (!v) return null; var c = document.getElementById("jdxCard");
@@ -496,7 +514,7 @@
   }
   function jcBox() { var v = jcView(); if (!v) return null; var b = document.getElementById("jcBox"); if (!b) { b = document.createElement("div"); b.id = "jcBox"; b.hidden = true; v.insertBefore(b, v.firstChild); } else if (b.parentNode !== v) v.insertBefore(b, v.firstChild); return b; }
   function jcOpen() {
-    var b = jcBox(); if (!b) return; jm("open"); JC.on = true; try { localStorage.setItem("jcOn", JSON.stringify({ at: Date.now(), who: jcWho() })); } catch (e) { } document.body.classList.add("jcFull"); b.hidden = false; try { window.scrollTo({ top: 0 }); } catch (e) { } if (document.body.classList.contains("sxOwn")) { JDX.show = true; var jc = jdxBox(); if (jc) jc.hidden = false; jdxLoad(true); jddDraw(); jddLoad(); }
+    var b = jcBox(); if (!b) return; jm("open"); JC.on = true; try { localStorage.setItem("jcOn", JSON.stringify({ at: Date.now(), who: jcWho() })); } catch (e) { } document.body.classList.add("jcFull"); b.hidden = false; try { window.scrollTo({ top: 0 }); } catch (e) { } if (document.body.classList.contains("sxOwn")) { JDX.show = true; var jc = jdxBox(); if (jc) jc.hidden = false; jdxLoad(true); jddDraw(); jddLoad(); bclDraw(); bclLoad(); }
     var BS = 'display:block;width:100%;padding:14px 12px;margin:8px 0;border-radius:14px;font-size:1.1em;font-weight:800;text-align:center';
     b.innerHTML = '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">الجرد</h2><button type="button" class="btn sm ghost" data-jcback>رجوع</button></div>'
       + '<div class="small muted" id="jcProg" style="margin:6px 0 8px"></div>'
@@ -562,7 +580,7 @@
   function jcPrev(c) {
     var g = function (id) { return document.getElementById(id); }, B = g("jcPrev"), L = g("jcQL"), N = g("jcN"), SB = document.querySelector("[data-jcsave]"), A = g("jcAR"); if (!L) return;
     JC.cnt = c || null;
-    if (c && c.hide && !c.fresh) { JC.cnt = null; JC.set = true; if (B) { B.hidden = true; B.innerHTML = ""; } if (A) A.hidden = true; if (SB) SB.hidden = false; L.textContent = "كم في الرف؟ عدّه كله واكتب العدد"; return; }
+    if (c && c.hide && !c.fresh) { JC.cnt = null; JC.set = true; if (B) { B.hidden = true; B.innerHTML = ""; } if (A) A.hidden = true; if (SB) SB.hidden = false; L.innerHTML = (c.at ? '<b style="display:block;color:#15803d;margin-bottom:4px">✓ مجرود من قبل' + (c.by && c.by[0] ? ": " + esc(c.by[0]) : "") + " يوم " + jddDay(c.at) + "</b>" : "") + "إذا تبي تعيد عدّه، اكتب كم في الرف كله"; return; }
     if (!c) { if (B) { B.hidden = true; B.innerHTML = ""; } if (A) A.hidden = true; if (SB) SB.hidden = false; return; }
     if (!B) { B = document.createElement("div"); B.id = "jcPrev"; B.style.cssText = "margin-top:10px;color:#9a3412;font-weight:700"; L.parentNode.insertBefore(B, L); }
     if (!A && SB) { A = document.createElement("div"); A.id = "jcAR"; A.style.cssText = "display:flex;gap:8px;margin-top:10px"; var bs = "flex:1;padding:12px 6px;border-radius:12px;font-weight:800;font-size:1.05em;text-align:center";
