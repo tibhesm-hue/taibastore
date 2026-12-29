@@ -1170,11 +1170,13 @@
   function todo() { return D ? D.items.filter(function (x) { return !x.chk; }).length : 0; }
   /* owner 28 Dec: an item bought from two reps shows under both until it is ordered from one; then it leaves the other. A recently ordered line is not sent again unless a number is typed */
   function ofSup(s) { return D.items.filter(function (x) { return x.sl.indexOf(s) >= 0 && (!x.o || x.o.s === s); }); }
-  function sysq(x) { return x.o ? "" : (x.q || ""); }
-  function want(x) { var e = E[nk(x.c)]; return Q[x.c] != null ? Q[x.c] : e ? e.q : sysq(x); }
+  function sysq(x) { return x.o ? "" : up(x, x.q || ""); }
+  function want(x) { var e = E[nk(x.c)]; return Q[x.c] != null ? Q[x.c] : e ? up(x, e.q) : sysq(x); }
   /* owner 29 Dec («أبيها بالكرتون أو بالشد. مثلا 2 كرتون 11 حبة»): the order is shown, typed and sent in cartons, packs and pieces; it is kept in pieces */
   function sizes(p) { return (p[0] ? "الكرتون " + p[0] : "") + (p[0] && p[1] ? "، " : "") + (p[1] ? "الشد " + p[1] : ""); }
-  function units(x) { var p = x.pk || [], u = []; if (p[0]) u.push([p[0], "كرتون"]); if (p[1]) u.push([p[1], "شد"]); u.push([1, "حبة"]); return u; }
+  function units(x) { var p = x.pk || [], u = []; if (p[0]) u.push([p[0], "كرتون"]); if (p[1]) u.push([p[1], "شد"]); if (!u.length) u.push([1, "حبة"]); return u; }
+  /* owner 29 Dec («لا تحط حبة، اجبر الحبات بالكرتون»): loose pieces are raised to a full pack or carton; pieces are used only when no size is known */
+  function up(x, q) { if (q === "" || q == null) return q; var u = units(x), m = u[u.length - 1][0]; return Math.ceil((+q || 0) / m) * m; }
   function split(x, q) { q = Math.round(+q || 0); return units(x).map(function (u) { var n = Math.floor(q / u[0]); q -= n * u[0]; return [n, u[1], u[0]]; }); }
   function words(x, q, bare) { var L = split(x, q).filter(function (a) { return a[0] > 0; }), p = x.pk || []; return L.map(function (a) { return a[0] + " " + a[1]; }).join(" و") + (x.pk && !bare ? " (" + sizes(p) + ")" : ""); }
   function qbox(x, q) {
