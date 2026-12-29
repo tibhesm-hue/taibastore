@@ -11,8 +11,8 @@ const STAFF_EMAIL = "tibh.esm1@gmail.com";
 const PUB = "https://tibhesm-hue.github.io/taibastore/daftar";
 const SES_DAYS = 399;
 // db access rules, same as the ledger's declared rules on Claude
-const OWNER_READ = ["ocin", "ocout", "oledger", "omonths", "snap", "posinv", "posshift", "posord", "rewlog", "rewin", "jddiff", "jdtry", "bcask"];
-const OWNER_WRITE = ["ocout", "settings", "sales", "slqok", "slcat", "stockq", "slsales", "slday", "slrecent", "slcust", "pgoff", "appver", "notify", "oledger", "omonths", "rewards", "snap", "posinv", "posshift", "posord", "posnm", "posvoid", "postr", "pocust", "poloc", "positem"];
+const OWNER_READ = ["ocin", "ocout", "oledger", "omonths", "snap", "posinv", "posshift", "posord", "rewlog", "rewin", "jddiff", "jdtry", "bcask", "bcallog"];
+const OWNER_WRITE = ["ocout", "settings", "sales", "slqok", "slcat", "stockq", "slsales", "slday", "slrecent", "slcust", "pgoff", "appver", "notify", "oledger", "omonths", "rewards", "snap", "posinv", "posshift", "posord", "posnm", "posvoid", "postr", "pocust", "poloc", "positem", "bcal", "bcallog", "bcok", "bcask"];
 
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS", "Access-Control-Allow-Headers": "Content-Type, X-Key" };
 const json = (o, s, h) => new Response(JSON.stringify(o), { status: s || 200, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...(h || {}) } });
@@ -1606,7 +1606,8 @@ async function posCat(env) {
   /* owner 24 Nov: a price change sent to Smart Life patches the slcat rows at once (daftar-jobs) — the newest row time is part of the key so the POS sees it straight away */
   const mx = await env.DB.prepare("SELECT MAX(at) a FROM docs WHERE col='slcat'").first();
   let carP = [], carAt = 0; try { const cr = await env.DB.prepare("SELECT data FROM docs WHERE col='stockq' AND id='car'").first(); if (cr) { const o = JSON.parse(cr.data); carP = o.pairs || []; carAt = o.at || 0; } } catch (e) { }
-  const mat = (m ? (JSON.parse(m.data).at || 0) : 0) + ":" + nma + ":" + ((mx && mx.a) || 0) + ":p2:c" + carAt;
+  let AL = {}, alAt = 0; try { const ar = await env.DB.prepare("SELECT data FROM docs WHERE col='bcal' AND id='main'").first(); if (ar) { const o = JSON.parse(ar.data); AL = o.m || {}; alAt = o.at || 0; } } catch (e) { }
+  const mat = (m ? (JSON.parse(m.data).at || 0) : 0) + ":a" + alAt + ":" + nma + ":" + ((mx && mx.a) || 0) + ":p2:c" + carAt;
   if (POSCAT && POSCAT.at === mat) return POSCAT;
   const r = (await env.DB.prepare("SELECT id,data FROM docs WHERE col='slcat'").all()).results || [];
   const by = new Map();
@@ -1618,6 +1619,8 @@ async function posCat(env) {
   for (const k of Object.keys(npr)) { const w = by.get(String(k)); if (w && +npr[k] > 0 && (npb[k] === undefined || +w[2] === +npb[k])) { const w2 = w.slice(); w2[2] = +npr[k]; w2[6] = +npr[k]; by.set(String(k), w2); } }
   /* owner 9 Dec («متأكد أنها الربح 50%؟»): a purchase cost approved from an invoice is kept in posnm as well (c = cost, cb = the catalogue cost it replaced). Since Smart Life was left (23 Nov) an approved cost was written nowhere: the catalogue went on showing the old cost, the same line came back to the cashier as «changed» on the next invoice, and the profit shown was wrong */
   for (const k of Object.keys(nco)) { const w = by.get(String(k)); if (w && +nco[k] >= 0 && (ncb[k] === undefined || Math.abs((+w[3] || 0) - (+ncb[k] || 0)) < 0.005)) { const w2 = w.slice(); w2[3] = +nco[k]; if (w2.length > 7) w2[7] = +nco[k]; by.set(String(k), w2); } }
+  /* owner 29 Dec: a barcode registered as a second barcode of an item has no price of its own: it follows the item's name, price and cost, unless somebody priced it */
+  for (const k in AL) { const a = AL[k]; if (!a.nw || !by.has(String(a.c)) || npr[a.c]) continue; for (const [c, w] of by) if (nqNorm(c) === a.k) { const w2 = w.slice(); w2[0] = String(a.c); by.set(String(a.c), w2); break; } }
   /* owner 9 Dec: «الجملة نفس اسم الحبة بس زايد ×5» — a wholesale barcode linked to a piece item has no name of its own: it is always the piece item's name + «×N», whatever anybody typed */
   for (const p of carP) { try { const wp = by.get(String(p.pc)), wc = by.get(String(p.cc)); if (!wp || !wc || !(+p.n > 1) || String(p.pc) === String(p.cc)) continue; const nm = (String(wp[1] || "").replace(/\s+/g, " ").trim() + " ×" + carSn(p)).slice(0, 90); if (nm !== wc[1]) { const w2 = wc.slice(); w2[1] = nm; by.set(String(p.cc), w2); } } catch (e) { } }
   POSCAT = { at: mat, by, of: nof }; return POSCAT;
@@ -1891,12 +1894,13 @@ async function shortSet(env, ops) {
 async function shortSave(env) { const t = Date.now(); SHORTC = null; const w = await shortData(env), v = Object.assign({}, w); delete v.lf; await env.DB.prepare("INSERT OR REPLACE INTO meta (k,v) VALUES ('short_l',?)").bind(JSON.stringify({ t, m: w.lf })).run(); await env.DB.prepare("INSERT OR REPLACE INTO meta (k,v) VALUES ('short_v',?)").bind(JSON.stringify({ t, v })).run(); return v; }
 async function shortDrop(env) { SHORTC = null; await env.DB.prepare("INSERT OR REPLACE INTO meta (k,v) VALUES ('short_d',?)").bind(String(Date.now())).run(); }
 async function shortStored(env) { try { const rs = (await env.DB.prepare("SELECT k, v FROM meta WHERE k IN ('short_v','short_d')").all()).results || [], g = k => (rs.find(r => r.k === k) || {}).v, o = JSON.parse(g("short_v") || "null"); return o && o.t > (+g("short_d") || 0) ? o : null; } catch (e) { return null; } }
-async function shortTick(env) { try { await jdStale(env); } catch (e) { } const o = await shortStored(env); if (!o || Date.now() - o.t > 240000) await shortSave(env); }
+async function shortTick(env) { try { await jdStale(env); } catch (e) { } try { await alFold(env); } catch (e) { } const o = await shortStored(env); if (!o || Date.now() - o.t > 240000) await shortSave(env); }
 async function shortData(env) {
   if (SHORTC && Date.now() - SHORTC.t < 180000) return SHORTC.v;
   const all = async (q, ...a) => (await env.DB.prepare(q).bind(...a).all()).results || [], now = Date.now(), m30 = now - 30 * 864e5;
   const one = async (col, id) => { const r = await env.DB.prepare("SELECT data FROM docs WHERE col=? AND id=?").bind(col, id).first(); try { return r ? JSON.parse(r.data) : {}; } catch (e) { return {}; } };
   const stD = await one("stock", "main"), st = stD.items || {}, s1 = stD.s1 || {}, lf = {}, pairs = (await one("stockq", "car")).pairs || [];
+  const AL = await alMap(env), alOf = k => Object.keys(AL).filter(a => AL[a].k === k);
   const sales = new Map(), fix = await carFix(env);
   for (const l of await all("SELECT json_extract(j.value,'$[0]') c, json_extract(j.value,'$[2]') p, SUM(json_extract(j.value,'$[3]')) n, MAX(json_extract(d.data,'$.at')) t FROM docs d, json_each(d.data,'$.lines') j WHERE d.col>='posinv/2026-11-24' AND d.col<'posinv0' GROUP BY c, p, json_extract(d.data,'$.at')")) { const k = fix(l.c, l.p); if (!k) continue; let a = sales.get(k); if (!a) sales.set(k, a = []); a.push([+l.t, +l.n || 0]); }
   for (const [c, t, q, p] of await slOld(env)) { const k = fix(c, p); let a = sales.get(k); if (!a) sales.set(k, a = []); a.push([t, q]); }
@@ -1906,7 +1910,7 @@ async function shortData(env) {
   const sn = new Map(); for (const r of await all("SELECT id, json_extract(data,'$.name') n FROM docs WHERE col='suppliers'")) sn.set(r.id, nqOwn.test(String(r.n || "")) ? "" : nqSame(String(r.n || "").replace(/\(.*?\)/g, "").split(" / ")[0].replace(/\s*-\s*\d+\s*$/, "").trim()));
   const cfg = await one("shortcat", "main");
   const arr = new Map(), sup = new Map();
-  const has = new Map(), supR = new Map(), who1 = new Map(), setSup = (k, s, t) => { if (!k || !s || !sn.get(s)) return; let q0 = who1.get(k); if (!q0) who1.set(k, q0 = new Map()); if (t > (q0.get(sn.get(s)) || 0)) q0.set(sn.get(s), t); if (!nqQas(cfg, sn.get(s))) { const z = supR.get(k); if (!z || t > z[1]) supR.set(k, [s, t]); } let h = has.get(k); if (!h) has.set(k, h = new Set()); h.add(s); const o = sup.get(k); if (!o || t > o[1]) sup.set(k, [s, t]); };
+  const has = new Map(), supR = new Map(), who1 = new Map(), setSup = (k, s, t) => { if (AL[k]) k = AL[k].k; if (!k || !s || !sn.get(s)) return; let q0 = who1.get(k); if (!q0) who1.set(k, q0 = new Map()); if (t > (q0.get(sn.get(s)) || 0)) q0.set(sn.get(s), t); if (!nqQas(cfg, sn.get(s))) { const z = supR.get(k); if (!z || t > z[1]) supR.set(k, [s, t]); } let h = has.get(k); if (!h) has.set(k, h = new Set()); h.add(s); const o = sup.get(k); if (!o || t > o[1]) sup.set(k, [s, t]); };
   /* a received line saved without a barcode: the price request of the same invoice line knows it (only when it names exactly one piece barcode) */
   const byLine = new Map(); for (const r of await all("SELECT json_extract(d.data,'$.invId') i, json_extract(j.value,'$.line') ln, json_extract(j.value,'$.code') c, json_extract(j.value,'$.carton') car FROM docs d, json_each(d.data,'$.items') j WHERE d.col='slq' AND COALESCE(json_extract(d.data,'$.status'),'') NOT IN ('rejected','cancelled')")) { if (!r.c || !r.ln || r.car) continue; const key = r.i + "|" + (r.ln - 1); let z = byLine.get(key); if (!z) byLine.set(key, z = new Set()); z.add(String(r.c)); }
   for (const r of await all("SELECT d.id, json_extract(j.value,'$.i') i, json_extract(j.value,'$.code') c, json_extract(j.value,'$.q') q, json_extract(j.value,'$.at') t FROM docs d, json_each(d.data,'$.rcLines') j WHERE d.col='ledger' AND COALESCE(json_extract(d.data,'$.deleted'),0) IN (0,'')")) { const z = byLine.get(r.id + "|" + r.i), k = nqNorm(r.c || (z && z.size === 1 ? [...z][0] : "")); if (!k) continue; let a = arr.get(k); if (!a) arr.set(k, a = []); a.push([+r.t || 0, +r.q || 0, ledAt.get(r.id) || +r.t || 0, !!((s1[r.id] || {}).c || {})[k]]); setSup(k, led.get(r.id), ledAt.get(r.id) || +r.t || 0); }
@@ -1960,10 +1964,12 @@ async function shortData(env) {
   const pkH = (await one("shortpk", "main")).m || {};
   /* goods taken to the expiry warehouse before 29 Dec were taken off the jard row only, not off the shelf stock */
   const xadj = new Map(); for (const x of await all("SELECT id, json_extract(data,'$.xadj') x FROM docs WHERE col LIKE 'jardc/%' AND instr(data,'\"xadj\"')>0")) { try { const L = JSON.parse(x.x); if (Array.isArray(L)) xadj.set(nqNorm(x.id), L); } catch (e) { } }
+  /* a delivery scanned under a second barcode of the item is an arrival of the item (never added to its count by the invoice reading) */
+  for (const a in AL) if (arr.has(a)) arr.set(AL[a].k, [...(arr.get(AL[a].k) || []), ...arr.get(a).map(x => [x[0], x[1], x[2], false])]);
   const keys = new Set([...Object.keys(st), ...sales.keys()]);
   for (const k of keys) {
-    if (car.has(k)) continue; const nm = names.get(k); if (!nm) continue;
-    const mine = pairs.filter(p => nqNorm(p.pc) === k && +p.n > 0), also = [...new Set(((st[k] || {}).alias || []).map(nqNorm))].filter(a => a && a !== k), out = from => sold(k, from) + also.reduce((s, a) => s + sold(a, from), 0) + mine.reduce((s, p) => s + sold(nqNorm(p.cc), from) * carSn(p), 0);
+    if (car.has(k) || AL[k]) continue; const nm = names.get(k); if (!nm) continue;
+    const also = [...new Set([...((st[k] || {}).alias || []).map(nqNorm), ...alOf(k)])].filter(a => a && a !== k), mine = pairs.filter(p => (nqNorm(p.pc) === k || also.includes(nqNorm(p.pc))) && +p.n > 0), out = from => sold(k, from) + also.reduce((s, a) => s + sold(a, from), 0) + mine.reduce((s, p) => s + sold(nqNorm(p.cc), from) * carSn(p), 0);
     const m = Math.round(out(m30)), v = st[k];
     /* owner 28 Dec («اللي ما جردت لا تتعرض لها»): shortages only for items the jard (or a shelf check here) has counted */
     if (!v || v.qty == null || !(v.jd || v.src === "jard" || v.src === "chk")) continue;
@@ -1999,7 +2005,7 @@ async function shortData(env) {
   }
   items.sort((a, b) => b.m - a.m);
   /* the rep of every counted item (not only the short ones), so the stock screen shows the same link */
-  const rl = {}; for (const k of Object.keys(st)) { if (car.has(k)) continue; const W = whoOf(k, String((st[k] || {}).name || (names.get(k) || [])[1] || "")), n = W.r || W.q; if (n) rl[k] = [n, W.lp && W.lp.s === n ? W.lp.at : 0]; }
+  const rl = {}; for (const k of Object.keys(st)) { if (car.has(k) || AL[k]) continue; const W = whoOf(k, String((st[k] || {}).name || (names.get(k) || [])[1] || "")), n = W.r || W.q; if (n) rl[k] = [n, W.lp && W.lp.s === n ? W.lp.at : 0]; }
   const all_ = [...new Set([...sup.values()].map(x => sn.get(x[0])).filter(Boolean))].sort();
   const v = { lf, items, idle, adds, off, rl, last: Object.fromEntries(last), qreps: all_.filter(n => nqQas(cfg, n)), reps: all_.filter(n => !nqQas(cfg, n)) }; SHORTC = { t: Date.now(), v }; return v;
 }
@@ -2716,18 +2722,19 @@ async function xpSupFind(env, code, name, invId) {
 /* owner 29 Dec («أحاسب العمال ليش نقص من الرف»): the counter never sees the system number; a count that differs is asked for again (without saying more or less), then saved with a reason, and the difference waits for the owner in «فروقات الجرد» (col jddiff). The shelf number itself is updated at once */
 const jdR = x => Math.round((+x || 0) * 1000) / 1000;
 async function jdLeft(env, k) {
+  const AL = await alMap(env); if (AL[k]) k = AL[k].k;
   const row = await env.DB.prepare("SELECT json_extract(data,?) x FROM docs WHERE col='stock' AND id='main'").bind('$.items."' + k + '"').first(); let v = null; try { v = row && row.x ? JSON.parse(row.x) : null; } catch (e) { }
   if (!v || v.qty == null || !(v.jd || v.src === "jard" || v.src === "chk")) return null;
   const rd = async () => { try { return JSON.parse((await env.DB.prepare("SELECT v FROM meta WHERE k='short_l'").first() || {}).v || "null"); } catch (e) { return null; } };
   let s = await rd(); if (!s || Date.now() - s.t > 9e5) { await shortSave(env); s = await rd(); } if (!s) return null;
   const L = s.m[k], at = +v.at || 0, live = !!L && L[2] === at; if (!live && !(at > s.t)) return null;
-  const from = live ? s.t : at, fix = await carFix(env), cr = await env.DB.prepare("SELECT data FROM docs WHERE col='stockq' AND id='car'").first(); let prs = []; try { prs = (JSON.parse(cr.data).pairs || []).filter(p => nqNorm(p.pc) === k && +p.n > 0); } catch (e) { }
-  const al = (v.alias || []).map(nqNorm); let sold = 0;
+  const from = live ? s.t : at, fix = await carFix(env), cr = await env.DB.prepare("SELECT data FROM docs WHERE col='stockq' AND id='car'").first(); let prs = []; try { prs = JSON.parse(cr.data).pairs || []; } catch (e) { }
+  const al = [...new Set([...(v.alias || []).map(nqNorm), ...Object.keys(AL).filter(a => AL[a].k === k)])].filter(a => a && a !== k); prs = prs.filter(p => (nqNorm(p.pc) === k || al.includes(nqNorm(p.pc))) && +p.n > 0); let sold = 0;
   for (const r of (await env.DB.prepare("SELECT v, json_extract(data,'$.at','$.lines') x FROM docs WHERE col>=? AND col<'posinv0' AND (at>? OR json_extract(data,'$.at')>?)").bind("posinv/" + posDay(Math.max(at, Date.now() - 2 * 864e5)), from, from).all()).results || []) {
     let z; try { z = JSON.parse(r.x); } catch (e) { continue; } const t = +z[0] || 0; if (!(t > at) || (live && !(t > s.t || +r.v === 1)) || !Array.isArray(z[1])) continue;
     for (const l of z[1]) { const c = fix(l[0], l[2]), q = +l[3] || 0; if (c === k || al.includes(c)) sold += q; else { const p = prs.find(y => nqNorm(y.cc) === c); if (p) sold += q * carSn(p); } }
   }
-  let arr = 0; if (live) for (const r of (await env.DB.prepare("SELECT json_extract(j.value,'$.q') q FROM docs d, json_each(d.data,'$.rcLines') j WHERE d.col='ledger' AND d.at>? AND json_extract(d.data,'$.at')>? AND COALESCE(json_extract(d.data,'$.deleted'),0) IN (0,'') AND json_extract(j.value,'$.at')>? AND ltrim(json_extract(j.value,'$.code'),'0')=?").bind(s.t, at, s.t, k).all()).results || []) arr += +r.q || 0;
+  let arr = 0; if (live) for (const r of (await env.DB.prepare("SELECT json_extract(j.value,'$.q') q FROM docs d, json_each(d.data,'$.rcLines') j WHERE d.col='ledger' AND d.at>? AND json_extract(d.data,'$.at')>? AND COALESCE(json_extract(d.data,'$.deleted'),0) IN (0,'') AND json_extract(j.value,'$.at')>? AND ltrim(json_extract(j.value,'$.code'),'0') IN (SELECT value FROM json_each(?))").bind(s.t, at, s.t, JSON.stringify([k, ...al])).all()).results || []) arr += +r.q || 0;
   const left = live ? L[0] + ((+v.qty || 0) - L[1]) + arr - sold : (+v.qty || 0) - sold;
   return { left: jdR(left), base: { q: +v.qty || 0, at, src: String(v.src || ""), by: String(v.by || "").replace(/^(الجرد|مجرود) \((.*)\)$/, "$2"), arr: jdR((live ? L[4] : 0) + arr), sold: jdR((live ? L[5] : 0) + sold), adj: live ? jdR(L[6]) : 0 } };
 }
@@ -2736,7 +2743,7 @@ const jdPut = async (env, d) => { const id = d.id, x = Object.assign({}, d); del
 async function jdPrice(env, k) { try { for (const [c, w] of (await posCat(env)).by) if (nqNorm(c) === k) return +w[2] || 0; } catch (e) { } return 0; }
 /* {} = nothing to compare with or the count agrees · {again} = count once more · {id} = saved as a difference, a reason is wanted. direct: the number is already final (an old screen or an invoice form) */
 async function jdGate(env, o) {
-  const k = jdKey(o.code), L = await jdLeft(env, k); if (!L) return {};
+  const k = await alKey(env, jdKey(o.code)), L = await jdLeft(env, k); if (!L) return {};
   const now = Date.now(), T = jdR(o.T), op = await jdOpen(env, k), sys = jdR(L.left + (op && !op.inc ? op.sys - op.got : 0)), d = jdR(T - sys);
   const tr = await env.DB.prepare("SELECT data FROM docs WHERE col='jdtry' AND id=?").bind(k).first(); let t = null; try { t = tr ? JSON.parse(tr.data) : null; } catch (e) { }
   const drop = async () => { if (t) await env.DB.prepare("DELETE FROM docs WHERE col='jdtry' AND id=?").bind(k).run(); };
@@ -2747,7 +2754,7 @@ async function jdGate(env, o) {
   if (op) { rec.hist = (op.hist || []).concat({ got: op.got, d: op.d, by: op.by, at: op.at, why: op.why || "" }).slice(-20); rec.at0 = op.at0 || op.at; rec.id = op.id; } else rec.id = "dd" + now.toString(36) + "-" + k;
   return { id: await jdPut(env, rec) };
 }
-async function jdOwn(env, code, q) { const k = jdKey(code), op = await jdOpen(env, k); if (op) await jdPut(env, Object.assign(op, { st: "own", own: jdR(q), endAt: Date.now() })); }
+async function jdOwn(env, code, q) { const k = await alKey(env, jdKey(code)), op = await jdOpen(env, k); if (op) await jdPut(env, Object.assign(op, { st: "own", own: jdR(q), endAt: Date.now() })); }
 /* a first count that differed and was never finished still reaches the owner */
 async function jdStale(env) { const now = Date.now(); for (const r of (await env.DB.prepare("SELECT id, data FROM docs WHERE col='jdtry' AND at<?").bind(now - 18e5).all()).results || []) { const t = JSON.parse(r.data), op = await jdOpen(env, r.id); if (!op) { const p = await jdPrice(env, r.id), d = jdR(t.q - t.sys); await jdPut(env, { id: "dd" + now.toString(36) + "-" + r.id, k: r.id, code: t.code, name: t.name, sys: t.sys, got: t.q, d, p, val: r2(Math.abs(d) * p), base: t.base, by: t.by, at: t.at, why: "", inc: 1, st: "open" }); } await env.DB.prepare("DELETE FROM docs WHERE col='jdtry' AND id=?").bind(r.id).run(); } }
 async function jdTodo(env, who) { return ((await env.DB.prepare("SELECT id, data FROM docs WHERE col='jddiff' AND json_extract(data,'$.st') IN ('open','re') ORDER BY at DESC LIMIT 300").all()).results || []).map(r => Object.assign(JSON.parse(r.data), { id: r.id })).filter(x => x.st === "re" || (!x.why && !x.inc && x.by === who)).map(x => ({ id: x.id, code: x.code, name: x.name, t: x.st === "re" ? "re" : "why" })); }
@@ -2790,9 +2797,10 @@ async function bcApi(env, req, me, p) {
     await writeDoc(env, "bcask", id, { key, code, pn: t(o.pn, 120), pp: +o.pp || 0, pc: +o.pc || 0, ln: t(o.ln, 160), lc: +o.lc || 0, s: t(o.s, 80), inv: t(o.inv, 60), by: t(o.by, 40), at: now, st: "open" }); return json({ ok: true, st: "open" });
   }
   if (!me.owner) return json({ ok: false }, 403);
-  if (p === "/api/bcl" && req.method === "GET") return json({ ok: true, ask: ((await env.DB.prepare("SELECT id, data FROM docs WHERE col='bcask' AND json_extract(data,'$.st')='open' ORDER BY at DESC LIMIT 60").all()).results || []).map(x => Object.assign(JSON.parse(x.data), { id: x.id })), left: await bcLeft(env) });
+  if (p === "/api/bcl" && req.method === "GET") return json({ ok: true, ask: ((await env.DB.prepare("SELECT id, data FROM docs WHERE col='bcask' AND json_extract(data,'$.st')='open' AND json_extract(data,'$.t') IS NULL ORDER BY at DESC LIMIT 60").all()).results || []).map(x => Object.assign(JSON.parse(x.data), { id: x.id })), al: await alAsks(env), left: await bcLeft(env) });
   if (p === "/api/bcl/ans" && req.method === "POST") {
     const o = await req.json().catch(() => ({})), id = String(o.id || "").slice(0, 40), x = await env.DB.prepare("SELECT data FROM docs WHERE col='bcask' AND id=?").bind(id).first(); if (!x) return json({ ok: false }, 404); const d = JSON.parse(x.data);
+    if (d.t === "al") { if (d.st !== "open") return json({ ok: true }); if (o.yes) { if (!(await alLink(env, d.k, d.code, "المالك"))) return json({ ok: false }, 500); await bcokSet(env, d.k, d.code, d.by); } d.st = o.yes ? "ok" : "no"; d.ansAt = now; await writeDoc(env, "bcask", id, d); return json({ ok: true }); }
     if (o.yes) { const up = await env.DB.prepare("UPDATE docs SET data=json_set(data,?,json(?)), at=?, v=v+1 WHERE col='bclink' AND id='main'").bind('$.links."' + d.key.replace(/["\\]/g, "") + '"', JSON.stringify({ code: d.code, at: now, by: "المالك" }), now).run(); if (!(up.meta && up.meta.changes)) return json({ ok: false }, 500); }
     d.st = o.yes ? "ok" : "no"; d.ansAt = now; await writeDoc(env, "bcask", id, d); return json({ ok: true });
   }
@@ -2806,7 +2814,7 @@ async function xpAdj(env, code, delta, who, ref) {
   const r = await env.DB.prepare("SELECT data FROM docs WHERE col=? AND id=?").bind("jardc/" + cur.id, code).first(); if (!r) return { ok: false, why: "nocount" };
   const x = JSON.parse(r.data), q0 = +x.q || 0, q1 = Math.max(0, Math.round((q0 + delta) * 1000) / 1000), eff = Math.round((q1 - q0) * 1000) / 1000;
   x.q = q1; x.xadj = (Array.isArray(x.xadj) ? x.xadj : []).concat([{ at: Date.now(), d: eff, ref, by: who }]).slice(-30);
-  const k = jdKey(code), now = Date.now(), up = await env.DB.prepare("UPDATE docs SET data=json_set(data,?,ROUND(json_extract(data,?)+?,3),'$.at',?), at=?, v=v+1 WHERE col='stock' AND id='main' AND json_extract(data,?) IS NOT NULL").bind('$.items."' + k + '".qty', '$.items."' + k + '".qty', delta, now, now, '$.items."' + k + '".qty').run();
+  const k = await alKey(env, jdKey(code)), now = Date.now(), up = await env.DB.prepare("UPDATE docs SET data=json_set(data,?,ROUND(json_extract(data,?)+?,3),'$.at',?), at=?, v=v+1 WHERE col='stock' AND id='main' AND json_extract(data,?) IS NOT NULL").bind('$.items."' + k + '".qty', '$.items."' + k + '".qty', delta, now, now, '$.items."' + k + '".qty').run();
   if (up && up.meta && up.meta.changes) x.xadj[x.xadj.length - 1].s = 1;
   await writeDoc(env, "jardc/" + cur.id, code, x);
   return { ok: true, q0, q1, eff, sess: cur.id };
@@ -2826,11 +2834,77 @@ let JDPH = null;
 async function jdPhLoad(env) {
   if (JDPH && Date.now() - JDPH.t < 60000) return JDPH;
   const rd = async id => { const r = await env.DB.prepare("SELECT data FROM docs WHERE col='pgimg' AND id=?").bind(id).first(); try { return r ? JSON.parse(r.data) : {}; } catch (e) { return {}; } };
-  const [m, a, b] = await Promise.all([rd("main"), rd("i0"), rd("i1")]), nm = s => String(s || "").replace(/\s+/g, " ").trim(), nu = new Set(), ni = new Map(), bad = (m.bad && typeof m.bad === "object") ? m.bad : {};
+  const [m, a, b] = await Promise.all([rd("main"), rd("i0"), rd("i1")]), nm = s => String(s || "").replace(/\s+/g, " ").trim(), nu = new Set(), up = new Map(), ni = new Map(), bad = (m.bad && typeof m.bad === "object") ? m.bad : {};
   /* owner 9 Dec: a photo marked wrong (pgimg/main.bad) is nobody's photo any more — see the note at the ledger patches */
-  for (const k of Object.keys(m.upl || {})) if (!bad[m.upl[k]]) nu.add(nm(k));
+  for (const k of Object.keys(m.upl || {})) if (!bad[m.upl[k]]) { nu.add(nm(k)); up.set(nm(k), m.upl[k]); }
   for (const o of [a.idx || {}, b.idx || {}]) for (const k of Object.keys(o)) ni.set(nm(k), o[k]);
-  JDPH = { t: Date.now(), z: m.z || [], cph: m.cph || {}, bad, nu, ni, nm }; return JDPH;
+  JDPH = { t: Date.now(), z: m.z || [], cph: m.cph || {}, bad, nu, up, ni, nm }; return JDPH;
+}
+/* the same photo, as something a screen can draw: {u: asset, by, at} or {z: sheet, i: place on it} */
+function phOf(P, code, names) {
+  const c = P.cph[jdKey(code)]; if (c && c.id && !P.bad[c.id] && Date.now() - (+c.at || 0) < 365 * 864e5) return { u: c.id, by: c.by || "", at: +c.at || 0 };
+  for (const n of names) { const k = P.nm(n); if (!k) continue; if (P.up.has(k)) return { u: P.up.get(k) }; const i = P.ni.get(k); if (i != null && P.z[Math.floor(i / 25)]) return { z: P.z[Math.floor(i / 25)], i: i % 25 }; }
+  return null;
+}
+/* owner 29 Dec («حط الصورة… وحطه مكان الباركود… يقدر يتأكد إنه هذا هو ولا لا»): a package can carry a barcode other than the registered one. bcal/main.m = {second barcode: {k: the item, c, at, by}} — written only on his approval. From then on both barcodes are one item: one count, sales and deliveries of both */
+async function alMap(env) { const r = await env.DB.prepare("SELECT data FROM docs WHERE col='bcal' AND id='main'").first(); try { return (r && JSON.parse(r.data).m) || {}; } catch (e) { return {}; } }
+async function alKey(env, k) { const a = (await alMap(env))[k]; return a ? a.k : k; }
+const alLog = (env, k, why, rec) => writeDoc(env, "bcallog", Date.now().toString(36) + rnd().slice(0, 5), { k, why, rec, at: Date.now() });
+const alItem = async (env, k) => { const r = await env.DB.prepare("SELECT json_extract(data,?) x FROM docs WHERE col='stock' AND id='main'").bind('$.items."' + k + '"').first(); try { return r && r.x ? JSON.parse(r.x) : null; } catch (e) { return null; } };
+const alPut = (env, k, rec) => env.DB.prepare("UPDATE docs SET data=json_set(data,?,json(?),'$.at',?), at=?, v=v+1 WHERE col='stock' AND id='main'").bind('$.items."' + k + '"', JSON.stringify(rec), Date.now(), Date.now()).run();
+const alDel = (env, k) => env.DB.prepare("UPDATE docs SET data=json_remove(data,?), at=?, v=v+1 WHERE col='stock' AND id='main'").bind('$.items."' + k + '"', Date.now()).run();
+/* a count or an invoice saved under the second barcode goes to the item itself; the removed record is kept in bcallog */
+async function alFold(env) {
+  const m = await alMap(env); let ch = 0;
+  for (const b in m) {
+    const k = m[b].k, B = await alItem(env, b), A = await alItem(env, k);
+    if (B) { await alLog(env, b, "fold", B); if (["jard", "chk", "cnt"].includes(B.src) && B.qty != null && (!A || (+B.at || 0) > (+A.at || 0))) await alPut(env, k, Object.assign({}, A || {}, { qty: B.qty, at: B.at, by: B.by, src: B.src, jd: 1, pend: false, name: (A && A.name) || B.name, alias: [...new Set([...((A && A.alias) || []), b])] })); await alDel(env, b); ch = 1; }
+    const A2 = await alItem(env, k); if (A2 && !(A2.alias || []).map(nqNorm).includes(b)) { await alPut(env, k, Object.assign({}, A2, { alias: [...(A2.alias || []), b] })); ch = 1; }
+  }
+  if (ch) await shortDrop(env);
+}
+const bcFind = (cat, k) => { for (const [c, w] of cat.by) if (nqNorm(c) === k) return w; return null; };
+/* owner approved: the package of item a carries barcode scan */
+async function alLink(env, a, scan, by) {
+  const m = await alMap(env), k = m[a] ? m[a].k : a, b = nqNorm(scan), now = Date.now(); if (!k || !b) return false; if (k === b || (m[b] && m[b].k === k)) return true; if (m[b]) return false;
+  const cat = await posCat(env), wa = bcFind(cat, k), wb = bcFind(cat, b), A = await alItem(env, k), B = await alItem(env, b); if (!wa) return false;
+  const la = A ? await jdLeft(env, k) : null, lb = B ? await jdLeft(env, b) : null;
+  if (!wb) { const r = await env.DB.prepare("SELECT data FROM docs WHERE col='posnm' AND id='main'").first(); let d = {}; try { if (r) d = JSON.parse(r.data); } catch (e) { return false; } d.m = d.m || {}; d.n = d.n || {}; d.n[scan] = [String(scan), String(wa[1] || "").slice(0, 80), +wa[2] || 0, +wa[3] || 0, 0, 0, +wa[2] || 0]; d.at = now; await writeDoc(env, "posnm", "main", d); POSCAT = null; }
+  const m2 = Object.assign({}, m); for (const x in m2) if (m2[x].k === b) m2[x] = Object.assign({}, m2[x], { k }); m2[b] = Object.assign({ k, c: String(scan), at: now, by }, wb ? {} : { nw: 1 }); await writeDoc(env, "bcal", "main", { m: m2, at: now }); POSCAT = null;
+  const alias = [...new Set([...((A && A.alias) || []), ...((B && B.alias) || []), b])].filter(x => nqNorm(x) !== k);
+  /* each barcode was counted by itself, so what is left of the two is added up */
+  if (A || B) { await alLog(env, k, "link", { A, B, la: la && la.left, lb: lb && lb.left }); await alPut(env, k, lb ? Object.assign({}, B, A || {}, { qty: jdR((la ? la.left : 0) + lb.left), at: now, by: "ربط باركود", src: "jard", jd: 1, pend: false, alias }) : Object.assign({}, A || { name: String(wa[1] || "") }, { alias })); if (B) await alDel(env, b); }
+  await shortDrop(env); return true;
+}
+const bcokSet = (env, k, c, by) => env.DB.batch([env.DB.prepare("INSERT OR IGNORE INTO docs (col,id,data,v,at) VALUES ('bcok','main','{\"m\":{}}',1,?)").bind(Date.now()), env.DB.prepare("UPDATE docs SET data=json_set(data,?,json(?)), v=v+1, at=? WHERE col='bcok' AND id='main'").bind('$.m."' + k + '"', JSON.stringify({ c, by, at: Date.now() }), Date.now())]);
+/* what the card of an item in «النواقص» shows on top: its photo, its barcode, who checked it, and a change that waits for the owner. Read fresh, not from the stored list */
+async function shCard(env, v) {
+  try {
+    const P = await jdPhLoad(env), ok = await env.DB.prepare("SELECT data FROM docs WHERE col='bcok' AND id='main'").first(), O = ok ? JSON.parse(ok.data).m || {} : {}, W = {};
+    for (const r of (await env.DB.prepare("SELECT data FROM docs WHERE col='bcask' AND json_extract(data,'$.st')='open' AND json_extract(data,'$.t')='al'").all()).results || []) { const d = JSON.parse(r.data); W[d.k] = d.code; }
+    return Object.assign({}, v, { items: v.items.map(x => { const k = nqNorm(x.c), o = {}, p = phOf(P, x.c, [x.n]); if (p) o.ph = p; if (O[k]) o.bk = O[k]; if (W[k]) o.bw = W[k]; return Object.assign({}, x, o); }) });
+  } catch (e) { return v; }
+}
+async function shBc(env, req, me, p) {
+  const o = await req.json().catch(() => ({})), cat = await posCat(env), m = await alMap(env), k0 = nqNorm(o.code), k = m[k0] ? m[k0].k : k0, scan = String(o.scan || "").replace(/[٠-٩]/g, d => d.charCodeAt(0) - 1632).replace(/\s/g, ""), b0 = nqNorm(scan), b = m[b0] ? m[b0].k : b0, by = me.owner ? "المالك" : String(o.emp || me.name || "الكاشير").slice(0, 40), now = Date.now();
+  if (!/^\d{3,14}$/.test(scan) || !k || !b) return json({ ok: false, err: "bc" }, 400); const wa = bcFind(cat, k); if (!wa) return json({ ok: false, err: "none" }, 404);
+  if (k === b) { if (p === "/api/short/bc") await bcokSet(env, k, scan, by); return json({ ok: true, r: "ok", c: scan, by }); }
+  let prs = []; try { prs = JSON.parse((await env.DB.prepare("SELECT data FROM docs WHERE col='stockq' AND id='car'").first()).data).pairs || []; } catch (e) { }
+  const cr = prs.find(x => nqNorm(x.cc) === b0 && (m[nqNorm(x.pc)] ? m[nqNorm(x.pc)].k : nqNorm(x.pc)) === k); if (cr) return json({ ok: true, r: "car", n: carSn(cr) });
+  const wb = bcFind(cat, b), other = prs.some(x => nqNorm(x.cc) === b0 || nqNorm(x.cc) === k);
+  if (p === "/api/short/bc") { if (!wb && scan.length < 6) return json({ ok: false, err: "bc" }, 400); const P = await jdPhLoad(env); return json(wb ? { ok: true, r: "other", c: String(wb[0]), n: String(wb[1] || ""), car: other ? 1 : 0, ph: phOf(P, wb[0], [wb[1]]) } : { ok: true, r: "new", c: scan }); }
+  /* a carton barcode is not a second barcode of the piece */
+  if (other) return json({ ok: false, err: "car" }, 400);
+  if (me.owner) { if (!(await alLink(env, k, wb ? String(wb[0]) : scan, by))) return json({ ok: false }, 500); await bcokSet(env, k, scan, by); return json({ ok: true, done: 1 }); }
+  const id = "al" + (await sha(k + "|" + b)).slice(0, 22), ex = await env.DB.prepare("SELECT data FROM docs WHERE col='bcask' AND id=?").bind(id).first(); if (ex) { const s = JSON.parse(ex.data).st; if (s !== "ok") return json({ ok: true, st: s }); }
+  await writeDoc(env, "bcask", id, { t: "al", k, a: String(wa[0]), code: wb ? String(wb[0]) : scan, nw: wb ? 0 : 1, by, at: now, st: "open" }); return json({ ok: true, st: "open" });
+}
+/* the same requests for the owner, with both sides side by side */
+async function alAsks(env) {
+  const L = (await env.DB.prepare("SELECT id, data FROM docs WHERE col='bcask' AND json_extract(data,'$.st')='open' AND json_extract(data,'$.t')='al' ORDER BY at DESC LIMIT 60").all()).results || []; if (!L.length) return [];
+  const cat = await posCat(env), P = await jdPhLoad(env), out = [], side = async c => { const w = bcFind(cat, nqNorm(c)), l = await jdLeft(env, nqNorm(c)); return { c, n: w ? String(w[1] || "") : "", p: w ? +w[2] || 0 : 0, left: l ? l.left : null, ph: phOf(P, c, [w ? w[1] : ""]) }; };
+  for (const r of L) { const d = JSON.parse(r.data); out.push({ id: r.id, by: d.by, at: d.at, nw: d.nw, a: await side(d.a), b: d.nw ? { c: d.code } : await side(d.code) }); }
+  return out;
 }
 async function jdHasPh(env, code, name) {
   try {
@@ -2933,6 +3007,7 @@ async function posJardApi(env, req, me, p, q) {
     if (w) {
       const sr = await env.DB.prepare("SELECT data FROM docs WHERE col='stock' AND id='main'").first(), st = sr ? JSON.parse(sr.data) : { items: {} };
       st.items = st.items || {}; const sk = jdKey(code); st.items[sk] = Object.assign({}, st.items[sk] || {}, { qty: row.q, at: now, by: "الجرد (" + un + ")", name: row.rn || row.name, src: "jard", jd: 1, pend: false }); st.at = now; await writeDoc(env, "stock", "main", st);
+      try { if ((await alMap(env))[sk]) await alFold(env); } catch (e) { }
       if (row.rn) { const nr = await env.DB.prepare("SELECT data FROM docs WHERE col='posnm' AND id='main'").first(); let no = { m: {} }; try { if (nr) no = JSON.parse(nr.data); } catch (e) { } no.m = no.m || {}; no.m[code] = row.rn; no.at = now; await writeDoc(env, "posnm", "main", no); }
     }
     if (me.owner) { try { await jdOwn(env, code, row.q); } catch (e) { } }
@@ -3749,10 +3824,11 @@ export default {
       if (p === "/api/short" && req.method === "GET") {
         if (!me) return json({ ok: false, err: "auth" }, 401);
         /* the items left out of the next order are shared by every phone, so they are read fresh and not from the stored copy */
-        const sk = await shortSkip(env), o = await shortStored(env), hid = v => me.owner && !me.viewAs ? v : Object.assign({}, v, { items: v.items.map(x => Object.assign({}, x, { left: null, days: null, hid: 1 })) });
-        if (o && Date.now() - o.t < 36e5) { if (Date.now() - o.t > 420000) ctx.waitUntil(shortSave(env)); return json(Object.assign({ ok: true }, hid(o.v), sk)); }
-        return json(Object.assign({ ok: true }, hid(await shortSave(env)), sk));
+        const sk = await shortSkip(env), o = await shortStored(env);
+        if (o && Date.now() - o.t < 36e5) { if (Date.now() - o.t > 420000) ctx.waitUntil(shortSave(env)); return json(Object.assign({ ok: true }, await shCard(env, o.v), sk)); }
+        return json(Object.assign({ ok: true }, await shCard(env, await shortSave(env)), sk));
       }
+      if ((p === "/api/short/bc" || p === "/api/short/bcask") && req.method === "POST") { if (!me) return json({ ok: false, err: "auth" }, 401); if (me.viewAs) return json({ ok: false, err: "view" }, 403); return await shBc(env, req, me, p); }
       /* owner 29 Dec («ليش ما يكون بالجميع»): one item ticked or unticked, seen by all */
       if (p === "/api/short/skip" && req.method === "POST") {
         if (!me) return json({ ok: false, err: "auth" }, 401);
@@ -3812,7 +3888,7 @@ export default {
       if (p === "/api/short/count" && req.method === "POST") {
         if (!me) return json({ ok: false, err: "auth" }, 401);
         if (me.viewAs) return json({ ok: false, err: "view" }, 403);
-        const o = await req.json().catch(() => ({})), now = Date.now(), qty = Math.round((+o.qty) * 1000) / 1000, k = nqNorm(o.code);
+        const o = await req.json().catch(() => ({})), now = Date.now(), qty = Math.round((+o.qty) * 1000) / 1000, k = await alKey(env, nqNorm(o.code));
         if (!k || k.length > 20 || !(qty >= 0) || qty > 100000 || String(o.qty).trim() === "") return json({ ok: false, err: "qty" }, 400);
         let who = "المالك"; if (!me.owner) { const x = await expWho(env, o); if (!x.ok) return json({ ok: false, err: x.err }, 403); who = x.emp; }
         const row = await env.DB.prepare("SELECT json_extract(data,?) x FROM docs WHERE col='stock' AND id='main'").bind('$.items."' + k + '"').first();
