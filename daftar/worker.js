@@ -1333,6 +1333,8 @@ document.addEventListener('click',function(e){try{var t=e.target;if(!t||!t.close
   /* owner 15 Dec («نعم»): every read attempt is logged (diag «rtry»: attempt number, how long it took, and its result or error) so a slow read can be explained from evidence; nothing changes on screen */
   P.push(["const ac=(typeof AbortController!=='undefined')?new AbortController():null;let tmo=0,rjT=null;", "const at0=Date.now();const ac=(typeof AbortController!=='undefined')?new AbortController():null;let tmo=0,rjT=null;"]);
   P.push(["last=r;if(r&&typeof r==='object'&&(!ok||ok(r,i)))return r;if(i>=3)break;", "last=r;try{diag({stage:'rtry',i,ms:Date.now()-at0,res:r&&typeof r==='object'?(r.amount!=null?'amt':'noamt'):'empty'})}catch(x){}if(r&&typeof r==='object'&&(!ok||ok(r,i)))return r;if(i>=3)break;"]);
+  /* owner 29 Dec («متأكد من العدد اللي كتبه العامل»): the reading of an invoice adds its pieces to the count at once (stkS1); at the end of the review stkS1Fix marks that as done BEFORE the expected count is worked out, so the same pieces were added a second time (اندومي: 915 + 600 = 1515). While the stock record is still the one the reading wrote, what it added is taken off, done or not */
+  P.push(["pre=s1&&!s1.done&&s1.c?(+s1.c[slBc(x.p.code)]||0):0;", "pre=s1&&s1.c&&(!s1.done||(((S.stk||{})[slBc(x.p.code)]||{}).at===s1.at))?(+s1.c[slBc(x.p.code)]||0):0;"]);
   P.push(["catch(e){err=e;if(READ_STOP.includes(e&&e.code)||(e&&e.code==='read_timeout'))break;", "catch(e){err=e;try{diag({stage:'rtry',i,ms:Date.now()-at0,code:String(e&&(e.code||e.message)||e).slice(0,80)})}catch(x){}if(READ_STOP.includes(e&&e.code)||(e&&e.code==='read_timeout'))break;"]);
   { const __m = []; P.forEach(([x, y], k) => { if (html.indexOf(x) < 0) __m.push(k + ":" + String(x).slice(0, 80)); html = html.replace(x, () => y); }); APPMISS = __m; }
   { const BA = "if(!S.bcl){try{const d=await S.db.doc('bclink/main').get();"; if (html.split(BA).length !== 3) throw new Error("slpk anchor"); html = html.split(BA).join("if(!S.slpk){try{const pk=await S.db.doc('slpack/main').get();S.slpk=pk.exists?(pk.data().m||{}):{}}catch(e){S.slpk={}}}" + BA); }
@@ -1999,7 +2001,7 @@ async function ordApi(env, me, o) {
     /* a paper or an answer with no shop chosen: the shop is read from the paper; it fills the shop that was waiting, or stands as one more quote */
     if (!sh && (a === "paper" || a === "hand")) { const nm = a === "hand" ? String(o.s || "").trim().slice(0, 80) : await ordShop(env, o.name); if (a === "hand" && nm.length < 2) { err = "s"; return false; } sh = (nm && d.sh.find(x => x.s === nm && !los(x))) || d.sh.find(los); if (sh && los(sh)) { if (nm) sh.s = nm; else if (d.sh.some(x => x.p)) sh.s = "عرض " + (d.sh.filter(x => x.p).length + 1); } if (!sh) sh = add(nm || "عرض " + (d.sh.filter(x => x.p).length + 1)); if (a === "hand" && sh.p) { err = "has"; return false; } }
     if (a === "rm") { if (!me.owner && who !== d.by) { err = "who"; return false; } d.rm = { at: now, by: who }; return; }
-    if (a !== "fwd" && a !== "min" && !sh) { err = "sh"; return false; } last = sh ? sh.id : "";
+    if (a !== "fwd" && a !== "min" && a !== "mode" && !sh) { err = "sh"; return false; } last = sh ? sh.id : "";
     if (a === "paper") { const L = (Array.isArray(o.lines) ? o.lines : []).slice(0, 400).map(ordLine).filter(l => l.n); if (!L.length) { err = "empty"; return false; } const C = await ordCtx(env, d, sh.s);
       /* the same shop again: other lines are the rest of the same quote, the same lines are a newer copy */
       if (!o.sh && sh.p && ["pdf", "photo"].includes(sh.p.src)) { const K = new Set(sh.p.L.map(l => nqLineKey(l.n))), same = L.filter(l => K.has(nqLineKey(l.n))).length; if (same < L.length * 0.3) { const M1 = ordMatch(C, Object.assign({ sup: sh.s }, d), sh.p.L.concat(L)); sh.p.L = M1; sh.p.amt = num(o.amt) || sh.p.amt; sh.p.ai = 0; sh.p.at = now; return; } }
@@ -2014,6 +2016,7 @@ async function ordApi(env, me, o) {
     }
     if (a === "pick") { const k = String(o.k || "").slice(0, 40); if (!d.it.some(x => x.k === k)) { err = "k"; return false; } d.pick = d.pick || {}; if (d.pick[k] === sh.id) delete d.pick[k]; else d.pick[k] = sh.id; return; }
     if (a === "snt") { const m = {}; for (const [k, v] of Object.entries(o.m || {}).slice(0, 400)) if (d.it.some(x => x.k === k) && num(v) > 0) m[k] = num(v); if (!Object.keys(m).length) { err = "m"; return false; } sh.snt = { at: now, by: who, m }; return; }
+    if (a === "mode") { const m = [1, 2, 3].includes(+o.m) ? +o.m : 3; d.md = { m, s: m === 1 && d.sh.some(x => x.id === o.s && x.p) ? o.s : (d.md || {}).s || "" }; return; }
     if (a === "min") { d.mn = Math.max(0, Math.min(5000, num(o.v) || 0)); return; }
     if (a === "unsnt") { if (sh.snt) sh.oldsnt = sh.snt; delete sh.snt; return; }
     if (a === "have") { const k = String(o.k || "").slice(0, 40); if (!sh.p || !d.it.some(x => x.k === k)) { err = "k"; return false; } sh.ed = sh.ed || {}; if (o.q == null) delete sh.ed[k]; else sh.ed[k] = num(o.q); return; }
