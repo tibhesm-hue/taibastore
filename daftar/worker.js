@@ -163,11 +163,21 @@ async function writeDoc(env, col, id, data) {
   return at;
 }
 /* owner 30 Nov: every cashier's price edits are approved by default and change in the POS at once (Smart Life is no longer used) */
+/* owner 29 Dec («انت ابيك تكتشف»): an invoice brings the supplier's whole carton (84 bags at 111.5) while the barcode rung is one box of 14, so the box took the carton's cost and price (122.75 instead of 20.5) and the cashiers corrected it at every sale. The cost is brought down to the box and the box keeps its own price */
+async function slqBoxes(env, items, c) {
+  let P = []; try { const x = await env.DB.prepare("SELECT data FROM docs WHERE col='stockq' AND id='car'").first(); P = x ? JSON.parse(x.data).pairs || [] : []; } catch (e) { }
+  return items.map(it => {
+    if (!it || !it.code || it.add) return it; const p = P.find(x => String(x.cc) === String(it.code)), w = c.by.get(String(it.code)), k1 = +it.newCost || 0; if (!w || !(k1 > 0) || (!it.carton && !p)) return it;
+    const pc = p && c.by.get(String(p.pc)), u = p ? +p.sn || 0 : 0, k0 = +w[3] || 0, ki = pc ? +pc[3] || 0 : 0; let f = 0;
+    if (u > 1 && +it.ppu >= 1.8 * u && (ki > 0 ? k1 > 1.8 * u * ki : k0 > 0 && k1 > 1.8 * k0)) f = +it.ppu / u; else if (u > 1 && ki > 0 && k1 > 1.8 * u * ki) f = +p.n / u; else if (k0 > 0) { const m = Math.round(k1 / k0); if (m >= 2 && Math.abs(k1 / k0 / m - 1) <= 0.06 && !(ki > 0 && p && Math.abs(k1 / (ki * +p.n) - 1) <= 0.15)) f = m; }
+    if (!(f >= 1.8)) return it; const y = Object.assign({}, it, { newCost: Math.round(k1 / f * 10000) / 10000, boxOf: Math.round(f * 100) / 100 }), pr = +w[2] || 0; if (pr > 0) { y.newPrice = pr; if (y.offer && !y.offer.rm) delete y.offer; } return y;
+  });
+}
 async function slqAutoOk(env, id, d) {
   if (!d || d.status !== "await") return;
-  const items = (Array.isArray(d.items) ? d.items : []).filter(it => it && it.code);
+  let items = (Array.isArray(d.items) ? d.items : []).filter(it => it && it.code);
   if (!items.length) return;
-  const c = await posCat(env), now = Date.now();
+  const c = await posCat(env), now = Date.now(); try { items = await slqBoxes(env, items, c); if (items.some(it => it.boxOf)) d = { ...d, items: (d.items || []).map(it => items.find(y => y.boxOf && y.code === it.code && y.line === it.line) || it) }; } catch (e) { }
   const nr = await env.DB.prepare("SELECT data FROM docs WHERE col='posnm' AND id='main'").first(); let no = { m: {} }; try { if (nr) no = JSON.parse(nr.data); } catch (e) { } no.m = no.m || {}; no.p = no.p || {}; no.n = no.n || {}; no.pb = no.pb || {}; no.c = no.c || {}; no.cb = no.cb || {};
   let ch = 0; const ofL = [];
   for (const it of items) {
@@ -2857,13 +2867,14 @@ async function carPour(env, only) {
   }
   for (const p of P) {
     const cc = nqNorm(p.cc), k = main(p.pc), key = cc + "|" + k, C = st[cc], A = st[k], t = p.at0 != null ? +p.at0 : +p.at || 0;
-    if (dp[key] || !t || !counted(C) || !counted(A) || !(t - ctOf(A) > 36e5)) continue;
+    if (dp[key] || !t || !counted(A) || !(t - ctOf(A) > 36e5)) continue; const cn = counted(C); if (!cn) { const L = await jdLeft(env, k); if (!L || !(L.left < 0)) continue; }
     /* the stored figures may be older than the link */
     if (!fix) { await shortSave(env); fix = await carFix(env); }
-    const sold = from => all.reduce((s, x) => x.t > from && fix(x.c, x.p) === cc ? s + (+x.q || 0) : s, 0), from = Math.min(+A.at || 0, +C.at || 0);
+    const sold = from => all.reduce((s, x) => x.t > from && fix(x.c, x.p) === cc ? s + (+x.q || 0) : s, 0), from = cn ? Math.min(+A.at || 0, +C.at || 0) : +A.at || 0;
     const all = await salesOf(cc, from);
-    const back = Object.values(dl).filter(x => !x.k && x.cc === cc && x.n === 0 && x.ra > (+C.at || 0)), boxes = Math.max(0, (+C.qty || 0) - sold(+C.at || 0)), n = carSn(p), add = back.reduce((x, y) => x + y.q, 0);
-    /* the piece item had been charged for every box sold since its own count: those boxes came out of the box stock */
+    const back = Object.values(dl).filter(x => !x.k && x.cc === cc && x.n === 0 && x.ra > ((C && +C.at) || 0)), boxes = cn ? Math.max(0, (+C.qty || 0) - sold(+C.at || 0)) : 0, n = carSn(p), add = back.reduce((x, y) => x + y.q, 0);
+    /* the piece item had been charged for every box sold since its own count: those boxes came out of the box stock. When the boxes were never counted, their past sales are only taken back if they had pushed the item below nothing: then they were not in the count */
+    if (!cn) { const L = await jdLeft(env, k), x9 = n * sold(+A.at || 0); if (!L || !(L.left < 0) || L.left + x9 < 0 || !x9) continue; }
     if (await put(k, A, n * (sold(+A.at || 0) + boxes + add), "ربط الجملة")) { dp[key] = { at: Date.now(), boxes, n }; for (const x of back) Object.assign(x, { k: key, n, at: Date.now() }); }
   }
   /* received lines: the unit (box or piece) is the one whose cost is nearer to what the line cost */
