@@ -881,7 +881,7 @@ let jdBusy=false;
 async function jdSave(){if(!JD.c||jdBusy)return;if(JD.needPh){toast("الصنف بلا صورة، صوّره أولاً",2500);return}const v=$("jdN").value.trim().replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632).replace(/[٫,]/g,".");
  if(v===""||isNaN(+v)||(+v===0&&!JD.set)){toast("اكتب العدد");$("jdN").focus();return}
  const nm=$("jdNameIn").style.display!=="none"?$("jdNameIn").value.trim():"";if(JD.c.nw&&!nm){toast("اكتب اسم الصنف");$("jdNameIn").focus();return}
- jdBusy=true;try{const j=await api("/api/pos/jard/count",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:JD.c.c,q:+v,set:JD.set,cid:JD.c.cid,name:nm&&(nm!==JD.c.n||JD.c.nw)?nm:""})});
+ jdBusy=true;try{const j=await api("/api/pos/jard/count",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({v:2,code:JD.c.c,q:+v,set:JD.set,cid:JD.c.cid,name:nm&&(nm!==JD.c.n||JD.c.nw)?nm:""})});
   if(j.ok){beep(true);toast("✓ "+(j.row.rn||j.row.name)+(ME.owner?" · المجموع "+j.row.q:" · انحفظ"),2200);const wn=j.row.rn||j.row.name;jdClear();if(j.why)jdWhy(j.why,wn);jdLoad()}else if(j.err==="again"){beep(false);JD.set=true;JD.c.cid="j"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);$("jdWarn").innerHTML="<b>العدد ما يطابق النظام. عدّ الرف مرة ثانية وتأكد</b>";$("jdWarn").style.display="block";$("jdQL").textContent="كم في الرف كله؟";$("jdHint").textContent="اكتب العدد كامل واضغط Enter";$("jdN").value="";$("jdN").focus()}else if(j.err==="photo"){jdPhUi(true);toast("الصنف بلا صورة، صوّره أولاً",2500)}else toast(j.err==="name"?"اكتب اسم الصنف":"ما انحفظ، جرّب مرة ثانية",2500)}
  catch(e){toast("تعذّر الاتصال، جرّب مرة ثانية",2500)}jdBusy=false}
 /* owner 29 Dec: a count that differs from the system needs a reason */

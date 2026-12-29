@@ -600,7 +600,7 @@
   }
   function jcPhCheck(code, name) {
     JC.needPh = false; jcPhUi(false); var c0 = code; jcPrev(null); jcCar(null);
-    jcGet("/api/jard/ph?code=" + encodeURIComponent(code) + "&name=" + encodeURIComponent(name || "")).then(function (j) { if (!JC.c || JC.c.c !== c0) return; if (j && j.ok && !j.has) jcPhUi(true); if (j && j.ok && !JC.c.nw) jcCar(j.car || []); if (j && j.ok && j.cnt && !JC.c.nw) { jcPrev(j.cnt); if (JC.needPh) { var n9 = document.getElementById("jcN"); if (n9) n9.disabled = true; } } }).catch(function () { });
+    jcGet("/api/jard/ph?v=2&code=" + encodeURIComponent(code) + "&name=" + encodeURIComponent(name || "")).then(function (j) { if (!JC.c || JC.c.c !== c0) return; if (j && j.ok && !j.has) jcPhUi(true); if (j && j.ok && !JC.c.nw) jcCar(j.car || []); if (j && j.ok && j.cnt && !JC.c.nw) { jcPrev(j.cnt); if (JC.needPh) { var n9 = document.getElementById("jcN"); if (n9) n9.disabled = true; } } }).catch(function () { });
   }
   function jcPhShot(f) {
     if (!f || !JC.c) return; var code = JC.c.c, nm = JC.c.n || "", S2 = document.getElementById("jcPhS"); if (S2) S2.textContent = "⏳ ترتفع الصورة…";
@@ -723,7 +723,7 @@
     var nm = !g("jcNameIn").hidden ? g("jcNameIn").value.trim() : ""; if (JC.c.nw && !nm) { g("jcNameIn").focus(); return; }
     var pv = 0; if (JC.c.np) { pv = +String(g("jcP").value || "").trim().replace(/[٠-٩]/g, function (d) { return d.charCodeAt(0) - 1632; }).replace(/[٫,]/g, "."); if (!(pv > 0) && !JC.c.nw) { g("jcP").focus(); return; } if (!(pv > 0)) pv = 0; }
     jm("save"); JC.busy = true; var sb = document.querySelector("[data-jcsave]"); sb.disabled = true; sb.textContent = "⏳ يحفظ…";
-    fetch(jcQ("/api/jard/count"), { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: JC.c.c, q: +v, set: JC.set, addr: JC.addr || 0, cid: JC.cid, emp: ((typeof S !== "undefined" && S.xId) || {}).emp, pw: ((typeof S !== "undefined" && S.xId) || {}).pw, p: pv, name: nm && nm !== JC.c.n ? nm : (JC.set ? JC.c.n : "") }) }).then(function (r) { return r.json(); }).then(function (j) {
+    fetch(jcQ("/api/jard/count"), { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ v: 2, code: JC.c.c, q: +v, set: JC.set, addr: JC.addr || 0, cid: JC.cid, emp: ((typeof S !== "undefined" && S.xId) || {}).emp, pw: ((typeof S !== "undefined" && S.xId) || {}).pw, p: pv, name: nm && nm !== JC.c.n ? nm : (JC.set ? JC.c.n : "") }) }).then(function (r) { return r.json(); }).then(function (j) {
       if (j.ok) { jm("saved"); JC.cid = null; jcBeep(true); jm("beeped"); g("jcCur").hidden = true; g("jcWarn").hidden = true; g("jcIn").value = ""; JC.c = null; g("jcProg").innerHTML = '<b style="color:#15803d">✓ ' + esc(j.row.rn || j.row.name) + (jdOwn() ? ' · المجموع ' + j.row.q : ' · انحفظ') + '</b>'; if (j.why) { JC.whyId = j.why; var WB = document.getElementById("jcWhy"); if (!WB) { WB = document.createElement("div"); WB.id = "jcWhy"; g("jcCur").parentNode.insertBefore(WB, g("jcCur")); } WB.innerHTML = window.jdWhyHTML(j.why, j.row.rn || j.row.name); WB.scrollIntoView({ block: "center" }); } jcLoad(true); }
       else if (j.err === "again") { JC.cid = null; JC.set = true; JC.cnt = null; jcBeep(false); g("jcWarn").innerHTML = "<b>" + window.JD_AGAIN + "</b>"; g("jcWarn").hidden = false; g("jcN").value = ""; g("jcQL").textContent = "كم في الرف كله؟"; if (g("jcPrev")) g("jcPrev").hidden = true; if (g("jcAR")) g("jcAR").hidden = true; sb.hidden = false; g("jcN").focus(); }
       else if (j.err === "who") alert("اختر اسمك من «مو أنت؟ غيّر» وحط رقمك السري");
@@ -1447,7 +1447,7 @@ h += F.whyId ? window.jdWhyHTML(F.whyId) : '<div style="margin-top:8px;padding:8
       var code = b.getAttribute("data-shok"), x = D.items.find(function (i) { return i.c === code; }); if (!x) return;
       if (F.qty === "") return say("اكتب العدد");
       var id = S.xId || {}; b.disabled = true;
-      fetch("/api/short/count", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ code: code, qty: F.qty, cid: Date.now().toString(36), emp: id.emp, pw: id.pw }) }).then(function (r) { return r.json(); }).then(function (j) {
+      fetch("/api/short/count", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ v: 2, code: code, qty: F.qty, cid: Date.now().toString(36), emp: id.emp, pw: id.pw }) }).then(function (r) { return r.json(); }).then(function (j) {
         if (j && j.err === "again") { F.again = 1; F.qty = ""; redraw(); return; }
         if (j && j.ok && j.why) { F.whyId = j.why; delete Q[code]; redraw(); return; }
         if (!j || !j.ok) { b.disabled = false; return say(j && (j.err === "who" || j.err === "new" || j.err === "pin") ? "اختر اسمك من «مو أنت؟ غيّر» وحط رقمك السري" : "ما انحفظ — جرّب مرة ثانية"); }
