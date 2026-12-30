@@ -4124,7 +4124,10 @@ export default {
       if (p === "/api/short/skip" && req.method === "POST") {
         if (!me) return json({ ok: false, err: "auth" }, 401);
         if (me.viewAs) return json({ ok: false, err: "view" }, 403);
-        const o = await req.json().catch(() => ({})), k = nqNorm(o.code); if (!k || k.length > 20 || typeof o.on !== "boolean") return json({ ok: false }, 400);
+        /* owner 30 Dec («حط خيار تحديد الكل وخيار تحديد مندوب»): many ticks in one go. An item listed with its rep and in a Qassim group has its own tick in the group (key ends with @q) */
+        const o = await req.json().catch(() => ({})), sk = c => { const r = String(c == null ? "" : c), z = nqNorm(r.replace(/@q$/, "")); return z && z.length <= 20 ? z + (/@q$/.test(r) ? "@q" : "") : ""; }; if (typeof o.on !== "boolean") return json({ ok: false }, 400);
+        if (Array.isArray(o.codes)) { const P = {}; for (const c of o.codes.slice(0, 900)) { const z = sk(c); if (z) P[z] = o.on ? Date.now() : null; } if (!Object.keys(P).length) return json({ ok: false }, 400); await env.DB.prepare("INSERT OR IGNORE INTO docs (col,id,data,v,at) VALUES ('shortskip','main','{\"m\":{},\"q\":{}}',1,?)").bind(Date.now()).run(); await env.DB.prepare("UPDATE docs SET data=json_patch(data,?), v=v+1, at=? WHERE col='shortskip' AND id='main'").bind(JSON.stringify({ m: P }), Date.now()).run(); return json(Object.assign({ ok: true }, await shortSkip(env))); }
+        const k = sk(o.code); if (!k) return json({ ok: false }, 400);
         await shortSet(env, [["m", k, o.on ? Date.now() : null]]); return json(Object.assign({ ok: true }, await shortSkip(env)));
       }
       /* owner 29 Dec («الأصل النظام هو اللي يحدد الكمية إلا إذا عدل الكاشير»): a quantity changed by a person, seen by all until the order is sent; null gives it back to the system */
@@ -4179,7 +4182,7 @@ export default {
         if (gone.length) { const ra = await env.DB.prepare("SELECT data FROM docs WHERE col='shortadd' AND id='main'").first(); let am = {}; try { am = JSON.parse(ra.data).m || {}; } catch (e) { } for (const id of gone) delete am[id]; await writeDoc(env, "shortadd", "main", { m: am, at: now }); }
         for (const x of L) { const k = nqNorm(x && x.code); if (k && sup) m[k] = { s: sup, q: +x.qty || 0, at: now, by: String(o.emp || (me.owner ? "المالك" : "")).slice(0, 40) }; }
         try { const am = o.addl && typeof o.addl === "object" ? Object.values(o.addl).slice(0, 60) : []; await ordNew(env, sup, now, String(o.emp || (me.owner ? "المالك" : "")).slice(0, 40), [...L.map(x => ({ k: nqNorm(x && x.code), q: +x.qty || 0 })).filter(x => x.k), ...am.map((x, i) => ({ k: nqNorm(x.c) || "a" + now.toString(36) + i, n: String(x.n || "").slice(0, 100), q: +x.q || 0 }))]); } catch (e) { }
-        await writeDoc(env, "shortord", "main", { m, at: now }); await shortSet(env, [...(Array.isArray(o.skipped) ? o.skipped.slice(0, 500) : []).map(c => ["m", nqNorm(c), null]), ...L.map(x => ["q", nqNorm(x && x.code), null])]); await shortDrop(env); return json({ ok: true });
+        await writeDoc(env, "shortord", "main", { m, at: now }); await shortSet(env, [...(Array.isArray(o.skipped) ? o.skipped.slice(0, 900) : []).map(c => ["m", nqNorm(String(c).replace(/@q$/, "")) + (/@q$/.test(String(c)) ? "@q" : ""), null]), ...L.map(x => ["q", nqNorm(x && x.code), null])]); await shortDrop(env); return json({ ok: true });
       }
       if (p === "/api/short/ord") {
         if (!me) return json({ ok: false, err: "auth" }, 401);
