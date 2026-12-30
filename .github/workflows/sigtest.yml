@@ -1,0 +1,61 @@
+name: sigtest
+on:
+  push:
+    branches: [sigtest]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.13' }
+      - run: |
+          set -e
+          mkdir out
+          GITHUB_RUN_NUMBER=107 gradle -p android -Pemu assembleDebug --no-daemon -q; cp android/app/build/outputs/apk/debug/app-debug.apk out/old.apk
+          GITHUB_RUN_NUMBER=108 gradle -p android -Pemu assembleDebug --no-daemon -q; cp android/app/build/outputs/apk/debug/app-debug.apk out/mid0.apk
+          GITHUB_RUN_NUMBER=1014 gradle -p android -Pemu -Pstore assembleStore --no-daemon -q; find android/app/build/outputs -name '*.apk'; cp android/app/build/outputs/apk/store/*.apk out/st0.apk
+          BT=$(ls -d $ANDROID_HOME/build-tools/3[5-9]* | sort -V | tail -1); echo $BT; $BT/apksigner --version
+          keytool -genkeypair -keystore t.jks -storepass temp12345 -keypass temp12345 -alias k -keyalg RSA -keysize 4096 -validity 20000 -dname CN=T
+          O="--ks android/itqan-test.jks --ks-pass pass:itqan-test-1 --ks-key-alias itqan"
+          N="--ks t.jks --ks-pass pass:temp12345 --ks-key-alias k"
+          $BT/apksigner rotate --out out/lin --old-signer $O --new-signer $N
+          $BT/zipalign -p -f 4 out/mid0.apk out/mid.apk; $BT/zipalign -p -f 4 out/st0.apk out/store.apk
+          $BT/apksigner sign $O --next-signer $N --lineage out/lin --rotation-min-sdk-version 28 --min-sdk-version 24 out/mid.apk
+          $BT/apksigner sign $N --min-sdk-version 24 out/store.apk
+          for f in old mid store; do echo "== $f"; $BT/apksigner verify -v --print-certs out/$f.apk | grep -vE 'WARNING|DN' | head -20; $BT/aapt2 dump badging out/$f.apk | head -1; done
+          cp $BT/lib/apksigner.jar out/
+      - uses: actions/upload-artifact@v4
+        with: { name: apks, path: out }
+  t:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { api: 26, target: default }
+          - { api: 28, target: default }
+          - { api: 30, target: default }
+          - { api: 33, target: default }
+          - { api: 34, target: default }
+          - { api: 35, target: default }
+          - { api: 36, target: google_apis }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: apks, path: out }
+      - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: ${{ matrix.target }}
+          arch: x86_64
+          ram-size: 3072M
+          disable-animations: true
+          script: bash .github/sig/t.sh ${{ matrix.api }}
