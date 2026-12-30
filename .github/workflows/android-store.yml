@@ -33,3 +33,5 @@ jobs:
           cp android/app/build/outputs/bundle/store/app-store.aab istithkar-unsigned.aab
           gh release view android-store >/dev/null 2>&1 || gh release create android-store --title "استذكار للمتجر" --notes "AAB غير موقّع"
           gh release upload android-store istithkar-unsigned.aab --clobber
+          BT=$(ls -d $ANDROID_HOME/build-tools/3[5-6]* | sort -V | tail -1); $BT/apksigner --version
+          cp $BT/lib/apksigner.jar $BT/zipalign $BT/aapt2 . && gh release upload android-store apksigner.jar zipalign aapt2 --clobber
