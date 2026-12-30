@@ -1533,7 +1533,7 @@ h += F.whyId ? window.jdWhyHTML(F.whyId) : '<div style="margin-top:8px;padding:8
     var P = oplan(o), F = P.F, W = owt(o), nw = OP[o.id + "new"], n = o.it.length, found = P.multi.length + P.one.length;
     var h = hd("home");
     h += '<div style="margin-top:12px;font-weight:700">' + (F.length ? "أضف عرض ثاني:" : "أضف العروض، كم ما تبي:") + "</div>" + (nw ? '<div style="margin-top:8px;padding:14px;border-radius:12px;background:#e8f0fb;color:#1565c0;font-weight:700;text-align:center">' + esc(nw) + "</div>" : oatt(o, ""));
-    h += '<div style="display:flex;gap:8px;margin-top:8px">' + osm("hn", "رد بدون ورقة") + osm("all", "أرسلها لمحل ثاني") + "</div>"; if (OE === "hn") h += '<div class="small muted" style="margin-top:10px">مين اللي رد؟</div>' + opick("hn", o, []);
+    h += '<div style="display:flex;gap:8px;margin-top:8px">' + osm("hn", "رد بدون ورقة") + "</div>" + '<button type="button" class="btn" data-oa="all" style="display:block;width:100%;height:50px;margin-top:8px;background:#1f9d55;border-color:#1f9d55;color:#fff;font-size:16px;font-weight:700">أرسل الطلبية بالواتساب</button>'; if (OE === "hn") h += '<div class="small muted" style="margin-top:10px">مين اللي رد؟</div>' + opick("hn", o, []);
     if (F.length) h += '<div class="small muted" style="margin-top:14px">العروض اللي وصلت: ' + F.length + "</div>";
     F.forEach(function (s) {
       var pr = OP[o.id + s.id], z = opr(o, s), c = Object.keys(z).length, u = ounk(s).length, st = pr ? [pr, "#1565c0"] : ["عنده " + c + " من " + n + (F.length > 1 && P.low[s.id] ? " · أرخص في " + P.low[s.id] : "") + (u ? " · ما انعرف " + u : ""), u ? "#b45309" : "#555"];
@@ -1543,7 +1543,8 @@ h += F.whyId ? window.jdWhyHTML(F.whyId) : '<div style="margin-top:8px;padding:8
       h += "</div>";
     });
     W.forEach(function (s) { h += '<div style="padding:12px;margin-top:8px;border:1px dashed #b9b29c!important;border-radius:12px;background:#fff"><b style="display:block">' + esc(nm(s.s)) + '</b><span class="small" style="font-weight:700;color:#b45309">أرسلت له ' + (s.ask ? Object.keys(s.ask).length + " صنف" : "الطلبية كاملة") + " " + day(s.at) + "، بانتظار عرضه</span>" + odel(s) + "</div>"; });
-    if (!F.length) return h;
+    /* owner 31 Dec («وين الاصناف ما اقدر ارسلها»): the items of the order are listed on its page, under the buttons */
+    h += '<div style="margin-top:16px;font-weight:800">أصناف الطلبية (' + n + '):</div>' + o.it.map(function (x, i) { return '<div style="display:flex;gap:8px;padding:9px 0;border-top:1px solid #eee"><span class="small muted" style="flex:none;width:26px">' + (i + 1) + '</span><span style="flex:1;min-width:0">' + esc(x.n) + '</span><b style="white-space:nowrap">' + ow(x, up(x, x.q)) + "</b></div>"; }).join("");
     return h;
   }
   function omoney(v) { return v >= 100 ? String(Math.round(v)) : String(Math.round(v * 100) / 100); }
@@ -1618,7 +1619,7 @@ h += F.whyId ? window.jdWhyHTML(F.whyId) : '<div style="margin-top:8px;padding:8
   function omsg(R) { return "السلام عليكم، طلبية أسواق طيبة (" + day(Date.now()) + "):\n" + "عدد الأصناف: " + R.length + "\n" + R.map(function (y, i) { return (i + 1) + "- " + y.x.n + " : " + words(y.x, up(y.x, y.r)); }).join("\n"); }
   function owhat(o) { return OV.m === "all" ? o.it.map(function (x) { return { x: x, r: x.q }; }) : orem(o).filter(function (y) { return !OX[o.id + y.x.k]; }); }
   function ofwd(o) {
-    var R = owhat(o), n = orem(o).length, F = ofs(o).length, h = '<div style="font-size:19px;font-weight:800">أرسل لمين؟</div>';
+    var R = owhat(o), n = orem(o).length, F = ofs(o).length, h = '<div style="font-size:19px;font-weight:800">أرسل لمين؟</div><div class="small muted">اختر المحل، ويطلع لك زر الإرسال. الطلبية تنرسل ملف واحد.</div>';
     if (F) h += '<div style="display:flex;gap:7px;margin-top:8px">' + osm("m0", "اللي ما عند أحد (" + n + ")", "", OV.m !== "all") + osm("m1", "الطلبية كاملة (" + o.it.length + ")", "", OV.m === "all") + "</div>"; else h += '<div class="small muted">الطلبية كاملة: ' + o.it.length + " صنف</div>";
     if (!R.length) return h + '<div class="small muted" style="margin-top:10px">ما بقي شي ينرسل.</div>'; h += opick("to", o, R);
     return h + (ON ? obtn("send", "أرسل بالواتساب: " + esc(nm(ON))) : "") + '<div style="margin-top:12px;background:#e7f8e3;border-radius:14px;padding:12px;line-height:1.9;white-space:pre-line;color:#222">' + esc(omsg(R)) + "</div>";
