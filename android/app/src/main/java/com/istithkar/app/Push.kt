@@ -27,8 +27,8 @@ object Push {
             ch.lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
             m.createNotificationChannel(ch)
         }
-        if (m.getNotificationChannel(MSG_CH) == null) {
-            val ch = NotificationChannel(MSG_CH, "رسائل القروبات", NotificationManager.IMPORTANCE_HIGH)
+        if (m.getNotificationChannel(MSG_CH)?.name?.toString() != "رسائل المجموعات") { /* 30 Dec: التسمية «مجموعة»؛ إعادة الإنشاء بنفس الرمز تغيّر الاسم فقط ولا تمسّ اختيار المستخدم */
+            val ch = NotificationChannel(MSG_CH, "رسائل المجموعات", NotificationManager.IMPORTANCE_HIGH)
             ch.enableVibration(true); ch.vibrationPattern = longArrayOf(0, 300, 120, 300)
             m.createNotificationChannel(ch)
         }
