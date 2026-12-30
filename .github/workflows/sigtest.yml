@@ -39,7 +39,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { api: 26, target: default }
+          - { api: 37, target: google_apis_ps16k }
+          - { api: 37.0, target: google_apis }
           - { api: 28, target: default }
           - { api: 30, target: default }
           - { api: 33, target: default }
