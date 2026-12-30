@@ -1209,6 +1209,26 @@
   function say(t) { try { toast(t); } catch (e) { alert(t); } }
   /* owner 29 Dec («ما نطلبه الحين» ثم «ليش ما يكون بالجميع»): an item left out of the order is kept in the ledger, so every phone sees it, until the list is sent; then it comes back for the next order */
   var XP = 0, XT = 0, E = {}, pe = "", PF = { c: "", s: "" }, qt = {};
+  /* owner 31 Dec («كيف عدد الاصناف ولا هي موجودة كلها»): a long order arrived cut (228 items, the message ended inside item 56): the phone cuts a shared text at about 4,000 bytes. A long message now goes in parts, each well under that; the next part waits for one tap */
+  function shParts(text) {
+    var bytes = function (t) { try { return new TextEncoder().encode(t).length; } catch (e) { return unescape(encodeURIComponent(t)).length; } }, LIM = 3000;
+    if (bytes(text) <= LIM) return [text];
+    var L = text.split("\n"), head = L[0], P = [], cur = [];
+    L.slice(1).forEach(function (l) { if (cur.length && bytes(cur.concat(l).join("\n")) > LIM - 160) { P.push(cur); cur = []; } cur.push(l); }); if (cur.length) P.push(cur);
+    return P.map(function (c, i) { return head + "\n(الرسالة " + (i + 1) + " من " + P.length + ")\n" + c.join("\n"); });
+  }
+  function shareLong(text) {
+    var P = shParts(text); if (P.length < 2) return navigator.share({ text: text });
+    return new Promise(function (ok, no) {
+      var i = 0, ov = document.createElement("div"); ov.style.cssText = "position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.82);display:none;flex-direction:column;justify-content:center;gap:14px;padding:18px";
+      document.body.appendChild(ov);
+      var end = function (f, v) { if (ov.parentNode) ov.remove(); f(v); };
+      var ask = function () { ov.style.display = "flex"; ov.innerHTML = '<div style="background:#fff;color:#222;border-radius:16px;padding:18px;text-align:center;font-weight:700;font-size:18px;line-height:1.8">انرسلت الرسالة ' + i + " من " + P.length + '<br><span style="font-weight:400;font-size:15px">الطلبية طويلة فتنرسل على ' + P.length + ' رسائل، كلها لنفس المحادثة</span></div><button type="button" class="btn" data-shnx="1" style="height:58px;font-size:19px;font-weight:800;background:#1f9d55;border-color:#1f9d55;color:#fff">أرسل الرسالة ' + (i + 1) + " من " + P.length + '</button><button type="button" class="btn ghost" data-shnx="0" style="height:46px;font-size:16px;background:#fff">إلغاء الباقي</button>'; };
+      var go = function () { ov.style.display = "none"; navigator.share({ text: P[i] }).then(function () { i++; if (i >= P.length) end(ok); else ask(); }).catch(function (e) { if (i === 0) end(no, e); else ask(); }); };
+      ov.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("[data-shnx]"); if (!b) return; e.preventDefault(); e.stopPropagation(); if (b.getAttribute("data-shnx") === "1") go(); else { say("ما اكتملت الطلبية — انرسل " + i + " من " + P.length + " فقط، وما تسجلت كمرسلة"); end(no, new Error("part")); } }, true);
+      go();
+    });
+  }
   function nk(c) { return String(c == null ? "" : c).replace(/\D/g, "").replace(/^0+/, ""); }
   function setSkip(j) { X = {}; ((j && j.skip) || []).forEach(function (k) { X[k] = 1; }); E = (j && j.qe) || {}; }
   function me0() { return (S.xId || {}).emp || ""; }
@@ -1540,7 +1560,7 @@ h += F.whyId ? window.jdWhyHTML(F.whyId) : '<div style="margin-top:8px;padding:8
   function osnd(o, sid) {
     var P = oplan(o), i = P.F.map(function (s) { return s.id; }).indexOf(sid), s = P.F[i], m = {}; if (!s) return; o.it.forEach(function (x) { if (P.m[sid][x.k] > 0) m[x.k] = up(x, P.m[sid][x.k]); });
     if (!navigator.share) return say("هذا المتصفح ما يرسل — افتح الدفتر من الجوال");
-    navigator.share({ text: odmsg(o, s, m, P.P[i]) }).then(function () { return opost({ a: "snt", id: o.id, sh: sid, m: m }); }).catch(function () { });
+    shareLong(odmsg(o, s, m, P.P[i])).then(function () { return opost({ a: "snt", id: o.id, sh: sid, m: m }); }).catch(function () { });
   }
   function oinv(o, s) { var a = s.snt ? s.snt.m : ohave(o, s), g = osum(s.inv.L), q = oask(o, s); return o.it.filter(function (x) { return a[x.k] > 0 && q[x.k]; }).map(function (x) { return { x: x, a: a[x.k], g: g[x.k] || 0 }; }).filter(function (y) { return olack(y.x, y.a, y.g) > 0; }); }
   function ocard(o, s, R) {
@@ -1581,7 +1601,7 @@ h += F.whyId ? window.jdWhyHTML(F.whyId) : '<div style="margin-top:8px;padding:8
   function osend(o) {
     var R = owhat(o), to = ON, ask = {}, all = OV.m === "all"; if (!R.length || !to) return; R.forEach(function (y) { ask[y.x.k] = up(y.x, y.r); });
     if (!navigator.share) return say("هذا المتصفح ما يرسل — افتح الدفتر من الجوال");
-    navigator.share({ text: omsg(R) }).then(function () { return opost({ a: "fwd", id: o.id, s: to, ask: ask, all: all ? 1 : 0 }, function () { ON = ""; OQ = ""; OV = { id: o.id, v: "o" }; }); }).catch(function () { });
+    shareLong(omsg(R)).then(function () { return opost({ a: "fwd", id: o.id, s: to, ask: ask, all: all ? 1 : 0 }, function () { ON = ""; OQ = ""; OV = { id: o.id, v: "o" }; }); }).catch(function () { });
   }
   /* reading the paper: two PDF pages (or one photo) at a time, so a long paper is read whole */
   var OPR = "هذه صورة عرض سعر أو فاتورة من محل جملة سعودي، جاءت رداً على طلبية من «أسواق طيبة». اقرأ كل سطر صنف في الجدول كما هو مكتوب، من أول الصفحة إلى آخرها، ولا تخترع ما لا يُقرأ ولا تترك سطراً. لا تكتب أسطر المجاميع. إذا ظهر السطر نفسه في صورتين متداخلتين فاكتبه مرة واحدة.\nلكل سطر: name = الاسم كما هو مكتوب حرفياً، nameAr = الاسم بالعربي مع الحجم ورقم الصنف إن وجد، qty = الكمية المكتوبة رقماً، unit = الوحدة المكتوبة (كرتون أو شد أو علبة أو حبة) أو فارغ، price = سعر الوحدة، total = إجمالي السطر، ppu = عدد الحبات في الكرتون إن كان مكتوباً (مثل الرقم بعد النجمة)، na = true فقط إذا كُتب أن الصنف غير متوفر.\nأعد JSON فقط: {\"supplier\":\"\",\"amount\":null,\"vatIncluded\":null,\"lineCount\":null,\"items\":[{\"name\":\"\",\"nameAr\":\"\",\"qty\":0,\"unit\":\"\",\"price\":null,\"total\":null,\"ppu\":null,\"na\":false}]}\nsupplier = اسم المحل صاحب الورقة كما هو مكتوب أعلاها. amount = المبلغ النهائي شامل الضريبة إن ظهر في هذه الصفحات. vatIncluded = true إذا كان إجمالي الأسطر شاملاً الضريبة، false إذا كانت الضريبة تضاف تحت، null إن لم يتضح. lineCount = رقم آخر سطر في الجدول إن كانت الأسطر مرقّمة.";
@@ -1810,7 +1830,7 @@ h += F.whyId ? window.jdWhyHTML(F.whyId) : '<div style="margin-top:8px;padding:8
     if (!all.length) return say("ما فيه عدد مطلوب — اكتب الطلب أول");
     var text = "السلام عليكم، طلبية أسواق طيبة (" + day(Date.now()) + "):\n" + "عدد الأصناف: " + all.length + "\n" + all.map(function (x, i) { return (i + 1) + "- " + x.n + " : " + (x.t || x.order); }).join("\n");
     if (!navigator.share) return say("هذا المتصفح ما يرسل — افتح الدفتر من الجوال");
-    navigator.share({ text: text }).then(function () {
+    shareLong(text).then(function () {
       var done = function () { L.forEach(function (x) { delete Q[x.c]; clearTimeout(qt[x.c]); }); L.forEach(function (x) { delete E[nk(x.c)]; }); skipped.forEach(function (c) { delete X[c]; }); XT = Date.now(); };
       return fetch("/api/short/sent", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ sup: to, skipped: skipped, emp: (S.xId || {}).emp, adds: A.map(function (a) { return a.id; }), addl: A.map(function (a) { return { c: a.c, n: a.n, q: a.q }; }), items: L.map(function (x) { return { code: x.c, qty: x.order }; }) }) }).then(function (r) { return r.json(); }).catch(function () { return null; }).then(function (j) { if (!j || !j.ok) return say("انرسلت، بس ما تسجلت في الدفتر — تأكد من النت"); done(); redraw(); load(); oload(1); });
     }).catch(function () { });
