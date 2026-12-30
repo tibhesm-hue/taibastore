@@ -1225,6 +1225,21 @@
   /* owner 28 Dec («بشاشة الأصناف حطها»): a square among the item squares (cashier: الأصناف · owner: his top squares); its card opens under the squares */
   function cont() { var v = document.getElementById("sxV"), c = document.getElementById("sxCl"); if (S.owner) { var a = document.getElementById("sxApv"); return S.tab === "apv" && a && a.offsetParent ? a : null; } if (c && c.offsetParent) return c; return v && v.offsetParent ? v : null; }
   /* owner 29 Dec («يجي عندي فقط اللي غير عن طريق النواقص»): what the workers corrected, until he marks it seen */
+  /* owner 30 Dec («ينبهني ان هذا حاطه فريش ومو بفريش»): items whose «فريش» mark the system doubts; his answer is kept and the item is not asked about again */
+  var FRQ = { open: false };
+  function frqHtml() {
+    var L = (D && D.frq) || []; if (!S.owner || !L.length) return "";
+    var h = '<button type="button" class="btn ghost" data-shfrq="open" style="display:block;width:100%;margin-bottom:10px;padding:12px;font-weight:700">فريش يحتاج تأكيدك <span style="background:#d32f2f;color:#fff;border-radius:20px;padding:0 8px;font-size:13px">' + L.length + "</span></button>";
+    if (!FRQ.open) return h;
+    var bt = 'type="button" class="btn sm ghost" style="padding:10px 12px"';
+    return h + L.slice(0, 60).map(function (x) { return '<div style="display:flex;gap:6px;align-items:center;padding:8px 0;border-bottom:1px solid #e5e7eb"><div style="flex:1;min-width:0"><b>' + esc(x.n) + '</b><div>العامل حطه: <b>' + (x.f ? "فريش" : "مو فريش") + '</b></div><div class="small muted">' + esc(x.s || "") + (x.why === "mix" ? " · مرة فريش ومرة لا" : " · المورد ما يجيب فريش") + "</div></div><button " + bt + ' data-shfrq="1" data-shc="' + esc(x.c) + '">فريش</button><button ' + bt + ' data-shfrq="0" data-shc="' + esc(x.c) + '">مو فريش</button></div>'; }).join("") + '<div style="height:10px"></div>';
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-shfrq]"); if (!b) return; e.preventDefault(); e.stopPropagation();
+    var a = b.getAttribute("data-shfrq"); if (a === "open") { FRQ.open = !FRQ.open; redraw(); return; }
+    var c = b.getAttribute("data-shc"); b.disabled = true;
+    fetch("/api/short/cat", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ code: c, fr: a === "1" }) }).then(function (r) { return r.json(); }).then(function (j) { if (!j || !j.ok) throw 0; if (D && D.frq) D.frq = D.frq.filter(function (x) { return x.c !== c; }); redraw(); load(); }).catch(function () { b.disabled = false; say("ما انحفظ — جرّب مرة ثانية"); });
+  }, true);
   var FX = { items: [], open: false };
   function fxLoad() { if (typeof S === "undefined" || !S.owner) return; fetch("/api/short/fixes", { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) { if (j && j.ok) { FX.items = j.items; square(); draw(); } }).catch(function () { }); }
   function fxHtml() {
@@ -1359,7 +1374,7 @@
     if (x.o) h += line("انطلب", esc(words(x, x.o.q, 1)) + " يوم " + day(x.o.at), "#1565c0");
     h += srcs(x) + (x.late ? line("", esc(nm(x.late)) + " ما جا من " + x.lateD + " يوم", "#8a6d00") : "") + "</div>";
     if (ed === x.c) {
-h += F.whyId ? window.jdWhyHTML(F.whyId) : '<div style="margin-top:8px;padding:8px;background:#f5f5f5;border-radius:10px">' + (F.again ? '<b style="display:block;margin-bottom:6px;color:#b71c1c">' + window.JD_AGAIN + "</b>" : "") + (F.whq ? window.jdWhHTML(F.whq) : "") + '<div style="display:' + (F.whq ? "none" : "flex") + ';gap:6px;align-items:center"><span class="small">كم المجموع في الرفوف والمستودع؟</span><input inputmode="decimal" data-shn="1" value="' + esc(F.qty) + '" style="width:90px;height:40px;text-align:center;font-size:18px;border:2px solid #888;border-radius:8px"><button type="button" class="btn sm" data-shok="' + esc(x.c) + '">حفظ</button></div>' + (S.owner && (x.qas || x.both) ? '<div class="small" style="margin-top:8px">القسم:</div>' + CATS.map(function (c) { return '<button type="button" class="btn sm' + (x.cat === c ? "" : " ghost") + '" data-shic="' + esc(c) + '" data-shc="' + esc(x.c) + '" style="margin:2px 0 2px 4px">' + c + "</button>"; }).join("") : "") + "</div>";
+h += F.whyId ? window.jdWhyHTML(F.whyId) : '<div style="margin-top:8px;padding:8px;background:#f5f5f5;border-radius:10px">' + (F.again ? '<b style="display:block;margin-bottom:6px;color:#b71c1c">' + window.JD_AGAIN + "</b>" : "") + (F.whq ? window.jdWhHTML(F.whq) : "") + '<div style="display:' + (F.whq ? "none" : "flex") + ';gap:6px;align-items:center"><span class="small">كم المجموع في الرفوف والمستودع؟</span><input inputmode="decimal" data-shn="1" value="' + esc(F.qty) + '" style="width:90px;height:40px;text-align:center;font-size:18px;border:2px solid #888;border-radius:8px"><button type="button" class="btn sm" data-shok="' + esc(x.c) + '">حفظ</button></div>' + (S.owner && (x.qas || x.both || x.nf) ? '<div class="small" style="margin-top:8px">القسم:</div>' + CATS.map(function (c) { return '<button type="button" class="btn sm' + (x.cat === c ? "" : " ghost") + '" data-shic="' + esc(c) + '" data-shc="' + esc(x.c) + '" style="margin:2px 0 2px 4px">' + c + "</button>"; }).join("") : "") + "</div>";
     }
     h += '<div style="display:flex;gap:6px;margin-top:8px"><button ' + b + ' data-shed="' + esc(x.c) + '">عدّ الرف</button>' + (S.owner ? "<button " + b + ' data-shrp="' + esc(x.c) + '">غيّر المندوب</button>' : "") + (S.owner && out ? "<button " + b + ' data-shoff="' + esc(x.c) + '">ما نطلبه خلاص</button>' : "") + "</div>";
     if (S.owner && rp === x.c) h += '<div style="max-height:180px;overflow:auto;margin-top:6px;padding:6px;background:#f5f5f5;border-radius:10px">' + (D.reps || []).concat(["مندوب أولكر", "مندوب كيت كات"]).map(function (s) { return '<button type="button" class="btn sm ghost" data-shrs="' + esc(s) + '" data-shc="' + esc(x.c) + '" style="margin:3px 0 0 4px">' + esc(s) + "</button>"; }).join("") + "</div>";
@@ -1649,7 +1664,7 @@ h += F.whyId ? window.jdWhyHTML(F.whyId) : '<div style="margin-top:8px;padding:8
         var g = {}; D.items.forEach(function (x) { x.sl.forEach(function (s) { if (!x.o || x.o.s === s) g[s] = (g[s] || 0) + 1; }); });
         (D.adds || []).forEach(function (a) { g[a.g] = (g[a.g] || 0) + 1; });
         var tile = function (s) { return otile('data-shs="' + esc(s) + '"', esc(nm(s)), g[s] || "", sup === s); }, RP = Object.keys(g).filter(function (s) { return CATS.indexOf(s) < 0; }).sort(function (a, b) { return g[b] - g[a]; }), RS = REPA || RP.length <= 9 ? RP : RP.slice(0, 8); if (sup && CATS.indexOf(sup) < 0 && RP.indexOf(sup) >= 0 && RS.indexOf(sup) < 0) RS = RS.slice(0, 7).concat(sup);
-        h += fxHtml() + ostrip() + '<div class="small muted">من القصيم:</div><div style="' + G3 + '">' + CATS.map(tile).join("") + "</div>";
+        h += fxHtml() + frqHtml() + ostrip() + '<div class="small muted">من القصيم:</div><div style="' + G3 + '">' + CATS.map(tile).join("") + "</div>";
         h += '<div class="small muted" style="margin-top:10px">المناديب:</div><div style="' + G3 + '">' + RS.map(tile).join("") + (RP.length > 9 ? otile('data-orepa="1"', REPA ? "أقل" : "الباقي (" + (RP.length - RS.length) + ")", "", 0, ";background:#efede6!important") : "") + "</div>";
         if (!sup) h += '<div class="small muted" style="margin-top:8px">اضغط على قسم أو مندوب.</div>';
         else {
