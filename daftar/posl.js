@@ -1238,8 +1238,9 @@
     return { blob: new Blob(parts, { type: "application/pdf" }), pages: n, items: rows.length, note: title + (cnt ? " — " + cnt : "") };
   }
   function shareLong(text) {
-    var P = shParts(text); if (P.length < 2) return navigator.share({ text: text });
+    /* owner 31 Dec («ابي اي طلبية تكون بي دي اف نفس هذي»): every order, short or long, goes as the PDF file; text is only for a phone that cannot share a file */
     try { var f = shPdf(text), file = new File([f.blob], "طلبية أسواق طيبة.pdf", { type: "application/pdf" }); if (navigator.canShare && navigator.canShare({ files: [file] })) return navigator.share({ files: [file], text: f.note + " — في الملف المرفق" }); } catch (e) { }
+    var P = shParts(text); if (P.length < 2) return navigator.share({ text: text });
     return shareParts(P);
   }
   function shareParts(P) {
