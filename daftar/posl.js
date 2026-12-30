@@ -1217,8 +1217,32 @@
     L.slice(1).forEach(function (l) { if (cur.length && bytes(cur.concat(l).join("\n")) > LIM - 160) { P.push(cur); cur = []; } cur.push(l); }); if (cur.length) P.push(cur);
     return P.map(function (c, i) { return head + "\n(الرسالة " + (i + 1) + " من " + P.length + ")\n" + c.join("\n"); });
   }
+  /* owner 31 Dec («ملف واحد»): a long order goes as one PDF file — every item, in pages — with a short line of text. Pages are drawn here (Arabic needs no font file that way) and put in the file as pictures. A phone that cannot share a file gets the messages in parts as before */
+  function shPdf(text) {
+    var L = text.split("\n"), title = L[0].replace(/[:،]\s*$/, ""), cnt = L[1] && /^عدد/.test(L[1]) ? L[1] : "", rows = L.slice(cnt ? 2 : 1).filter(function (l) { return l.trim(); }).map(function (l) { var m = /^(\d+)- ([\s\S]*) : ([^:]*)$/.exec(l); return m ? [m[1], m[2].trim(), m[3].trim()] : ["", l, ""]; });
+    var W = 1240, H = 1754, M = 60, FS = 28, LH = 38, F = "'Noto Sans Arabic','Noto Naskh Arabic',Tahoma,Arial,sans-serif", cv = document.createElement("canvas"); cv.width = W; cv.height = H; var g = cv.getContext("2d"); g.direction = "rtl";
+    var qW = 450, nW = 70, nameW = W - 2 * M - qW - nW - 30, font = function (b) { g.font = (b ? "700 " : "400 ") + FS + "px " + F; };
+    var wrap = function (t, w) { font(1); var ws = String(t).split(/\s+/), out = [], cur = ""; ws.forEach(function (x) { var y = cur ? cur + " " + x : x; if (cur && g.measureText(y).width > w) { out.push(cur); cur = x; } else cur = y; }); if (cur) out.push(cur); return out.length ? out : [""]; };
+    var R = rows.map(function (r) { var a = wrap(r[1], nameW), b = wrap(r[2], qW - 20); return { n: r[0], a: a, b: b, h: Math.max(a.length, b.length) * LH + 8 }; });
+    var top = 170, bot = H - 70, pages = [[]], y = top; R.forEach(function (r) { if (y + r.h > bot && pages[pages.length - 1].length) { pages.push([]); y = top; } pages[pages.length - 1].push(r); y += r.h; });
+    var jpg = pages.map(function (P, pi) {
+      g.fillStyle = "#fff"; g.fillRect(0, 0, W, H); g.fillStyle = "#1f6f54"; g.fillRect(0, 0, W, 120); g.fillStyle = "#fff"; g.textBaseline = "middle"; g.textAlign = "right"; g.font = "700 36px " + F; g.fillText(title, W - M, 44); g.font = "400 26px " + F; g.fillText(cnt, W - M, 92); g.textAlign = "left"; g.fillText("صفحة " + (pi + 1) + " من " + pages.length, M, 92);
+      var yy = top; P.forEach(function (r, i) { if (i % 2 === 0) { g.fillStyle = "#f3f6f4"; g.fillRect(M - 10, yy, W - 2 * M + 20, r.h); } g.fillStyle = "#222"; g.textAlign = "right"; g.font = "400 " + FS + "px " + F; g.fillStyle = "#777"; g.fillText(r.n, W - M, yy + 4 + LH / 2); g.fillStyle = "#111"; font(1); r.a.forEach(function (t, k) { g.fillText(t, W - M - nW, yy + 4 + LH / 2 + k * LH); }); g.fillStyle = "#1f6f54"; g.textAlign = "left"; r.b.forEach(function (t, k) { g.fillText(t, M, yy + 4 + LH / 2 + k * LH); }); yy += r.h; });
+      var d = atob(cv.toDataURL("image/jpeg", 0.72).split(",")[1]), u = new Uint8Array(d.length); for (var i = 0; i < d.length; i++) u[i] = d.charCodeAt(i); return u;
+    });
+    var parts = [], off = [], len = 0, put = function (x) { var u = typeof x === "string" ? new Uint8Array(x.split("").map(function (c) { return c.charCodeAt(0) & 255; })) : x; parts.push(u); len += u.length; }, obj = function (n, body) { off[n] = len; put(n + " 0 obj\n" + body + "\nendobj\n"); };
+    put("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n"); var n = jpg.length, kids = []; for (var i = 0; i < n; i++) kids.push((3 + i * 3) + " 0 R");
+    obj(1, "<< /Type /Catalog /Pages 2 0 R >>"); obj(2, "<< /Type /Pages /Kids [" + kids.join(" ") + "] /Count " + n + " >>");
+    jpg.forEach(function (u, i) { var p = 3 + i * 3, c = "q 595 0 0 842 0 0 cm /Im0 Do Q"; obj(p, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Im0 " + (p + 2) + " 0 R >> >> /Contents " + (p + 1) + " 0 R >>"); obj(p + 1, "<< /Length " + c.length + " >>\nstream\n" + c + "\nendstream"); off[p + 2] = len; put((p + 2) + " 0 obj\n<< /Type /XObject /Subtype /Image /Width " + W + " /Height " + H + " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " + u.length + " >>\nstream\n"); put(u); put("\nendstream\nendobj\n"); });
+    var total = 3 + n * 3, xr = len, x = "xref\n0 " + total + "\n0000000000 65535 f \n"; for (var k = 1; k < total; k++) x += ("0000000000" + off[k]).slice(-10) + " 00000 n \n"; put(x + "trailer\n<< /Size " + total + " /Root 1 0 R >>\nstartxref\n" + xr + "\n%%EOF\n");
+    return { blob: new Blob(parts, { type: "application/pdf" }), pages: n, items: rows.length, note: title + (cnt ? " — " + cnt : "") };
+  }
   function shareLong(text) {
     var P = shParts(text); if (P.length < 2) return navigator.share({ text: text });
+    try { var f = shPdf(text), file = new File([f.blob], "طلبية أسواق طيبة.pdf", { type: "application/pdf" }); if (navigator.canShare && navigator.canShare({ files: [file] })) return navigator.share({ files: [file], text: f.note + " — في الملف المرفق" }); } catch (e) { }
+    return shareParts(P);
+  }
+  function shareParts(P) {
     return new Promise(function (ok, no) {
       var i = 0, ov = document.createElement("div"); ov.style.cssText = "position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.82);display:none;flex-direction:column;justify-content:center;gap:14px;padding:18px";
       document.body.appendChild(ov);
