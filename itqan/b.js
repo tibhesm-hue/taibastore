@@ -173,3 +173,8 @@ export async function pwF(X){const {a,o,one,all,run,SUP,H,ctxG,ctxO,rankG,rankO,
   if(a==="pwfok"||a==="pwfno"){const x=L.find(y=>y.V.id===String(o.id||""));if(!x)return {ok:false,err:"none"};if(!(await can(await pwTgt(X,x.te),x.te)))return {ok:false,err:"perm"};
     if(a==="pwfok"&&!(await pwDef({one,run,H},x.te,e)))return {ok:false,err:"none"};await run("INSERT OR REPLACE INTO itmeta (k,v) VALUES (?,?)","pwr|"+x.te,JSON.stringify({...x.V,st:a==="pwfok"?"ok":"no",by:e,dn:now}));return {ok:true}}
   return {ok:false,err:"act"}}
+
+/* 30 Dec owner: تقييم التسجيل المقيَّم الذي حُذف صوته يبقى إذا وصل نفس التسجيل مرة ثانية. يرجع hd الجديد، وall إذا كان كل المُرسل مقيَّماً فلا يُكتب شيء */
+export function goneKeep(EX,IT,P,kd){const J=x=>{try{return JSON.parse(x||"{}")||{}}catch(z){return {}}},M=J(EX.m),OH=J(EX.hd),OI=M.it||[],OP=M.P||{},NH={},ord=(A,j)=>{let c=0;for(let k=0;k<j;k++)if(A[k]&&A[j]&&A[k].p===A[j].p)c++;return c};
+  for(const k of Object.keys(OH)){const j=+k,q=OI[j],h=OH[k];if(!q||!h||h.g==null)continue;if(kd!=="day"&&!(h.g>0))continue;const a=+((OP[q.p]||{}).n)||0,b=+((P[q.p]||{}).n)||0;if(b>a)continue;const o=ord(OI,j),i=IT.findIndex((x,n)=>x.p===q.p&&ord(IT,n)===o);if(i>=0)NH[i]=h}
+  return {hd:JSON.stringify(NH),all:IT.length>0&&IT.every((x,i)=>!!NH[i])}}
