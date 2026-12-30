@@ -1514,7 +1514,7 @@ h += F.whyId ? window.jdWhyHTML(F.whyId) : '<div style="margin-top:8px;padding:8
     return h;
   }
   /* each shop gets only its own items, under the names it wrote itself */
-  function odmsg(o, s, m, pr) { return "السلام عليكم، نعتمد هالأصناف من عرضكم، أسواق طيبة (" + day(Date.now()) + "):\n" + o.it.filter(function (x) { return m[x.k] > 0; }).map(function (x) { return "• " + ((pr[x.k] || {}).l || x.n) + " : " + words(x, up(x, m[x.k])); }).join("\n"); }
+  function odmsg(o, s, m, pr) { return "السلام عليكم، نعتمد هالأصناف من عرضكم، أسواق طيبة (" + day(Date.now()) + "):\n" + o.it.filter(function (x) { return m[x.k] > 0; }).map(function (x, i) { return (i + 1) + "- " + ((pr[x.k] || {}).l || x.n) + " : " + words(x, up(x, m[x.k])); }).join("\n"); }
   function odist(o) {
     var P = oplan(o), R = orem(o), h = "", all = 0, gone = P.drop.map(function (b) { return b.s.id; });
     if (P.opt) {
@@ -1570,7 +1570,7 @@ h += F.whyId ? window.jdWhyHTML(F.whyId) : '<div style="margin-top:8px;padding:8
   /* shops: whoever brought most of what is left first, then the Qassim shops */
   function oshops(o, R) { var n = {}, K = {}; R.forEach(function (y) { K[y.x.k] = 1; }); ((D && D.items) || []).forEach(function (x) { if (K[nk(x.c)]) (x.src || []).forEach(function (s) { if (s[3] !== "b" && s[3] !== "h" && s[1]) n[s[0]] = (n[s[0]] || 0) + 1; }); }); ((D && D.qreps) || []).forEach(function (s) { n[s] = n[s] || 0; }); var had = o.sh.map(function (s) { return s.s; }); return Object.keys(n).filter(function (s) { return had.indexOf(s) < 0; }).sort(function (a, b) { return n[b] - n[a]; }).slice(0, 7); }
   function opick(a, o, R) { return '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:10px">' + oshops(o, R).map(function (s) { return '<button type="button" data-o' + a + '="' + esc(s) + '" style="padding:12px 4px;border-radius:12px;font-family:inherit;font-weight:700;background:#fff;color:#222;border:' + (ON === s && a === "to" ? "2px solid #b8860b" : "1px solid #ddd") + '!important">' + esc(nm(s)) + "</button>"; }).join("") + '</div><div style="display:flex;gap:6px;margin-top:7px"><input data-onw="1" value="' + esc(OQ) + '" placeholder="محل ثاني: اكتب اسمه" style="flex:1;min-width:0;height:44px;font-size:16px;border:1px solid #999;border-radius:10px;padding:0 10px"><button type="button" class="btn sm" data-oa="' + a + 'w">اختر</button></div>'; }
-  function omsg(R) { return "السلام عليكم، طلبية أسواق طيبة (" + day(Date.now()) + "):\n" + R.map(function (y) { return "• " + y.x.n + " : " + words(y.x, up(y.x, y.r)); }).join("\n"); }
+  function omsg(R) { return "السلام عليكم، طلبية أسواق طيبة (" + day(Date.now()) + "):\n" + "عدد الأصناف: " + R.length + "\n" + R.map(function (y, i) { return (i + 1) + "- " + y.x.n + " : " + words(y.x, up(y.x, y.r)); }).join("\n"); }
   function owhat(o) { return OV.m === "all" ? o.it.map(function (x) { return { x: x, r: x.q }; }) : orem(o).filter(function (y) { return !OX[o.id + y.x.k]; }); }
   function ofwd(o) {
     var R = owhat(o), n = orem(o).length, F = ofs(o).length, h = '<div style="font-size:19px;font-weight:800">أرسل لمين؟</div>';
@@ -1808,7 +1808,7 @@ h += F.whyId ? window.jdWhyHTML(F.whyId) : '<div style="margin-top:8px;padding:8
     var A = (D.adds || []).filter(function (a) { return a.g === to; });
     var all = L.concat(A.map(function (a) { return { n: a.n, order: a.q }; }));
     if (!all.length) return say("ما فيه عدد مطلوب — اكتب الطلب أول");
-    var text = "السلام عليكم، طلبية أسواق طيبة (" + day(Date.now()) + "):\n" + all.map(function (x) { return "• " + x.n + " : " + (x.t || x.order); }).join("\n");
+    var text = "السلام عليكم، طلبية أسواق طيبة (" + day(Date.now()) + "):\n" + "عدد الأصناف: " + all.length + "\n" + all.map(function (x, i) { return (i + 1) + "- " + x.n + " : " + (x.t || x.order); }).join("\n");
     if (!navigator.share) return say("هذا المتصفح ما يرسل — افتح الدفتر من الجوال");
     navigator.share({ text: text }).then(function () {
       var done = function () { L.forEach(function (x) { delete Q[x.c]; clearTimeout(qt[x.c]); }); L.forEach(function (x) { delete E[nk(x.c)]; }); skipped.forEach(function (c) { delete X[c]; }); XT = Date.now(); };
