@@ -71,20 +71,7 @@ class PrayerWidgetBig : AppWidgetProvider() {
             }
             return o
         }
-        private const val CUT_H = 0.30f
         private const val CUT_S = 0.48f
-
-        /* أرقام العدّاد: الساعات والدقائق ملاصقة للثواني، وكلها بحجم واحد */
-        private fun digits(c: Context, bd: Band, cnt: String): Pair<Paint, Float> {
-            val pt = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG); pt.typeface = font(c); pt.textSize = 100f
-            val r = android.graphics.Rect(); pt.getTextBounds("0123456789", 0, 10, r)
-            pt.textSize = 100f * 72f / r.height()
-            val wh = 100f * bd.aspect * CUT_H; val ws = 100f * bd.aspect * (CUT_S - CUT_H)
-            /* 26 Dec owner («إذا كبرت طلع الرقم منمط… يصير متناسق»): يصغر الحجم كله، ولا يُضغط عرضه وحده */
-            pt.textSize *= minOf(1f, (wh - 10f) / pt.measureText(cnt), (ws - 4f) / pt.measureText(":00"))
-            pt.getTextBounds("0123456789", 0, 10, r)
-            return Pair(pt, 50f - (r.top + r.bottom) / 2f)
-        }
 
         /* 26 Dec owner («إذا كبر ما يجي منمط»): الحروف بنسبتها الأصلية دائماً؛ إن ضاق العرض وزادت الأداة طولاً انقسمت العبارة سطرين */
         private fun words(c: Context, bd: Band, a: Float, text: String): Bitmap {
@@ -208,9 +195,7 @@ class PrayerWidgetBig : AppWidgetProvider() {
             val title = (if (mode == "iq") "بقي على إقامة " else if (mode == "since") "مضى على أذان " else if (k == "h" || k == "t" || k == "s") "بقي على " else "بقي على أذان ") + nm(k)
             /* الخط والنصوص تتحدّث كل دقيقة */
             val span = if (mode == "since") now - t else t - now
-            /* المعروض ساعات:دقائق:ثوانٍ؛ التحديث عند تبدّل الدقيقة، والثواني تتقلّب بينهما */
-            val secs = maxOf(0L, span / 1000L)
-            val cnt = "${secs / 3600}:${String.format(java.util.Locale.US, "%02d", secs / 60 % 60)}"
+            /* العدّاد يتحرك من نفسه؛ التحديث كل دقيقة للشريط والعبارة */
             val wait = if (mode == "since") 60000L - span % 60000L else (span % 60000L).let { if (it == 0L) 60000L else it }
             tick(c, now + wait + 200L)
             val h = try { Hj.today() } catch (e: Exception) { null }
@@ -289,16 +274,13 @@ class PrayerWidgetBig : AppWidgetProvider() {
             if (!strip && (on("n") || (on("w") && p.ws.isNotBlank()))) weights += 1.8f
             val passed = if (!on("p")) 0f else if (mode == "since") fr.toFloat() else (1.0 - fr).toFloat()
             val bd = Band(aspect(m, ids[0], weights), passed, if (T.gold) 0xFFE2B446.toInt() else T.l, dark, if (T.gold) 0xFFFFF0BE.toInt() else white)
-            val (dp, dy) = digits(c, bd, cnt)
-            rv.setImageViewBitmap(R.id.b_chr, piece(bd, 0f, CUT_H, cnt, dp, { w, t -> w - dp.measureText(t) }, dy))
-            val up = mode == "since"
-            for (i in 0 until 60) {
-                val id = c.resources.getIdentifier("s$i", "id", c.packageName)
-                val tx = String.format(java.util.Locale.US, ":%02d", if (up) i else 59 - i)
-                rv.setImageViewBitmap(id, piece(bd, CUT_H, CUT_S, tx, dp, { _, _ -> 0f }, dy))
-            }
-            val ss = (secs % 60).toInt()
-            rv.setDisplayedChild(R.id.b_sec, if (up) ss else 59 - ss)
+            /* 1 Jan: خلفية العدّاد لون واحد (الأكثر) حتى يبقى الرقم مقروءاً، والرقم يحرّكه النظام */
+            val gd = bd.done >= CUT_S / 2f
+            rv.setImageViewBitmap(R.id.b_chr, piece(Band(bd.aspect, if (gd) 1f else 0f, bd.gold, bd.dark, bd.light), 0f, CUT_S, "", Paint(), { _, _ -> 0f }, 0f))
+            val el = android.os.SystemClock.elapsedRealtime()
+            rv.setChronometerCountDown(R.id.b_clk, mode != "since")
+            rv.setChronometer(R.id.b_clk, if (mode == "since") el - (now - t) else el + (t - now), null, true)
+            rv.setTextColor(R.id.b_clk, if (gd) bd.dark else bd.light)
             rv.setImageViewBitmap(R.id.b_label, words(c, bd, CUT_S, title))
             /* خانة الصلاة التي يُعدّ منها «مضى» */
             val two = if (mode == "since" && on("p")) KEYS.indexOf(hl) else -1
