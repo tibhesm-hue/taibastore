@@ -135,7 +135,7 @@ setTimeout(function(){fetchList(function(L){if(!L)return;var it=L.filter(functio
 try{if(window.AndroidPrayer&&AndroidPrayer.setLang)AndroidPrayer.setLang(lang,JSON.stringify(P.nx||{}))}catch(e){}
 }
 }catch(e){}})();</script>
-<div id="itqver" style="text-align:center;color:#8A8778;font-size:12px;margin:4px 0 0">النسخة ن598</div><script>try{/* 27 Dec: الرقم وحده، حتى لا يضيع إذا عُرض السطر بلغة أخرى */var _vm=document.getElementById("itqver").textContent.match(/\d+/);localStorage.setItem("itqv",_vm?"ن"+_vm[0]:"ن272")}catch(e){}</script><!-- 14 Dec owner («ابي رقم النسخة بكل صفحة»): رقم واحد للبرنامج كله، يُرفع مع صفحة القراءة (VER) --><div class="wrap" data-own="1">
+<div id="itqver" style="text-align:center;color:#8A8778;font-size:12px;margin:4px 0 0">النسخة ن599</div><script>try{/* 27 Dec: الرقم وحده، حتى لا يضيع إذا عُرض السطر بلغة أخرى */var _vm=document.getElementById("itqver").textContent.match(/\d+/);localStorage.setItem("itqv",_vm?"ن"+_vm[0]:"ن272")}catch(e){}</script><!-- 14 Dec owner («ابي رقم النسخة بكل صفحة»): رقم واحد للبرنامج كله، يُرفع مع صفحة القراءة (VER) --><div class="wrap" data-own="1">
 <h1>استذكار</h1>
 <div class="nav" id="nav"></div>
 <div id="cd"></div>
@@ -3932,6 +3932,7 @@ document.addEventListener("click",function(ev){if(!window.ITQ)return;var b=ev.ta
 /* 1 Jan 2027 owner («ما يمكن يتجاوز اي يوم باي حال كان الا اذا خلص اليوم اللي قبله»): من 2 يناير كل يوم دراسي لم يكمل يُطلب بالترتيب قبل درس اليوم، ولو أُنجز بعده يوم، وبلا حد الثمانية أيام. ما قبل 2 يناير لا يُطالب به أحد */
 function ptMissD(p,fs,td0){try{if(!window.ITQ||!p.grp||p.gg!==p.grp)return "";var H={},C=[];try{H=JSON.parse(fs.ghs||"{}")||{}}catch(e){}try{C=JSON.parse(p.gcd||"[]")||[]}catch(e){}var ok=function(d){return lget(pdkey(fs.id,d))>0||!!(H[d]&&+H[d].h>0)||C.indexOf(d)>=0},st=MISSFROM,y="";
   if(fs.x26&&!ok("2026-12-26"))return "2026-12-26";
+  /* 1 Jan 2027 owner («اي نعم»، جنان: «خلصت المراجعة ويعيدها لي»): يومٌ أتمّ مراجعته ولم يتم درسه يُطلب بتاريخه فيبقى عليه الدرس وحده، لا أن يُفتح بتاريخ تالٍ فتُعاد المراجعة */for(var s0=addDays(td0,-1),n0=0;n0<8;s0=addDays(s0,-1),n0++){if(isRest(s0))continue;if(!ok(s0)&&H[s0]&&+H[s0].r>0&&!(fs.lvFrom&&!fs.gx&&s0<fs.lvFrom))return s0;break}
   [fs.lvFrom,fs.gx?fs.bf:"",ptMade(p.id)].forEach(function(f){if(f&&f>st)st=f});var lim=addDays(td0,-60);if(lim>st)st=lim;
   for(var d=st;d<td0;d=addDays(d,1)){if(!isRest(d)&&!ok(d))return d}
   /* أتمّه اليوم متأخراً: تبقى شاشته ليرسل إنجازه حتى يفتح درس اليوم */for(var e=addDays(td0,-1),g=0;e>=st&&g<8;e=addDays(e,-1),g++){if(!isRest(e)){y=e;break}}if(y&&lget(pdkey(fs.id,y))>=new Date().setHours(0,0,0,0)&&!lget("qmsx|"+fs.id+"|"+y)&&!lget("qrevs|"+fs.id+"|"+td0)&&!lget(pdkey(fs.id,td0)))return y}catch(e){}return ""}
