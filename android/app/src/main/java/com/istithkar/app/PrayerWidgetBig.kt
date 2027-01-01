@@ -72,6 +72,12 @@ class PrayerWidgetBig : AppWidgetProvider() {
             return o
         }
         private const val CUT_S = 0.48f
+        private const val SLICES = 40
+        /* عدّاد النظام يكتب علامة السالب قبل الموعد، وخط «wspacer» يجعلها عريضة والأرقام بلا عرض؛ يُتحقق أن لغة الجوال تكتب العلامة فعلاً */
+        private fun sysBar(): Boolean = Build.VERSION.SDK_INT >= 26 && try {
+            val r = android.content.res.Resources.getSystem(); val id = r.getIdentifier("negative_duration", "string", "android")
+            id != 0 && r.getString(id, "0").any { it in "-\u2212\u2010\u2011\u2012\u2013\u2014\u2015\uFE63\uFF0D" }
+        } catch (e: Exception) { false }
 
         /* 26 Dec owner («إذا كبر ما يجي منمط»): الحروف بنسبتها الأصلية دائماً؛ إن ضاق العرض وزادت الأداة طولاً انقسمت العبارة سطرين */
         private fun words(c: Context, bd: Band, a: Float, text: String): Bitmap {
@@ -274,14 +280,42 @@ class PrayerWidgetBig : AppWidgetProvider() {
             if (!strip && (on("n") || (on("w") && p.ws.isNotBlank()))) weights += 1.8f
             val passed = if (!on("p")) 0f else if (mode == "since") fr.toFloat() else (1.0 - fr).toFloat()
             val bd = Band(aspect(m, ids[0], weights), passed, if (T.gold) 0xFFE2B446.toInt() else T.l, dark, if (T.gold) 0xFFFFF0BE.toInt() else white)
-            /* 1 Jan: خلفية العدّاد لون واحد (الأكثر) حتى يبقى الرقم مقروءاً، والرقم يحرّكه النظام */
-            val gd = bd.done >= CUT_S / 2f
-            rv.setImageViewBitmap(R.id.b_chr, piece(Band(bd.aspect, if (gd) 1f else 0f, bd.gold, bd.dark, bd.light), 0f, CUT_S, "", Paint(), { _, _ -> 0f }, 0f))
+            /* 1 Jan owner («شريط التناقص غير متوافق»): الشريط كان ينتظر تنبيه الدقيقة من التطبيق فيتأخر؛ الآن يكشفه عدّاد النظام قطعةً قطعة في وقتها، والتطبيق يضبط المواعيد فقط */
             val el = android.os.SystemClock.elapsedRealtime()
+            val a0 = if (mode == "since") t else st0
+            val len = if (mode == "since") 2700000L else (t - st0)
+            val at = { done: Float -> el + (a0 + (done.toDouble() * len).toLong() - now) }
+            val none = { _: Float, _: String -> 0f }
             rv.setChronometerCountDown(R.id.b_clk, mode != "since")
             rv.setChronometer(R.id.b_clk, if (mode == "since") el - (now - t) else el + (t - now), null, true)
-            rv.setTextColor(R.id.b_clk, if (gd) bd.dark else bd.light)
-            rv.setImageViewBitmap(R.id.b_label, words(c, bd, CUT_S, title))
+            if (on("p") && sysBar()) {
+                val dk = Band(bd.aspect, 0f, bd.gold, bd.dark, bd.light); val gl = Band(bd.aspect, 1f, bd.gold, bd.dark, bd.light)
+                rv.setImageViewBitmap(R.id.b_chr, piece(dk, 0f, CUT_S, "", Paint(), none, 0f)); rv.setTextColor(R.id.b_clk, bd.light)
+                rv.setImageViewBitmap(R.id.b_chr2, piece(gl, 0f, CUT_S, "", Paint(), none, 0f)); rv.setTextColor(R.id.b_clk2, bd.dark)
+                rv.setChronometerCountDown(R.id.b_clk2, mode != "since")
+                rv.setChronometer(R.id.b_clk2, if (mode == "since") el - (now - t) else el + (t - now), null, true)
+                rv.setChronometer(R.id.b_gsp, at(CUT_S / 2f), null, true)
+                rv.setViewVisibility(R.id.b_gov, Vv)
+                rv.setImageViewBitmap(R.id.b_label, words(c, dk, CUT_S, title))
+                val g = words(c, gl, CUT_S, title)
+                rv.removeAllViews(R.id.b_sl)
+                for (i in 0 until SLICES) {
+                    val x0 = g.width * i / SLICES; val x1 = g.width * (i + 1) / SLICES
+                    if (x1 <= x0) continue
+                    val cell = RemoteViews(c.packageName, R.layout.wbar_cell)
+                    cell.setImageViewBitmap(R.id.wc_im, Bitmap.createBitmap(g, x0, 0, x1 - x0, g.height))
+                    cell.setChronometer(R.id.wc_sp, at(CUT_S + (1f - CUT_S) * (i + 0.5f) / SLICES), null, true)
+                    rv.addView(R.id.b_sl, cell)
+                }
+                rv.setViewVisibility(R.id.b_sl, Vv)
+            } else {
+                /* الأجهزة التي لا تدعم ذلك: خلفية العدّاد لون واحد (الأكثر) والشريط يرسمه التطبيق كما كان */
+                val gd = bd.done >= CUT_S / 2f
+                rv.setImageViewBitmap(R.id.b_chr, piece(Band(bd.aspect, if (gd) 1f else 0f, bd.gold, bd.dark, bd.light), 0f, CUT_S, "", Paint(), none, 0f))
+                rv.setTextColor(R.id.b_clk, if (gd) bd.dark else bd.light)
+                rv.setImageViewBitmap(R.id.b_label, words(c, bd, CUT_S, title))
+                rv.setViewVisibility(R.id.b_gov, G); rv.setViewVisibility(R.id.b_sl, G)
+            }
             /* خانة الصلاة التي يُعدّ منها «مضى» */
             val two = if (mode == "since" && on("p")) KEYS.indexOf(hl) else -1
             for (j in 0 until 6) {
