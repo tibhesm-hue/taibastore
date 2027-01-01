@@ -126,7 +126,14 @@ class MainActivity : Activity() {
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) need.add(Manifest.permission.POST_NOTIFICATIONS)
         if (need.isNotEmpty()) ActivityCompat.requestPermissions(this, need.toTypedArray(), 1)
         web = WebView(this)
-        setContentView(web)
+        /* 1 Jan owner («حل المشكله»، صورة أم عبدالرحمن: أزرار الجوال فوق شريط التسجيل): نسخة المتجر تمدّ الصفحة تحت شريط الساعة وأزرار الجوال (أندرويد 15 فما فوق)، فكان زر «تم» يقع تحت زر الرجوع. الصفحة الآن داخل إطار يحجز مكان الشريطين ولوحة المفاتيح، ولا يتغير شيء حيث لا تمتد الصفحة تحتهما */
+        val box = android.widget.FrameLayout(this); box.setBackgroundColor(0xFF8A6414.toInt())
+        box.addView(web, android.widget.FrameLayout.LayoutParams(android.widget.FrameLayout.LayoutParams.MATCH_PARENT, android.widget.FrameLayout.LayoutParams.MATCH_PARENT))
+        setContentView(box)
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(box) { v, ins ->
+            val b = ins.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars() or androidx.core.view.WindowInsetsCompat.Type.displayCutout() or androidx.core.view.WindowInsetsCompat.Type.ime())
+            v.setPadding(b.left, b.top, b.right, b.bottom); androidx.core.view.WindowInsetsCompat.CONSUMED
+        }
         val s = web.settings
         s.javaScriptEnabled = true; s.domStorageEnabled = true; s.mediaPlaybackRequiresUserGesture = false; s.setGeolocationEnabled(true); s.textZoom = 100 /* 10 Dec owner («الكتابة كبيرة»): لا يكبّر الخط مع تكبير خط الجوال */
         s.userAgentString = s.userAgentString + " IstithkarApp"
