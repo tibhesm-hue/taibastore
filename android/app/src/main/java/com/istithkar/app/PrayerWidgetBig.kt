@@ -72,6 +72,16 @@ class PrayerWidgetBig : AppWidgetProvider() {
             return o
         }
         private const val CUT_S = 0.48f
+        private const val SLICES = 24
+        private val GL = intArrayOf(R.id.gl0, R.id.gl1, R.id.gl2, R.id.gl3, R.id.gl4, R.id.gl5, R.id.gl6, R.id.gl7, R.id.gl8, R.id.gl9, R.id.gl10, R.id.gl11, R.id.gl12, R.id.gl13, R.id.gl14, R.id.gl15, R.id.gl16, R.id.gl17, R.id.gl18, R.id.gl19, R.id.gl20, R.id.gl21, R.id.gl22, R.id.gl23)
+        private val GS = intArrayOf(R.id.gs0, R.id.gs1, R.id.gs2, R.id.gs3, R.id.gs4, R.id.gs5, R.id.gs6, R.id.gs7, R.id.gs8, R.id.gs9, R.id.gs10, R.id.gs11, R.id.gs12, R.id.gs13, R.id.gs14, R.id.gs15, R.id.gs16, R.id.gs17, R.id.gs18, R.id.gs19, R.id.gs20, R.id.gs21, R.id.gs22, R.id.gs23)
+        /* منطقة زمنية يكون الموعد منتصف ليلها (بالدقيقة): ساعة الفاصل تكتب قبله 10..23 وبعده 0..9. الموعد يُحصر بين 9 ساعات مضت و13 قادمة حتى يبقى في النافذة الصحيحة */
+        private fun tzAt(tb: Long, now: Long): String {
+            val x = tb.coerceIn(now - 9 * 3600000L, now + 13 * 3600000L)
+            val u = (((x + 30000L) / 60000L) % 1440L).toInt()
+            var o = (1440 - u) % 1440; if (o > 720) o -= 1440
+            return String.format(java.util.Locale.US, "GMT%s%02d:%02d", if (o < 0) "-" else "+", Math.abs(o) / 60, Math.abs(o) % 60)
+        }
 
         /* 26 Dec owner («إذا كبر ما يجي منمط»): الحروف بنسبتها الأصلية دائماً؛ إن ضاق العرض وزادت الأداة طولاً انقسمت العبارة سطرين */
         private fun words(c: Context, bd: Band, a: Float, text: String): Bitmap {
@@ -163,9 +173,9 @@ class PrayerWidgetBig : AppWidgetProvider() {
 
         /* 12 Dec owner («حط أكثر من مقاس»): عريضة 5×2 مثل المتوسطة، وطويلة 4×5 مثل الكبيرة، وشريط 4×1 بالعدّاد فقط */
         /* 1 Jan: تعذّر رسم أداة لا يوقف رسم غيرها */
-        private fun safe(c: Context, cls: Class<*>, mid: Boolean, strip: Boolean = false) { try { draw(c, cls, mid, strip) } catch (e: Exception) {} }
+        private fun safe(c: Context, cls: Class<*>, mid: Boolean, strip: Boolean = false) { try { draw(c, cls, mid, strip) } catch (e: Exception) { try { draw(c, cls, mid, strip, false) } catch (e2: Exception) {} } }
         fun refresh(c: Context) { safe(c, PrayerWidgetBig::class.java, false); safe(c, PrayerWidgetMid::class.java, true); safe(c, PrayerWidgetWide::class.java, true); safe(c, PrayerWidgetTall::class.java, false); safe(c, PrayerWidgetStrip::class.java, true, true) }
-        fun draw(c: Context, cls: Class<*>, mid: Boolean, strip: Boolean = false) {
+        fun draw(c: Context, cls: Class<*>, mid: Boolean, strip: Boolean = false, sys: Boolean = true) {
             val m = AppWidgetManager.getInstance(c)
             val ids = m.getAppWidgetIds(ComponentName(c, cls))
             if (ids.isEmpty()) return
@@ -276,14 +286,35 @@ class PrayerWidgetBig : AppWidgetProvider() {
             if (!strip && (on("n") || (on("w") && p.ws.isNotBlank()))) weights += 1.8f
             val passed = if (!on("p")) 0f else if (mode == "since") fr.toFloat() else (1.0 - fr).toFloat()
             val bd = Band(aspect(m, ids[0], weights), passed, if (T.gold) 0xFFE2B446.toInt() else T.l, dark, if (T.gold) 0xFFFFF0BE.toInt() else white)
-            /* 1 Jan: خلفية العدّاد لون واحد (الأكثر) حتى يبقى الرقم مقروءاً، والرقم يحرّكه النظام */
-            val gd = bd.done >= CUT_S / 2f
-            rv.setImageViewBitmap(R.id.b_chr, piece(Band(bd.aspect, if (gd) 1f else 0f, bd.gold, bd.dark, bd.light), 0f, CUT_S, "", Paint(), { _, _ -> 0f }, 0f))
+            /* 1 Jan owner («شريط التناقص غير متوافق»، «جرب»): الشريط كان ينتظر تنبيه الدقيقة من التطبيق فيتأخر؛ الآن تكشفه ساعة النظام طبقةً طبقة في وقتها، والتطبيق يضبط المواعيد فقط */
             val el = android.os.SystemClock.elapsedRealtime()
+            val a0 = if (mode == "since") t else st0
+            val len = if (mode == "since") 2700000L else (t - st0)
+            val zone = { done: Float -> tzAt(a0 + (done.toDouble() * len).toLong(), now) }
+            val none = { _: Float, _: String -> 0f }
             rv.setChronometerCountDown(R.id.b_clk, mode != "since")
             rv.setChronometer(R.id.b_clk, if (mode == "since") el - (now - t) else el + (t - now), null, true)
-            rv.setTextColor(R.id.b_clk, if (gd) bd.dark else bd.light)
-            rv.setImageViewBitmap(R.id.b_label, words(c, bd, CUT_S, title))
+            rv.setTextViewText(R.id.b_sp0, String.format(java.util.Locale.getDefault(), "%d", 0))
+            if (on("p") && sys) {
+                val dk = Band(bd.aspect, 0f, bd.gold, bd.dark, bd.light); val gl = Band(bd.aspect, 1f, bd.gold, bd.dark, bd.light)
+                rv.setImageViewBitmap(R.id.b_chr, piece(dk, 0f, CUT_S, "", Paint(), none, 0f)); rv.setTextColor(R.id.b_clk, bd.light)
+                rv.setImageViewBitmap(R.id.b_chr2, piece(gl, 0f, CUT_S, "", Paint(), none, 0f)); rv.setTextColor(R.id.b_clk2, bd.dark)
+                rv.setChronometerCountDown(R.id.b_clk2, mode != "since")
+                rv.setChronometer(R.id.b_clk2, if (mode == "since") el - (now - t) else el + (t - now), null, true)
+                rv.setString(R.id.b_gsp, "setTimeZone", zone(CUT_S / 2f))
+                rv.setViewVisibility(R.id.b_gov, Vv)
+                rv.setImageViewBitmap(R.id.b_label, words(c, dk, CUT_S, title))
+                val g = words(c, gl, CUT_S, title)
+                for (i in 0 until SLICES) { rv.setImageViewBitmap(GL[i], g); rv.setString(GS[i], "setTimeZone", zone(CUT_S + (1f - CUT_S) * (i + 0.5f) / SLICES)) }
+                rv.setViewVisibility(R.id.b_sl, Vv)
+            } else {
+                /* إن تعذّر ذلك: خلفية العدّاد لون واحد (الأكثر) والشريط يرسمه التطبيق كما كان */
+                val gd = bd.done >= CUT_S / 2f
+                rv.setImageViewBitmap(R.id.b_chr, piece(Band(bd.aspect, if (gd) 1f else 0f, bd.gold, bd.dark, bd.light), 0f, CUT_S, "", Paint(), none, 0f))
+                rv.setTextColor(R.id.b_clk, if (gd) bd.dark else bd.light)
+                rv.setImageViewBitmap(R.id.b_label, words(c, bd, CUT_S, title))
+                rv.setViewVisibility(R.id.b_gov, G); rv.setViewVisibility(R.id.b_sl, G)
+            }
             /* خانة الصلاة التي يُعدّ منها «مضى» */
             val two = if (mode == "since" && on("p")) KEYS.indexOf(hl) else -1
             for (j in 0 until 6) {
