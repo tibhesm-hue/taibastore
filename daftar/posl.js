@@ -1070,7 +1070,7 @@
      الدرج = الدرج، الموازنات، السندات، عملاء التوصيل · الأصناف = الجرد، تعديل الأسعار، الأسعار، الصلاحية، المخزون، الملصقات · الموردون والمصروفات = الموردون، المصروف، خصومات الشركات · المزيد = المكافآت + نقاط البيع.
      The ledger asks «أنت مين؟» once when it opens; فوزي and محمد اليمني work on المبيعات only (no branch question). Staff only — the owner's screen is untouched. */
   var NB = { g: "D", who: 0, sel: 0, css: null }, SALES_ONLY = ["فوزي", "محمد اليمني"];
-  var NBH = { D: ["xp", "sk", "as", "ib", "exp", "sup", "dsc", "nbx-jc", "nbx-sl", "nbx-lb", "nbx-sh"], I: ["drw", "mon", "rcpt", "dc", "exp", "sup", "dsc"], V: ["drw", "mon", "rcpt", "dc", "xp", "sk", "as", "ib", "nbx-jc", "nbx-sl", "nbx-lb", "nbx-sh"] }; /* owner 9 Dec (redundant squares go): «باركود داخلي» was shown in all three sections; it is an items tool, so it stays under الأصناف only */
+  var NBH = { D: ["xp", "sk", "as", "ib", "exp", "sup", "dsc", "nbx-jc", "nbx-sl", "nbx-lb", "nbx-sh", "nbx-pr"], I: ["drw", "mon", "rcpt", "dc", "exp", "sup", "dsc"], V: ["drw", "mon", "rcpt", "dc", "xp", "sk", "as", "ib", "nbx-jc", "nbx-sl", "nbx-lb", "nbx-sh", "nbx-pr"] }; /* owner 9 Dec (redundant squares go): «باركود داخلي» was shown in all three sections; it is an items tool, so it stays under الأصناف only */
   function nbStaff() { try { return typeof S !== "undefined" && !S.owner && !!S.permsReady && !!S.me; } catch (e) { return false; } }
   function nbCss() {
     if (NB.css) return; NB.css = document.createElement("style");
@@ -1828,7 +1828,7 @@ h += F.whyId ? window.jdWhyHTML(F.whyId) : '<div style="margin-top:8px;padding:8
       /* the mirrored row shows the same counters, so nothing moves when a square is opened */
       var face = function (q, l) { var e = a && a.querySelector(q); return e && e.innerHTML ? e.innerHTML : l; };
       var AP = [["need", "تحتاج اعتمادك"], ["cash", "خلّصها الكاشير"], ["auto", "معتمدة تلقائياً"], ["inv", "الفواتير"], ["items", "الأصناف"]];
-      var html = AP.map(function (x) { return '<button type="button" class="btn sm ghost" data-sx3="sxApv|' + x[0] + '" data-mtgo="' + x[0] + '">' + face('[data-sx3="sxApv|' + x[0] + '"]', x[1]) + "</button>"; }).join("") + MT.map(function (m) { return mtButton(m, m[0] === v); }).join("") + '<button type="button" class="btn sm ghost" data-shsq="1">' + face("[data-shsq]", "النواقص") + '</button><button type="button" class="btn sm ghost" data-jdgo="1">' + face("[data-jdgo]", "الجرد") + "</button>";
+      var html = AP.map(function (x) { return '<button type="button" class="btn sm ghost" data-sx3="sxApv|' + x[0] + '" data-mtgo="' + x[0] + '">' + face('[data-sx3="sxApv|' + x[0] + '"]', x[1]) + "</button>"; }).join("") + MT.map(function (m) { return mtButton(m, m[0] === v); }).join("") + '<button type="button" class="btn sm ghost" data-shsq="1">' + face("[data-shsq]", "النواقص") + '</button><button type="button" class="btn sm ghost" data-jdgo="1">' + face("[data-jdgo]", "الجرد") + '</button><button type="button" class="btn sm ghost" data-prsq="pr">' + face('[data-prsq="pr"]', "تغيير أسعار") + '</button><button type="button" class="btn sm ghost" data-prsq="cm">مقارنة الأسعار</button>';
       if (row.__h !== html) { row.innerHTML = html; row.__h = html; }
       if (row.parentNode !== host || host.firstChild !== row) host.insertBefore(row, host.firstChild);
       mtNav();
@@ -1939,4 +1939,98 @@ h += F.whyId ? window.jdWhyHTML(F.whyId) : '<div style="margin-top:8px;padding:8
   }, true);
   window.addEventListener("jdwhy", function (e) { if (F.whyId !== e.detail) return; F = { qty: "", why: "" }; ed = ""; say("✓ مجرود"); redraw(); load(); });
   setInterval(function () { if (!ready() || document.hidden || !cont()) return; if (Date.now() - at > (open ? 120000 : 600000)) load(); if (open && !typing()) oload(); square(); draw(); }, 1000);
+})();
+/* owner 1 Jan («ايه ابنه»): «تغيير أسعار» — a price that follows a new purchase cost waits here until the shelf label is changed; and «مقارنة الأسعار» (owner only) — what each supplier charges for the same item */
+(function () {
+  var V = "", P = null, pAt = 0, C = null, cAt = 0, busy = 0, Q = "", TB = "it", SP = "", ASK = "", N = 40;
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function say(t) { try { toast(t); } catch (e) { alert(t); } }
+  function ready() { try { return typeof S !== "undefined" && (!!S.owner || !!S.me); } catch (e) { return false; } }
+  function m2(v) { return String(Math.round((+v || 0) * 100) / 100); }
+  function day(t) { var d = new Date(+t + 108e5); return d.getUTCDate() + "/" + (d.getUTCMonth() + 1); }
+  function nrm(s) { return String(s || "").toLowerCase().replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/[٠-٩]/g, function (d) { return "٠١٢٣٤٥٦٧٨٩".indexOf(d); }); }
+  function cont() { var v = document.getElementById("sxV"), c = document.getElementById("sxCl"); if (S.owner) { var a = document.getElementById("sxApv"); return S.tab === "apv" && a && a.offsetParent ? a : null; } if (c && c.offsetParent) return document.body.classList.contains("nbI") ? c : null; return v && v.offsetParent ? v : null; }
+  function slow(x) { return x.st === "hold" && x.days > 30; }
+  function count() { if (!P) return 0; return P.filter(function (x) { return S.owner ? slow(x) || (x.st !== "hold" && Date.now() - (x.dt || x.at) > 864e5) : x.st !== "hold"; }).length; }
+  function face(t, n) { return t + (n ? '<span style="position:absolute;top:-6px;inset-inline-end:-4px;background:#d32f2f;color:#fff;border-radius:20px;padding:0 7px;font-size:12px;font-weight:800">' + n + "</span>" : ""); }
+  function tile(c, k, t, n) {
+    var e = c.querySelector("[data-prsq=" + k + "]");
+    if (!e) { var ref = c.querySelector(".btn"); e = document.createElement("button"); e.type = "button"; e.className = (ref ? ref.className.replace(/\b(on|cur|sel|f)\b/g, "") : "btn").trim(); if (!/ghost/.test(e.className)) e.className += " ghost"; e.setAttribute("data-prsq", k); if (!S.owner) e.setAttribute("data-sx3", "sxCl|nbx-pr"); e.style.position = "relative"; c.appendChild(e); }
+    var h = face(t, n); if (e.__h !== h) { e.innerHTML = h; e.__h = h; } e.classList.toggle("prOn", V === k);
+  }
+  function box() { var el = document.getElementById("prBox"), c = cont(); if (!c || !V) { if (el) el.style.display = "none"; return null; } if (!el) { el = document.createElement("div"); el.id = "prBox"; } if (c.nextSibling !== el) c.parentNode.insertBefore(el, c.nextSibling); el.style.display = ""; return el; }
+  var CSS = document.createElement("style");
+  CSS.textContent = "body .prHost>*:not(#sxApv):not(#sxV):not(#sxCl):not(#sxX):not(#prBox):not(#_a):not(#_b){display:none!important}"
+    + 'body.sxOwn :is(#sxApv,#mtRow) [data-prsq="pr"]{order:12!important}body.sxOwn :is(#sxApv,#mtRow) [data-prsq="cm"]{order:13!important}body.sxOwn #sxV [data-prsq]{display:none!important}'
+    + "body.prOpen #sxApv .btn:not(.prOn){background:#efede6!important;color:#222!important;font-weight:500!important}body.prOpen #sxApv .prOn{background:#3C3489!important;color:#fff!important;font-weight:600!important}body:not(.sxOwn) #sxCl .prOn{outline:2px solid #b8860b}"
+    + "#prBox .prc{background:var(--card,#fff);border:1px solid #e5e2d8!important;border-radius:14px;padding:12px;margin-top:10px}#prBox .prb{height:46px;border-radius:11px;font-family:inherit;font-weight:700;font-size:15px;padding:0 14px}"
+    + "#prBox .prg{background:#1f6f54;color:#fff;border:0}#prBox .prw{background:#fff;color:#1f6f54;border:1px solid #1f6f54!important}#prBox .prn{display:inline-block;font-size:22px;font-weight:800;line-height:1.2}";
+  document.head.appendChild(CSS);
+  function load(f) { if (busy || (!f && P && Date.now() - pAt < 60000)) return; busy = 1; pAt = Date.now(); fetch("/api/prchg", { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) { busy = 0; if (j && j.ok) { P = j.L; paint(); } }).catch(function () { busy = 0; }); }
+  function cload() { if (C && Date.now() - cAt < 6e5) return; cAt = Date.now(); fetch("/api/cmp", { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) { if (!j || !j.ok) throw 0; C = j.I; paint(); }).catch(function () { cAt = 0; if (!C) { C = false; paint(); } }); }
+  function post(b, ok) { b.emp = (S.xId || {}).emp || ""; fetch("/api/prchg", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then(function (r) { return r.json(); }).then(function (j) { if (!j || !j.ok) throw 0; P = j.L; pAt = Date.now(); ASK = ""; paint(1); if (ok) say(ok); }).catch(function () { say("ما انحفظ — تأكد من النت"); paint(1); }); }
+  function two(x) { var up = x.new > x.old, c = up ? "#b3261e" : "#1f6f54"; return '<div style="display:flex;align-items:center;gap:14px;margin-top:6px"><div><div class="small muted">القديم</div><span class="prn" style="color:#888;text-decoration:line-through">' + m2(x.old) + '</span></div><div style="color:' + c + ';font-size:20px">←</div><div><div class="small muted">الجديد</div><span class="prn" style="color:' + c + '">' + m2(x.new) + "</span></div>"; }
+  function row(x) {
+    var age = Math.floor((Date.now() - (x.dt || x.at)) / 864e5), h = '<div class="prc"><div style="font-weight:700;font-size:16px;line-height:1.5">' + esc(x.name) + '</div><div class="small muted" dir="ltr" style="text-align:right">' + esc(x.code) + "</div>" + two(x) + '<div style="flex:1"></div><button type="button" class="prb prg" data-prd="' + esc(x.code) + '">بدّلتها</button></div>';
+    if (age > 0) h += '<div style="color:#b3261e;font-weight:700;margin-top:6px">ما تبدّل من ' + (age === 1 ? "يوم" : age === 2 ? "يومين" : age < 11 ? age + " أيام" : age + " يوم") + "</div>";
+    if (x.st === "lab" && !S.owner) h += '<div class="small muted" style="margin-top:6px">السعر الجديد شغّال عند الكاشير</div>';
+    if (S.owner) h += '<div class="small muted" style="margin-top:6px">الشراء ' + m2(x.c0) + " ← " + m2(x.c1) + (x.sup ? " · " + esc(x.sup) : "") + (x.by ? " · سعّرها " + esc(x.by) : " · تسعير تلقائي") + "</div>" + (x.st === "lab" ? "" : '<button type="button" class="btn sm ghost" style="margin-top:8px" data-prk="' + esc(x.code) + '">' + (ASK === "k" + x.code ? "أكيد؟ اضغط مرة ثانية" : "خل السعر القديم " + m2(x.old)) + "</button>");
+    return h + "</div>";
+  }
+  function hold(x) {
+    var l = x.left || 0, d = x.days, t = d >= 999 ? "ما انباع منه شيء آخر شهر" : d > 0 ? "يخلص خلال " + (d === 1 ? "يوم" : d === 2 ? "يومين" : d < 11 ? d + " أيام" : d + " يوم") + " تقريباً" : "";
+    return '<div class="prc"' + (slow(x) ? ' style="border-color:#d32f2f!important"' : "") + '><div style="font-weight:700;font-size:16px;line-height:1.5">' + esc(x.name) + '</div><div style="margin-top:4px">يبقى <b>' + m2(x.old) + "</b>، وينزل إلى <b>" + m2(x.new) + "</b> إذا خلص القديم</div><div" + (slow(x) ? ' style="color:#b3261e;font-weight:700"' : ' class="muted"') + ">باقي " + (l ? m2(l) + " حبة" : "القليل") + (t ? " · " + t : "") + '</div><div class="small muted">الشراء ' + m2(x.c0) + " ← " + m2(x.c1) + (x.sup ? " · " + esc(x.sup) : "") + '</div><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">' + (x.mid > x.new && x.mid < x.old ? '<button type="button" class="btn sm ghost" data-prm="' + esc(x.code) + '">نزّله لرأس المال ' + m2(x.mid) + "</button>" : "") + '<button type="button" class="btn sm ghost" data-prn="' + esc(x.code) + '">نزّله الحين ' + m2(x.new) + "</button></div></div>";
+  }
+  function prHtml() {
+    if (!P) return '<div class="prc muted">لحظة…</div>';
+    var A = P.filter(function (x) { return x.st !== "hold"; }), H = P.filter(function (x) { return x.st === "hold"; }).sort(function (a, b) { return slow(b) - slow(a) || a.days - b.days; }), h = "";
+    if (A.length) h += '<div class="prc"><div style="font-weight:700;font-size:17px">' + A.length + ' ملصق يحتاج تبديل</div><div class="muted" style="line-height:1.7">اطبع الملصق، بدّله على الرف، ثم اضغط «بدّلتها». بعدها يبيع الكاشير بالسعر الجديد.</div><div style="display:flex;gap:8px;margin-top:10px"><button type="button" class="prb prw" style="flex:1" data-prp="1">اطبع الكل</button><button type="button" class="prb prg" style="flex:1" data-pra="1">' + (ASK === "all" ? "أكيد بدّلتها كلها؟" : "بدّلت الكل") + "</button></div></div>" + A.map(row).join("");
+    else h += '<div class="prc" style="text-align:center;padding:22px">ما فيه ملصق يحتاج تبديل</div>';
+    if (S.owner && H.length) h += '<div style="font-weight:700;font-size:17px;margin:18px 4px 0">ينتظر القديم يخلص (' + H.length + ")</div>" + H.map(hold).join("");
+    return h;
+  }
+  function multi() { return (C || []).filter(function (x) { return x[2].length > 1; }); }
+  function gap(x) { var L = x[2]; return L[L.length - 1][1] / L[0][1] - 1; }
+  function card(x) { var b = x[2][0][1]; return '<div class="prc"><div style="font-weight:700;font-size:16px;line-height:1.5">' + esc(x[1]) + "</div>" + x[2].map(function (s, i) { var p = Math.round((s[1] / b - 1) * 100), me = SP && s[0] === SP; return '<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid #eee' + (i ? "" : ";margin-top:6px") + '"><div style="flex:1;min-width:0;font-weight:' + (me || !i ? 700 : 400) + '">' + esc(s[0]) + '<div class="small muted" style="font-weight:400">' + day(s[2]) + (s[3] ? " · عرض سعر" : "") + '</div></div><b style="font-size:18px;color:' + (i ? "#222" : "#1f6f54") + '">' + m2(s[1]) + '</b><div style="width:66px;text-align:center;font-size:13px;font-weight:700;color:' + (i && p > 0 ? "#b3261e" : "#1f6f54") + '">' + (i && p > 0 ? "أغلى " + p + "%" : x[2].length > 1 ? "الأرخص" : "") + "</div></div>"; }).join("") + "</div>"; }
+  function sups() { var M = {}; multi().forEach(function (x) { x[2].forEach(function (s) { var o = M[s[0]] = M[s[0]] || { n: s[0], t: 0, w: 0, d: 0 }; o.t++; if (s[1] <= x[2][0][1] + 0.004) o.w++; else o.d += s[1] / x[2][0][1] - 1; }); }); return Object.keys(M).map(function (k) { return M[k]; }).sort(function (a, b) { return b.t - a.t; }); }
+  function cmList() {
+    var q = nrm(Q).trim(), L;
+    if (C === null) return '<div class="prc muted">لحظة…</div>'; if (C === false) return '<div class="prc">ما وصلت الأسعار — تأكد من النت</div>';
+    if (q) { var W = q.split(/\s+/); L = C.filter(function (x) { var t = nrm(x[1]) + " " + x[0] + " " + String(x[0]).replace(/^0+/, ""); return W.every(function (w) { return t.indexOf(w) >= 0; }); }).sort(function (a, b) { return b[2].length - a[2].length; }); return L.length ? L.slice(0, N).map(card).join("") : '<div class="prc" style="text-align:center">ما لقيت له فاتورة</div>'; }
+    if (TB === "sp" && !SP) { var R = sups(); return R.length ? R.map(function (o) { return '<button type="button" class="prc" data-cms="' + esc(o.n) + '" style="display:block;width:100%;text-align:right;font-family:inherit;color:inherit"><b style="font-size:16px">' + esc(o.n) + '</b><div style="margin-top:3px">الأرخص في <b style="color:#1f6f54">' + o.w + "</b> من " + o.t + " صنف" + (o.t > o.w ? ' · <span style="color:#b3261e">أغلى ' + Math.round(o.d / (o.t - o.w) * 100) + "% في الباقي</span>" : "") + "</div></button>"; }).join("") : '<div class="prc">ما فيه أصناف من أكثر من مورد</div>'; }
+    L = multi(); if (TB === "sp") L = L.filter(function (x) { return x[2].some(function (s) { return s[0] === SP; }); }); L.sort(function (a, b) { return gap(b) - gap(a); });
+    return (SP && TB === "sp" ? '<button type="button" class="btn sm ghost" data-cms="" style="margin-top:10px">رجوع للموردين</button><div style="font-weight:700;font-size:17px;margin:10px 4px 0">' + esc(SP) + "</div>" : '<div class="muted" style="margin:10px 4px 0">' + L.length + " صنف جابه أكثر من مورد، الأكبر فرقاً أول</div>") + L.slice(0, N).map(card).join("") + (L.length > N ? '<button type="button" class="btn ghost" data-cmm="1" style="display:block;width:100%;margin-top:10px;padding:12px">المزيد</button>' : "");
+  }
+  function cmHtml() { var b = function (k, t) { return '<button type="button" class="prb ' + (TB === k ? "prg" : "prw") + '" style="flex:1" data-cmt="' + k + '">' + t + "</button>"; }; return '<div class="prc"><input type="search" id="cmQ" value="' + esc(Q) + '" placeholder="ابحث باسم الصنف أو الباركود" style="width:100%;height:46px;font-size:16px;box-sizing:border-box"><div style="display:flex;gap:8px;margin-top:10px">' + b("it", "الأصناف") + b("sp", "الموردين") + '</div><div class="small muted" style="margin-top:8px">سعر الحبة شامل الضريبة، من آخر فاتورة أو عرض سعر لكل مورد</div></div><div id="cmL">' + cmList() + "</div>"; }
+  function paint(force) {
+    if (!ready()) return; var c = cont(); if (c) { tile(c, "pr", "تغيير أسعار", count()); if (S.owner) tile(c, "cm", "مقارنة الأسعار", 0); }
+    document.body.classList.toggle("prOpen", !!(V && S.owner && S.tab === "apv")); var el = box(), host = el ? el.parentNode : null;
+    Array.prototype.forEach.call(document.querySelectorAll(".prHost"), function (x) { if (x !== host) x.classList.remove("prHost"); }); if (host) host.classList.add("prHost");
+    if (!el) return; var k = V + JSON.stringify(V === "pr" ? [P, ASK, Math.floor(Date.now() / 36e5)] : [C && C.length, C === false, TB, SP, N]); if (!force && el.__k === k) return; if (document.activeElement && document.activeElement.id === "cmQ") { el.__k = k; var l = document.getElementById("cmL"); if (l) l.innerHTML = cmList(); return; } el.__k = k; el.innerHTML = V === "pr" ? prHtml() : cmHtml();
+  }
+  function open(k) { V = V === k ? "" : k; ASK = ""; N = 40; if (V === "pr") load(1); if (V === "cm") cload(); paint(1); }
+  /* the same label as «ملصقات تنتظر الطباعة», always with the price */
+  function print() {
+    var L = (P || []).filter(function (x) { return x.st !== "hold"; }); if (!L.length) return; var keep = S.labels, lo = window.lbOpts; if (typeof lo !== "function" || typeof window.lbPrint !== "function") return say("الطباعة من كمبيوتر المحل");
+    S.labels = L.map(function (x) { return { id: "pr" + x.code, code: x.code, name: x.name, price: x.new, n: 1 }; }); window.lbOpts = function () { return Object.assign({}, lo(), { price: true }); };
+    try { window.lbPrint(); } finally { setTimeout(function () { S.labels = keep; window.lbOpts = lo; S.lbPrinted = null; }, 1600); }
+  }
+  /* before the app's own handlers: any other square or tab closes this one; then the mirrored row of the follow-up screens */
+  window.addEventListener("click", function (e) { var t = e.target; if (V && t && t.closest && !t.closest("[data-prsq]") && t.closest("#sxCl button, #sxV button, #sxApv button, #mtRow button, nav.tabs button")) { V = ""; paint(); } var b = e.target && e.target.closest && e.target.closest("#mtRow [data-prsq]"); if (!b || !ready()) return; e.preventDefault(); e.stopImmediatePropagation(); var k = b.getAttribute("data-prsq"); V = ""; go("apv"); setTimeout(function () { open(k); }, 250); }, true);
+  document.addEventListener("click", function (e) {
+    var t = e.target; if (!t || !t.closest || !ready()) return; var b;
+    if ((b = t.closest("[data-prsq]"))) { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); open(b.getAttribute("data-prsq")); return; }
+    if (!t.closest("#prBox")) return;
+    if ((b = t.closest("[data-prd]"))) { b.disabled = true; post({ act: "done", codes: [b.getAttribute("data-prd")] }); return; }
+    if (t.closest("[data-pra]")) { if (ASK !== "all") { ASK = "all"; paint(1); return; } post({ act: "done", codes: P.filter(function (x) { return x.st !== "hold"; }).map(function (x) { return x.code; }) }, "✓ انتهت كلها"); return; }
+    if (t.closest("[data-prp]")) { print(); return; }
+    if ((b = t.closest("[data-prk]"))) { var c = b.getAttribute("data-prk"); if (ASK !== "k" + c) { ASK = "k" + c; paint(1); return; } post({ act: "keep", codes: [c] }); return; }
+    if ((b = t.closest("[data-prm]"))) { b.disabled = true; post({ act: "mid", codes: [b.getAttribute("data-prm")] }, "انتقل لقائمة الملصقات"); return; }
+    if ((b = t.closest("[data-prn]"))) { b.disabled = true; post({ act: "now", codes: [b.getAttribute("data-prn")] }, "انتقل لقائمة الملصقات"); return; }
+    if ((b = t.closest("[data-cmt]"))) { TB = b.getAttribute("data-cmt"); SP = ""; Q = ""; N = 40; paint(1); return; }
+    if ((b = t.closest("[data-cms]"))) { SP = b.getAttribute("data-cms"); N = 40; paint(1); return; }
+    if (t.closest("[data-cmm]")) { N += 40; paint(1); }
+  }, true);
+  document.addEventListener("input", function (e) { if (e.target && e.target.id === "cmQ") { Q = e.target.value; N = 40; var l = document.getElementById("cmL"); if (l) l.innerHTML = cmList(); } });
+  setInterval(function () { if (!ready() || document.hidden) return; if (cont()) { if (!P || Date.now() - pAt > (V === "pr" ? 30000 : 300000)) { if (!ASK) load(1); } } paint(); }, 1000);
 })();
