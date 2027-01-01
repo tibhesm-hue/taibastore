@@ -72,7 +72,9 @@ class PrayerWidgetBig : AppWidgetProvider() {
             return o
         }
         private const val CUT_S = 0.48f
-        private const val SLICES = 40
+        private const val SLICES = 32
+        private val GL = intArrayOf(R.id.gl0, R.id.gl1, R.id.gl2, R.id.gl3, R.id.gl4, R.id.gl5, R.id.gl6, R.id.gl7, R.id.gl8, R.id.gl9, R.id.gl10, R.id.gl11, R.id.gl12, R.id.gl13, R.id.gl14, R.id.gl15, R.id.gl16, R.id.gl17, R.id.gl18, R.id.gl19, R.id.gl20, R.id.gl21, R.id.gl22, R.id.gl23, R.id.gl24, R.id.gl25, R.id.gl26, R.id.gl27, R.id.gl28, R.id.gl29, R.id.gl30, R.id.gl31)
+        private val GS = intArrayOf(R.id.gs0, R.id.gs1, R.id.gs2, R.id.gs3, R.id.gs4, R.id.gs5, R.id.gs6, R.id.gs7, R.id.gs8, R.id.gs9, R.id.gs10, R.id.gs11, R.id.gs12, R.id.gs13, R.id.gs14, R.id.gs15, R.id.gs16, R.id.gs17, R.id.gs18, R.id.gs19, R.id.gs20, R.id.gs21, R.id.gs22, R.id.gs23, R.id.gs24, R.id.gs25, R.id.gs26, R.id.gs27, R.id.gs28, R.id.gs29, R.id.gs30, R.id.gs31)
         /* عدّاد النظام يكتب علامة السالب قبل الموعد، وخط «wspacer» يجعلها عريضة والأرقام بلا عرض؛ يُتحقق أن لغة الجوال تكتب العلامة فعلاً */
         private fun sysBar(): Boolean = Build.VERSION.SDK_INT >= 26 && try {
             val r = android.content.res.Resources.getSystem(); val id = r.getIdentifier("negative_duration", "string", "android")
@@ -168,8 +170,10 @@ class PrayerWidgetBig : AppWidgetProvider() {
         }
 
         /* 12 Dec owner («حط أكثر من مقاس»): عريضة 5×2 مثل المتوسطة، وطويلة 4×5 مثل الكبيرة، وشريط 4×1 بالعدّاد فقط */
-        fun refresh(c: Context) { draw(c, PrayerWidgetBig::class.java, false); draw(c, PrayerWidgetMid::class.java, true); draw(c, PrayerWidgetWide::class.java, true); draw(c, PrayerWidgetTall::class.java, false); draw(c, PrayerWidgetStrip::class.java, true, true) }
-        fun draw(c: Context, cls: Class<*>, mid: Boolean, strip: Boolean = false) {
+        /* 1 Jan: إن تعذّر رسم أداة بالشريط الجديد رُسمت بالطريقة السابقة، ولا يوقف تعذّرُ أداةٍ غيرَها */
+        private fun safe(c: Context, cls: Class<*>, mid: Boolean, strip: Boolean = false) { try { draw(c, cls, mid, strip) } catch (e: Exception) { try { draw(c, cls, mid, strip, false) } catch (e2: Exception) {} } }
+        fun refresh(c: Context) { safe(c, PrayerWidgetBig::class.java, false); safe(c, PrayerWidgetMid::class.java, true); safe(c, PrayerWidgetWide::class.java, true); safe(c, PrayerWidgetTall::class.java, false); safe(c, PrayerWidgetStrip::class.java, true, true) }
+        fun draw(c: Context, cls: Class<*>, mid: Boolean, strip: Boolean = false, sys: Boolean = true) {
             val m = AppWidgetManager.getInstance(c)
             val ids = m.getAppWidgetIds(ComponentName(c, cls))
             if (ids.isEmpty()) return
@@ -288,7 +292,7 @@ class PrayerWidgetBig : AppWidgetProvider() {
             val none = { _: Float, _: String -> 0f }
             rv.setChronometerCountDown(R.id.b_clk, mode != "since")
             rv.setChronometer(R.id.b_clk, if (mode == "since") el - (now - t) else el + (t - now), null, true)
-            if (on("p") && sysBar()) {
+            if (on("p") && sys && sysBar()) {
                 val dk = Band(bd.aspect, 0f, bd.gold, bd.dark, bd.light); val gl = Band(bd.aspect, 1f, bd.gold, bd.dark, bd.light)
                 rv.setImageViewBitmap(R.id.b_chr, piece(dk, 0f, CUT_S, "", Paint(), none, 0f)); rv.setTextColor(R.id.b_clk, bd.light)
                 rv.setImageViewBitmap(R.id.b_chr2, piece(gl, 0f, CUT_S, "", Paint(), none, 0f)); rv.setTextColor(R.id.b_clk2, bd.dark)
@@ -298,15 +302,7 @@ class PrayerWidgetBig : AppWidgetProvider() {
                 rv.setViewVisibility(R.id.b_gov, Vv)
                 rv.setImageViewBitmap(R.id.b_label, words(c, dk, CUT_S, title))
                 val g = words(c, gl, CUT_S, title)
-                rv.removeAllViews(R.id.b_sl)
-                for (i in 0 until SLICES) {
-                    val x0 = g.width * i / SLICES; val x1 = g.width * (i + 1) / SLICES
-                    if (x1 <= x0) continue
-                    val cell = RemoteViews(c.packageName, R.layout.wbar_cell)
-                    cell.setImageViewBitmap(R.id.wc_im, Bitmap.createBitmap(g, x0, 0, x1 - x0, g.height))
-                    cell.setChronometer(R.id.wc_sp, at(CUT_S + (1f - CUT_S) * (i + 0.5f) / SLICES), null, true)
-                    rv.addView(R.id.b_sl, cell)
-                }
+                for (i in 0 until SLICES) { rv.setImageViewBitmap(GL[i], g); rv.setChronometer(GS[i], at(CUT_S + (1f - CUT_S) * (i + 0.5f) / SLICES), null, true) }
                 rv.setViewVisibility(R.id.b_sl, Vv)
             } else {
                 /* الأجهزة التي لا تدعم ذلك: خلفية العدّاد لون واحد (الأكثر) والشريط يرسمه التطبيق كما كان */

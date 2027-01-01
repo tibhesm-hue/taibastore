@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- 1 Jan owner («شريط التناقص غير متوافق»): قطعة من الشريط يكشفها عدّاد النظام في وقتها؛ العدّاد الشفاف يملأ الخانة ما دام الوقت لم يحن (علامة السالب عريضة في خطه) ثم يصير عرضه صفراً فتظهر الصورة -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="horizontal" android:layoutDirection="ltr" android:baselineAligned="false">
-<Chronometer android:id="@+id/wc_sp" android:layout_width="wrap_content" android:layout_height="match_parent" android:maxLines="1" android:includeFontPadding="false" android:fontFamily="@font/wspacer" android:textSize="2dp" android:textColor="#00000000" android:importantForAccessibility="no"/>
-<ImageView android:id="@+id/wc_im" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:scaleType="fitXY" android:importantForAccessibility="no"/>
-</LinearLayout>
