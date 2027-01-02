@@ -1237,6 +1237,7 @@
     var total = 3 + n * 3, xr = len, x = "xref\n0 " + total + "\n0000000000 65535 f \n"; for (var k = 1; k < total; k++) x += ("0000000000" + off[k]).slice(-10) + " 00000 n \n"; put(x + "trailer\n<< /Size " + total + " /Root 1 0 R >>\nstartxref\n" + xr + "\n%%EOF\n");
     return { blob: new Blob(parts, { type: "application/pdf" }), pages: n, items: rows.length, note: title + (cnt ? " — " + cnt : "") };
   }
+  window.shPdf = shPdf;
   function shareLong(text) {
     /* owner 31 Dec («ابي اي طلبية تكون بي دي اف نفس هذي»): every order, short or long, goes as the PDF file; text is only for a phone that cannot share a file */
     try { var f = shPdf(text), file = new File([f.blob], "طلبية أسواق طيبة.pdf", { type: "application/pdf" }); if (navigator.canShare && navigator.canShare({ files: [file] })) return navigator.share({ files: [file], text: f.note + " — في الملف المرفق" }); } catch (e) { }
@@ -1961,7 +1962,7 @@ h += F.whyId ? window.jdWhyHTML(F.whyId) : '<div style="margin-top:8px;padding:8
   function box() { var el = document.getElementById("prBox"), c = cont(); if (!c || !V) { if (el) el.style.display = "none"; return null; } if (!el) { el = document.createElement("div"); el.id = "prBox"; } if (c.nextSibling !== el) c.parentNode.insertBefore(el, c.nextSibling); el.style.display = ""; return el; }
   var CSS = document.createElement("style");
   CSS.textContent = "body .prHost>*:not(#sxApv):not(#sxV):not(#sxCl):not(#sxX):not(#prBox):not(#_a):not(#_b){display:none!important}"
-    + 'body.sxOwn :is(#sxApv,#mtRow) [data-prsq="pr"]{order:12!important}body.sxOwn :is(#sxApv,#mtRow) [data-prsq="cm"]{order:13!important}body.sxOwn #sxV [data-prsq]{display:none!important}'
+    + 'body.sxOwn :is(#sxApv,#mtRow) [data-prsq="pr"]{order:12!important}body.sxOwn :is(#sxApv,#mtRow) [data-prsq="cm"]{order:13!important}body.sxOwn :is(#sxApv,#mtRow) [data-prsq="sw"]{order:14!important}#prBox .swi{height:44px;border:1.5px solid #cfd8d2;border-radius:10px;font-size:17px;text-align:center;box-sizing:border-box;background:#fff;font-family:inherit}#prBox .swr{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 0;border-top:1px solid #eee}#prBox .swk{width:28px;height:28px;border-radius:7px;border:2px solid #1f6f54;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-weight:800;flex:0 0 auto}#prBox .swk.on{background:#1f6f54}#prBox .swt{display:flex;gap:8px;margin-top:6px}#prBox .swt>div{flex:1;border-radius:10px;padding:8px 4px;text-align:center;background:#e5efe9}#prBox .swt b{display:block;font-size:19px}body.sxOwn #sxV [data-prsq]{display:none!important}'
     + "body.prOpen #sxApv .btn:not(.prOn){background:#efede6!important;color:#222!important;font-weight:500!important}body.prOpen #sxApv .prOn{background:#3C3489!important;color:#fff!important;font-weight:600!important}body:not(.sxOwn) #sxCl .prOn{outline:2px solid #b8860b}"
     + "#prBox .prc{background:var(--card,#fff);border:1px solid #e5e2d8!important;border-radius:14px;padding:12px;margin-top:10px}#prBox .prb{height:46px;border-radius:11px;font-family:inherit;font-weight:700;font-size:15px;padding:0 14px}"
     + "#prBox .prg{background:#1f6f54;color:#fff;border:0}#prBox .prw{background:#fff;color:#1f6f54;border:1px solid #1f6f54!important}#prBox .prn{display:inline-block;font-size:22px;font-weight:800;line-height:1.2}";
@@ -2002,13 +2003,133 @@ h += F.whyId ? window.jdWhyHTML(F.whyId) : '<div style="margin-top:8px;padding:8
     return (SP && TB === "sp" ? '<button type="button" class="btn sm ghost" data-cms="" style="margin-top:10px">رجوع للموردين</button><div style="font-weight:700;font-size:17px;margin:10px 4px 0">' + esc(SP) + "</div>" : '<div class="muted" style="margin:10px 4px 0">' + L.length + " صنف جابه أكثر من مورد، الأكبر فرقاً أول</div>") + L.slice(0, N).map(card).join("") + (L.length > N ? '<button type="button" class="btn ghost" data-cmm="1" style="display:block;width:100%;margin-top:10px;padding:12px">المزيد</button>' : "");
   }
   function cmHtml() { var b = function (k, t) { return '<button type="button" class="prb ' + (TB === k ? "prg" : "prw") + '" style="flex:1" data-cmt="' + k + '">' + t + "</button>"; }; return '<div class="prc"><input type="search" id="cmQ" value="' + esc(Q) + '" placeholder="ابحث باسم الصنف أو الباركود" style="width:100%;height:46px;font-size:16px;box-sizing:border-box"><div style="display:flex;gap:8px;margin-top:10px">' + b("it", "الأصناف") + b("sp", "الموردين") + '</div><div class="small muted" style="margin-top:8px">سعر الحبة شامل الضريبة، من آخر فاتورة أو عرض سعر لكل مورد</div></div><div id="cmL">' + cmList() + "</div>"; }
+
+  /* owner 2 Jan («خله مجموع… يحط موافق ويمشي»): «استبدال» — one voucher for what a rep took (expired, withdrawn or straight from the shelf) and what he gave for it, both at the last purchase cost */
+  var SW = { rev: 0, sid: "", sel: {}, tx: [], give: [], busy: 0, done: null, L: null, B: [], at: 0, tab: "new", q: "", tc: "", gc: "", ask: "", op: "" }, IT = {};
+  function r2(v) { return Math.round((+v || 0) * 100) / 100; }
+  function f2(v) { return r2(v).toFixed(2); }
+  function dig(c) { return String(c == null ? "" : c).replace(/[٠-٩]/g, function (d) { return "٠١٢٣٤٥٦٧٨٩".indexOf(d); }).replace(/\D/g, ""); }
+  function num(v) { var n = parseFloat(String(v == null ? "" : v).replace(/[٠-٩]/g, function (d) { return "٠١٢٣٤٥٦٧٨٩".indexOf(d); }).replace(",", ".")); return isFinite(n) ? n : 0; }
+  function swBump() { SW.rev++; paint(1); }
+  function swLoad(f) { if (!f && SW.L && Date.now() - SW.at < 60000) return; SW.at = Date.now(); fetch("/api/swap", { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) { if (!j || !j.ok) return; SW.L = j.L; SW.B = j.B || []; if (V === "sw" && (SW.tab === "list" || !SW.sid)) swBump(); else paint(); }).catch(function () { }); }
+  function swCount() { return (SW.B || []).length; }
+  function swItem(code, cb) { code = dig(code); if (!code) return cb(null); if (IT[code]) return cb(IT[code]); fetch("/api/swap/item?code=" + code, { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) { if (j && j.ok) { IT[code] = j; IT[j.code] = j; cb(j); } else cb(j ? null : undefined); }).catch(function () { cb(undefined); }); }
+  function swAllWait() { try { return xWaitAll(); } catch (e) { return []; } }
+  function swKey(x) { try { return xSupKey(x); } catch (e) { return "?"; } }
+  function swWait() { return swAllWait().filter(function (x) { return swKey(x) === SW.sid; }); }
+  function swName(id) { var z = (S.suppliers || []).filter(function (x) { return x.id === id; })[0]; return z ? z.name : ""; }
+  function swQ(x) { return +x.outQty || +x.qty || 0; }
+  function swBal(sid) { return (SW.B || []).filter(function (b) { return b.sid === sid; })[0] || null; }
+  function swTot() { var tv = 0, gv = 0, nc = 0, one = function (c, q, g) { if (!(q > 0)) return; if (c > 0) { if (g) gv += c * q; else tv += c * q; } else nc++; }; swWait().forEach(function (x) { if (SW.sel[x.id]) one((IT[dig(x.code)] || {}).c, swQ(x)); }); SW.tx.forEach(function (l) { one(l.c, num(l.qty)); }); SW.give.forEach(function (l) { one(l.c, num(l.qty), 1); }); return { tv: r2(tv), gv: r2(gv), d: r2(tv - gv), nc: nc }; }
+  function swBoxes(tv, gv, d) { var lbl = d > 0.004 ? "باقي عليه" : d < -0.004 ? "له عندنا" : "متعادل", col = d > 0.004 ? "background:#fde8e5;color:#b42318" : ""; return '<div class="swt"><div>أخذ<b>' + f2(tv) + "</b></div><div>أعطى<b>" + f2(gv) + '</b></div><div style="' + col + '">' + lbl + "<b>" + f2(Math.abs(d)) + "</b></div></div>"; }
+  function swTotHtml() { var t = swTot(); return swBoxes(t.tv, t.gv, t.d) + (t.nc ? '<div class="small" style="color:#b3261e;margin-top:6px">' + t.nc + " صنف ما له سعر شراء في الدفتر — ما انحسب</div>" : ""); }
+  function swCp(c, p) { return '<span class="small muted" style="flex-basis:100%">' + (c > 0 ? "شراء " + f2(c) : '<span style="color:#b3261e">بدون سعر شراء</span>') + (p > 0 ? " · بيع " + f2(p) : "") + "</span>"; }
+  function swDay(d) { var a = String(d || "").split("-"); return a.length === 3 ? (+a[2]) + "/" + (+a[1]) + "/" + a[0] : ""; }
+  function swDoc(d) {
+    var ln = function (l) { return '<div class="swr"><span style="flex:1;min-width:0">' + esc(l.name) + (l.sh ? ' <span class="small muted">(من الرف)</span>' : "") + (l.exp ? ' <span class="small muted">ينتهي ' + swDay(l.exp) + "</span>" : l.fresh ? ' <span class="small muted">فريش</span>' : "") + '</span><b dir="ltr">' + m2(l.qty) + " × " + f2(l.c) + " = " + f2(l.c * l.qty) + "</b>" + (l.p > 0 ? '<span class="small muted" style="flex-basis:100%">بيع ' + f2(l.p) + "</span>" : "") + "</div>"; };
+    var h = '<div class="prc"><div style="display:flex;align-items:center;gap:8px"><b style="font-size:17px;flex:1">سند استبدال رقم ' + d.no + '</b><span class="small muted">' + swDay(d.day) + " · " + esc(String(d.t || "").slice(0, 5)) + '</span></div><div class="small">المندوب: <b>' + esc(d.sup) + "</b> · الكاشير: <b>" + esc(d.who) + '</b></div><div style="font-weight:700;margin-top:8px">أخذ المندوب</div>' + d.take.map(ln).join("") + '<div style="font-weight:700;margin-top:8px">أعطى بداله (دخل الجرد)</div>' + (d.give.length ? d.give.map(ln).join("") : '<div class="swr muted">ما أعطى شيء</div>') + swBoxes(d.tv, d.gv, d.diff);
+    if (S.owner && d.miss && d.miss.length) h += '<div class="small" style="color:#b3261e;margin-top:6px">' + d.miss.length + " صنف ما له عدّ في الجرد الحالي — مخزونه ما تعدّل</div>";
+    h += '<div style="display:flex;gap:8px;margin-top:10px"><button type="button" class="prb prg" style="flex:1" data-swpdf="' + esc(d.id) + '">ملف PDF</button>';
+    if (S.owner && Math.abs(d.diff) >= 0.01) h += '<button type="button" class="prb prw" style="flex:1" data-swset="' + esc(d.id) + '">' + (d.st ? "✓ تسوّى — تراجع" : "تم الخصم / التسوية") + "</button>";
+    return h + "</div></div>";
+  }
+  function swPick() {
+    var N = {}, q = nrm(SW.q).trim(); swAllWait().forEach(function (x) { var k = swKey(x); if (k && k !== "none" && k !== "?") N[k] = (N[k] || 0) + 1; });
+    var L = (S.suppliers || []).filter(function (z) { return !z.deleted && z.name; });
+    if (q) L = L.filter(function (z) { return nrm(z.name).indexOf(q) >= 0; }); else L = L.filter(function (z) { return N[z.id] || swBal(z.id); });
+    L.sort(function (a, b) { return (N[b.id] || 0) - (N[a.id] || 0); });
+    return L.length ? L.slice(0, 30).map(function (z) { var b = swBal(z.id); return '<button type="button" class="prc" data-sws="' + esc(z.id) + '" style="display:block;width:100%;text-align:right;font-family:inherit;color:inherit"><b style="font-size:16px">' + esc(z.name) + "</b>" + (N[z.id] ? '<div class="small muted">' + N[z.id] + " صنف منتهي ينتظره</div>" : "") + (b ? '<div class="small" style="color:#b3261e">رصيد استبدال ' + (b.d > 0 ? "عليه " : "له ") + f2(Math.abs(b.d)) + "</div>" : "") + "</button>"; }).join("") : '<div class="prc muted" style="text-align:center">' + (q ? "ما لقيت مندوب بهذا الاسم" : "اكتب اسم المندوب فوق") + "</div>";
+  }
+  function swForm() {
+    var W = swWait(), b = swBal(SW.sid), inp = function (id, v, ph) { return '<input id="' + id + '" class="swi" inputmode="numeric" dir="ltr" value="' + esc(v) + '" placeholder="' + ph + '" style="flex:1;min-width:0;text-align:right">'; };
+    var h = '<div class="prc"><div style="display:flex;align-items:center;gap:8px"><span class="small muted">المندوب:</span><b style="flex:1;font-size:16px">' + esc(swName(SW.sid)) + '</b><button type="button" class="btn sm ghost" data-sws="">تغيير</button></div>' + (b ? '<div class="small" style="color:#b3261e;margin-top:4px">رصيد سابق ' + (b.d > 0 ? "عليه " : "له ") + f2(Math.abs(b.d)) + " (سند " + esc(b.nos) + ")</div>" : "") + "</div>";
+    h += '<div class="prc"><b style="font-size:16px">١ · وش أخذ المندوب؟</b>' + (W.length ? W.map(function (x) { var it = IT[dig(x.code)] || {}, on = !!SW.sel[x.id]; return '<div class="swr" data-swt="' + esc(x.id) + '" style="cursor:pointer"><span class="swk' + (on ? " on" : "") + '">' + (on ? "✓" : "") + '</span><span style="flex:1;min-width:0">' + esc(x.name || "") + "</span><b>× " + m2(swQ(x)) + "</b>" + swCp(it.c, it.p) + "</div>"; }).join("") : '<div class="swr muted">ما فيه منتهي مسحوب لهذا المندوب — أضف بالباركود</div>');
+    h += SW.tx.map(function (l, i) { return '<div class="swr"><span style="flex:1;min-width:0">' + esc(l.name) + ' <span class="small muted">(من الرف)</span></span><input class="swi" inputmode="decimal" data-swq="tx|' + i + '" value="' + esc(l.qty) + '" style="width:70px"><button type="button" class="btn sm ghost" data-swx="tx|' + i + '">حذف</button>' + swCp(l.c, l.p) + "</div>"; }).join("");
+    h += '<div style="display:flex;gap:8px;margin-top:8px">' + inp("swTc", SW.tc, "باركود صنف أخذه من الرف") + '<button type="button" class="prb prw" data-swadd="tx">إضافة</button></div><button type="button" class="prb prg" style="width:100%;margin-top:8px" data-swcam="tx">قراءة بالكاميرا</button></div>';
+    h += '<div class="prc"><b style="font-size:16px">٢ · وش أعطاك بداله؟</b>' + SW.give.map(function (l, i) { var di = function (k, ph, w) { return '<input class="swi" inputmode="numeric" data-swd="' + i + "|" + k + '" value="' + esc(l[k] || "") + '" placeholder="' + ph + '" style="width:' + w + 'px">'; }; return '<div class="swr"><span style="flex:1;min-width:0">' + esc(l.name) + '</span><input class="swi" inputmode="decimal" data-swq="give|' + i + '" value="' + esc(l.qty) + '" style="width:70px"><button type="button" class="btn sm ghost" data-swx="give|' + i + '">حذف</button>' + swCp(l.c, l.p) + '<div style="display:flex;gap:6px;align-items:center;flex-basis:100%">' + (l.fresh ? '<span class="small muted" style="flex:1">فريش — بدون تاريخ</span>' : '<span class="small" style="font-weight:700">الانتهاء:</span>' + di("d", "يوم", 56) + di("m", "شهر", 56) + di("y", "سنة", 76)) + '<button type="button" class="btn sm ghost" data-swf="' + i + '">' + (l.fresh ? "له تاريخ" : "فريش") + "</button></div></div>"; }).join("");
+    h += '<div style="display:flex;gap:8px;margin-top:8px">' + inp("swGc", SW.gc, "باركود الصنف المستلم") + '<button type="button" class="prb prw" data-swadd="give">إضافة</button></div><button type="button" class="prb prg" style="width:100%;margin-top:8px" data-swcam="give">قراءة بالكاميرا</button></div>';
+    h += '<div class="prc"><b style="font-size:16px">٣ · الحساب</b> <span class="small muted">بآخر سعر شراء</span><div id="swTot">' + swTotHtml() + '</div><button type="button" class="prb prg" style="width:100%;margin-top:10px;height:52px;font-size:17px" data-swsave="1">' + (SW.busy ? "لحظة…" : SW.ask === "save" ? "المندوب ما أعطى شيء؟ اضغط مرة ثانية للحفظ" : "موافق — حفظ السند") + "</button></div>";
+    return h;
+  }
+  function swListHtml() {
+    if (!SW.L) return '<div class="prc muted">لحظة…</div>'; var h = "";
+    if ((SW.B || []).length) h += '<div class="prc"><b style="font-size:16px">رصيد الاستبدال على المناديب</b>' + SW.B.map(function (b) { return '<div class="swr"><span style="flex:1;min-width:0">' + esc(b.sup) + '</span><b style="color:#b42318">' + (b.d > 0 ? "عليه " : "له ") + f2(Math.abs(b.d)) + '</b><span class="small muted">سند ' + esc(b.nos) + "</span></div>"; }).join("") + '<div class="small muted" style="margin-top:6px">يتسوّى في فاتورة المندوب الجاية أو في استبداله الجاي' + (S.owner ? '، ثم اضغط «تم الخصم / التسوية» داخل السند' : '') + '.</div></div>';
+    if (!SW.L.length) return h + '<div class="prc" style="text-align:center;padding:22px">ما فيه سندات استبدال</div>';
+    return h + SW.L.map(function (d) { if (SW.op === d.id) return swDoc(d); return '<button type="button" class="prc" data-swop="' + esc(d.id) + '" style="display:block;width:100%;text-align:right;font-family:inherit;color:inherit"><div style="display:flex;gap:8px"><b style="flex:1">سند ' + d.no + " · " + esc(d.sup) + '</b><span class="small muted">' + swDay(d.day) + '</span></div><div class="small">أخذ ' + f2(d.tv) + " · أعطى " + f2(d.gv) + (Math.abs(d.diff) >= 0.01 ? ' · <span style="color:' + (d.st ? "#1f6f54" : "#b42318") + '">' + (d.st ? "تسوّى " : d.diff > 0 ? "باقي عليه " : "له ") + f2(Math.abs(d.diff)) + "</span>" : " · متعادل") + ' · <span class="muted">' + esc(d.who) + "</span></div></button>"; }).join("");
+  }
+  function swHtml() {
+    var b = function (k, t) { return '<button type="button" class="prb ' + (SW.tab === k ? "prg" : "prw") + '" style="flex:1" data-swtab="' + k + '">' + t + "</button>"; }, h = '<div class="prc"><div style="display:flex;gap:8px">' + b("new", "سند جديد") + b("list", "السندات" + (swCount() ? " (" + swCount() + ")" : "")) + "</div></div>";
+    if (SW.tab === "list") return h + swListHtml();
+    if (SW.done) return h + swDoc(SW.done) + '<button type="button" class="prb prw" style="width:100%;margin-top:10px" data-swnew="1">سند جديد</button>';
+    if (!SW.sid) return h + '<div class="prc"><b style="font-size:16px">من المندوب؟</b><input type="search" id="swQ" value="' + esc(SW.q) + '" placeholder="ابحث باسم المندوب" style="width:100%;height:46px;font-size:16px;box-sizing:border-box;margin-top:8px"></div><div id="swSL">' + swPick() + "</div>";
+    return h + swForm();
+  }
+  function swSup(id) { SW.sid = id; SW.sel = {}; SW.tx = []; SW.give = []; SW.tc = SW.gc = ""; SW.ask = ""; SW.cid = ""; if (id) { var n = 0; swWait().forEach(function (x) { n++; swItem(x.code, function () { if (!--n && V === "sw") swBump(); }); }); } swBump(); }
+  function swAdd(side, code) {
+    code = dig(code); if (!code) return say("اكتب الباركود أو اقرأه بالكاميرا");
+    swItem(code, function (it) {
+      if (it === undefined) return say("ما وصل — تأكد من النت"); if (!it) return say("الباركود " + code + " ما هو موجود في الأصناف — ما ينضاف صنف جديد إلا بموافقة صاحب المحل");
+      if (side === "tx") { var w = swWait().filter(function (x) { return dig(x.code) === it.code || dig(x.code) === code; })[0]; if (w) { SW.sel[w.id] = true; SW.tc = ""; say("✓ " + it.name + " من المنتهي المسحوب"); return swBump(); } }
+      var L = SW[side], e = L.filter(function (l) { return l.code === it.code; })[0];
+      if (e) e.qty = String(num(e.qty) + 1); else L.push({ code: it.code, name: it.name, c: it.c, p: it.p, qty: "1", fresh: false, d: "", m: "", y: "" });
+      if (side === "tx") SW.tc = ""; else SW.gc = ""; SW.ask = ""; swBump();
+    });
+  }
+  function swSave() {
+    if (SW.busy) return; var take = swWait().filter(function (x) { return SW.sel[x.id]; }).map(function (x) { return x.id; }), tx = [], give = [], bad = "";
+    SW.tx.forEach(function (l) { var q = num(l.qty); if (!(q > 0)) bad = bad || "اكتب كمية «" + l.name + "»"; tx.push({ code: l.code, qty: q }); });
+    SW.give.forEach(function (l) { var q = num(l.qty), o = { code: l.code, qty: q, fresh: l.fresh ? 1 : 0 }; if (!(q > 0)) bad = bad || "اكتب كمية «" + l.name + "»"; if (!l.fresh) { var d = +dig(l.d), m = +dig(l.m), y = +dig(l.y); if (y > 0 && y < 100) y += 2000; if (!(d >= 1 && d <= 31 && m >= 1 && m <= 12 && y >= 2020 && y <= 2045)) bad = bad || "اكتب تاريخ انتهاء «" + l.name + "» أو اضغط فريش"; o.exp = y + "-" + ("0" + m).slice(-2) + "-" + ("0" + d).slice(-2); } give.push(o); });
+    if (!take.length && !tx.length) return say("علّم على اللي أخذه المندوب أو أضفه بالباركود"); if (bad) return say(bad);
+    if (!give.length && SW.ask !== "save") { SW.ask = "save"; return swBump(); }
+    var b = { sid: SW.sid, take: take, tx: tx, give: give };
+    if (!S.owner) { if (!(S.xId && S.xId.emp && S.xId.pw)) { try { gtOpen(true); } catch (e) { } return say("ادخل باسمك ورقمك السري أولاً ثم احفظ"); } b.emp = S.xId.emp; b.pw = S.xId.pw; }
+    if (!SW.cid) SW.cid = Date.now().toString(36) + Math.random().toString(36).slice(2, 10); b.cid = SW.cid; SW.busy = 1; swBump();
+    fetch("/api/swap", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then(function (r) { return r.json(); }).then(function (j) {
+      SW.busy = 0; SW.ask = "";
+      if (!j || !j.ok) { var e = (j && j.err) || ""; say(e === "who" || e === "new" ? "الاسم أو الرقم السري غلط — ادخل باسمك من جديد" : e === "lock" ? "محاولات كثيرة — انتظر ١٠ دقائق" : e === "state" ? "«" + (j.name || "صنف") + "» تبدّل من قبل — حدّث الصفحة" : e === "date" ? "اكتب تاريخ انتهاء «" + (j.name || "") + "» أو اضغط فريش" : e === "nocode" ? "الباركود " + (j.code || "") + " ما هو موجود في الأصناف" : "ما انحفظ — جرّب مرة ثانية"); return swBump(); }
+      try { (j.news || []).forEach(function (n) { xApplyLocal(n.id, n.doc); }); renderExpiry(); } catch (x) { }
+      SW.L = j.L; SW.B = j.B || []; SW.at = Date.now(); SW.done = j.doc; SW.sid = ""; SW.sel = {}; SW.tx = []; SW.give = []; SW.cid = ""; say("✓ انحفظ سند الاستبدال رقم " + j.doc.no); swBump();
+    }).catch(function () { SW.busy = 0; say("ما انحفظ — تأكد من النت واضغط مرة ثانية"); swBump(); });
+  }
+  function swFind(id) { if (SW.done && SW.done.id === id) return SW.done; return (SW.L || []).filter(function (d) { return d.id === id; })[0] || null; }
+  function swPdf(d) {
+    if (!d || typeof window.shPdf !== "function") return say("الملف غير جاهز — حدّث الصفحة"); var i = 0, rows = [], title = "سند استبدال رقم " + d.no + " — " + d.sup + " — " + swDay(d.day);
+    d.take.forEach(function (l) { rows.push((++i) + "- أخذ المندوب — " + l.name + " : " + m2(l.qty) + " × " + f2(l.c) + " = " + f2(l.c * l.qty)); }); d.give.forEach(function (l) { rows.push((++i) + "- أعطى بداله — " + l.name + " : " + m2(l.qty) + " × " + f2(l.c) + " = " + f2(l.c * l.qty)); });
+    var cnt = "عدد الأصناف " + i + " · أخذ " + f2(d.tv) + " · أعطى " + f2(d.gv) + " · " + (d.diff > 0.004 ? "باقي عليه " : d.diff < -0.004 ? "له عندنا " : "متعادل ") + f2(Math.abs(d.diff)) + " · الكاشير " + d.who;
+    try { var f = window.shPdf(title + "\n" + cnt + "\n" + rows.join("\n")), file = new File([f.blob], "سند استبدال " + d.no + ".pdf", { type: "application/pdf" }); if (navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file], text: title }).catch(function () { }); return; } var a = document.createElement("a"); a.href = URL.createObjectURL(f.blob); a.download = file.name; document.body.appendChild(a); a.click(); setTimeout(function () { try { URL.revokeObjectURL(a.href); a.remove(); } catch (e) { } }, 4000); } catch (e) { say("ما طلع الملف"); }
+  }
+  function swClick(t) {
+    var b;
+    if ((b = t.closest("[data-swtab]"))) { SW.tab = b.getAttribute("data-swtab"); SW.op = ""; if (SW.tab === "list") swLoad(1); return swBump(); }
+    if ((b = t.closest("[data-sws]"))) return swSup(b.getAttribute("data-sws"));
+    if (t.closest("[data-swnew]")) { SW.done = null; return swBump(); }
+    if ((b = t.closest("[data-swx]"))) { var a = b.getAttribute("data-swx").split("|"); SW[a[0]].splice(+a[1], 1); return swBump(); }
+    if ((b = t.closest("[data-swf]"))) { var l = SW.give[+b.getAttribute("data-swf")]; if (l) l.fresh = !l.fresh; return swBump(); }
+    if ((b = t.closest("[data-swadd]"))) { var sd = b.getAttribute("data-swadd"); return swAdd(sd, sd === "tx" ? SW.tc : SW.gc); }
+    if ((b = t.closest("[data-swcam]"))) { var sc = b.getAttribute("data-swcam"); try { xScanOpen(function (code) { try { xScanClose(); } catch (e) { } swAdd(sc, code); }); } catch (e) { say("الكاميرا غير جاهزة — اكتب الرقم"); } return; }
+    if (t.closest("[data-swsave]")) return swSave();
+    if ((b = t.closest("[data-swpdf]"))) return swPdf(swFind(b.getAttribute("data-swpdf")));
+    if ((b = t.closest("[data-swop]"))) { SW.op = b.getAttribute("data-swop"); return swBump(); }
+    if ((b = t.closest("[data-swset]"))) { var d = swFind(b.getAttribute("data-swset")); if (!d || !S.owner) return; b.disabled = true; fetch("/api/swap", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ act: "settle", id: d.id, undo: d.st ? 1 : 0 }) }).then(function (r) { return r.json(); }).then(function (j) { if (!j || !j.ok) throw 0; SW.L = j.L; SW.B = j.B || []; if (SW.done && SW.done.id === d.id) SW.done = swFind(d.id) || SW.done; swBump(); }).catch(function () { say("ما انحفظ — تأكد من النت"); swBump(); }); return; }
+    if ((b = t.closest("[data-swt]")) && !t.closest("input,button")) { var id = b.getAttribute("data-swt"); SW.sel[id] = !SW.sel[id]; SW.ask = ""; return swBump(); }
+  }
+  document.addEventListener("input", function (e) {
+    var t = e.target; if (!t || V !== "sw") return; var a, tot = function () { var x = document.getElementById("swTot"); if (x) x.innerHTML = swTotHtml(); };
+    if (t.id === "swQ") { SW.q = t.value; var l = document.getElementById("swSL"); if (l) l.innerHTML = swPick(); return; }
+    if (t.id === "swTc") { SW.tc = t.value; return; } if (t.id === "swGc") { SW.gc = t.value; return; }
+    if (t.getAttribute && (a = t.getAttribute("data-swq"))) { a = a.split("|"); if (SW[a[0]][+a[1]]) SW[a[0]][+a[1]].qty = t.value; return tot(); }
+    if (t.getAttribute && (a = t.getAttribute("data-swd"))) { a = a.split("|"); if (SW.give[+a[0]]) SW.give[+a[0]][a[1]] = t.value; }
+  });
+  document.addEventListener("keydown", function (e) { var t = e.target; if (e.key !== "Enter" || !t || V !== "sw") return; if (t.id === "swTc") { e.preventDefault(); swAdd("tx", t.value); } else if (t.id === "swGc") { e.preventDefault(); swAdd("give", t.value); } });
+  /* in a supplier invoice: a line reminding of what the rep still owes from a swap */
+  function swNote() { try { var s = document.getElementById("pSup"), el = document.getElementById("swNote"), b = s && s.offsetParent ? swBal(s.value) : null; if (!b || !(b.d > 0)) { if (el) el.remove(); return; } var tx = "على هذا المندوب رصيد استبدال " + f2(b.d) + " ريال (سند " + b.nos + ") — اخصمه من هذي الفاتورة"; if (!el) { el = document.createElement("div"); el.id = "swNote"; el.setAttribute("style", "color:#b42318;font-weight:700;margin-top:6px;line-height:1.6"); } if (el.textContent !== tx) el.textContent = tx; var host = s.closest(".field") || s.parentNode; if (el.previousSibling !== host) host.parentNode.insertBefore(el, host.nextSibling); } catch (e) { } }
   function paint(force) {
-    if (!ready()) return; var c = cont(); if (c) { tile(c, "pr", "تغيير أسعار", count()); if (S.owner) tile(c, "cm", "مقارنة الأسعار", 0); }
+    if (!ready()) return; var c = cont(); if (c) { tile(c, "pr", "تغيير أسعار", count()); if (S.owner) tile(c, "cm", "مقارنة الأسعار", 0); tile(c, "sw", "استبدال", S.owner ? swCount() : 0); }
     document.body.classList.toggle("prOpen", !!(V && S.owner && S.tab === "apv")); var el = box(), host = el ? el.parentNode : null;
     Array.prototype.forEach.call(document.querySelectorAll(".prHost"), function (x) { if (x !== host) x.classList.remove("prHost"); }); if (host) host.classList.add("prHost");
-    if (!el) return; var k = V + JSON.stringify(V === "pr" ? [P, ASK, Math.floor(Date.now() / 36e5)] : [C && C.length, C === false, TB, SP, N]); if (!force && el.__k === k) return; if (document.activeElement && document.activeElement.id === "cmQ") { el.__k = k; var l = document.getElementById("cmL"); if (l) l.innerHTML = cmList(); return; } el.__k = k; el.innerHTML = V === "pr" ? prHtml() : cmHtml();
+    if (!el) return; var k = V + JSON.stringify(V === "pr" ? [P, ASK, Math.floor(Date.now() / 36e5)] : V === "sw" ? [SW.rev] : [C && C.length, C === false, TB, SP, N]); if (!force && el.__k === k) return; if (document.activeElement && document.activeElement.id === "cmQ") { el.__k = k; var l = document.getElementById("cmL"); if (l) l.innerHTML = cmList(); return; } el.__k = k; el.innerHTML = V === "pr" ? prHtml() : V === "sw" ? swHtml() : cmHtml();
   }
-  function open(k) { V = V === k ? "" : k; ASK = ""; N = 40; if (V === "pr") load(1); if (V === "cm") cload(); paint(1); }
+  function open(k) { V = V === k ? "" : k; ASK = ""; N = 40; if (V === "pr") load(1); if (V === "cm") cload(); if (V === "sw") { SW.ask = ""; swLoad(1); } paint(1); }
   /* the same label as «ملصقات تنتظر الطباعة», always with the price */
   function print() {
     var L = (P || []).filter(function (x) { return x.st !== "hold"; }); if (!L.length) return; var keep = S.labels, lo = window.lbOpts; if (typeof lo !== "function" || typeof window.lbPrint !== "function") return say("الطباعة من كمبيوتر المحل");
@@ -2021,6 +2142,7 @@ h += F.whyId ? window.jdWhyHTML(F.whyId) : '<div style="margin-top:8px;padding:8
     var t = e.target; if (!t || !t.closest || !ready()) return; var b;
     if ((b = t.closest("[data-prsq]"))) { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); open(b.getAttribute("data-prsq")); return; }
     if (!t.closest("#prBox")) return;
+    if (V === "sw") { swClick(t); return; }
     if ((b = t.closest("[data-prd]"))) { b.disabled = true; post({ act: "done", codes: [b.getAttribute("data-prd")] }); return; }
     if (t.closest("[data-pra]")) { if (ASK !== "all") { ASK = "all"; paint(1); return; } post({ act: "done", codes: P.filter(function (x) { return x.st !== "hold"; }).map(function (x) { return x.code; }) }, "✓ انتهت كلها"); return; }
     if (t.closest("[data-prp]")) { print(); return; }
@@ -2032,5 +2154,5 @@ h += F.whyId ? window.jdWhyHTML(F.whyId) : '<div style="margin-top:8px;padding:8
     if (t.closest("[data-cmm]")) { N += 40; paint(1); }
   }, true);
   document.addEventListener("input", function (e) { if (e.target && e.target.id === "cmQ") { Q = e.target.value; N = 40; var l = document.getElementById("cmL"); if (l) l.innerHTML = cmList(); } });
-  setInterval(function () { if (!ready() || document.hidden) return; if (cont()) { if (!P || Date.now() - pAt > (V === "pr" ? 30000 : 300000)) { if (!ASK) load(1); } } paint(); }, 1000);
+  setInterval(function () { if (!ready() || document.hidden) return; if (cont()) { if (!P || Date.now() - pAt > (V === "pr" ? 30000 : 300000)) { if (!ASK) load(1); } if (!SW.L || Date.now() - SW.at > 300000) swLoad(1); } swNote(); paint(); }, 1000);
 })();

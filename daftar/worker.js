@@ -259,6 +259,66 @@ async function prLine(env, PR, d, it, w, CP) {
   if (left > 0) { let days = 0; try { const s = await jdSold(env, String((w && w[0]) || code), Date.now() - 30 * 864e5) / 30; days = s > 0 ? Math.round((key.box ? left / key.box : left) / s) : 999; } catch (e) { } put("hold", { left, days }); return cur; }
   if (!auto) { put("lab"); return pr; } put("down"); return cur;
 }
+/* owner 2 Jan («خله مجموع… تعرض له كم سعر الشراء وسعر البيع، يحط موافق ويمشي»): «سند استبدال» — a rep takes a group of expired items and gives goods for them with no invoice. One numbered voucher holds both sides valued at the last purchase cost; what he took beyond what he gave stays on him until the owner marks it settled. Received goods enter the count, items taken from the shelf leave it. */
+async function swapList(env, me) {
+  const rs = (await env.DB.prepare("SELECT id,data FROM docs WHERE col='swap' ORDER BY at DESC LIMIT ?").bind(me.owner ? 80 : 20).all()).results || [], L = [];
+  for (const r of rs) { try { const d = JSON.parse(r.data); d.id = r.id; L.push(d); } catch (e) { } }
+  const op = (await env.DB.prepare("SELECT json_extract(data,'$.sid') sid, json_extract(data,'$.sup') sup, ROUND(SUM(json_extract(data,'$.diff')),2) d, GROUP_CONCAT(json_extract(data,'$.no')) nos FROM docs WHERE col='swap' AND COALESCE(json_extract(data,'$.st'),0)=0 GROUP BY sid").all()).results || [];
+  return { L, B: op.filter(x => Math.abs(+x.d || 0) >= 0.01).map(x => ({ sid: x.sid, sup: x.sup, d: +x.d, nos: String(x.nos || "") })) };
+}
+async function swapApi(env, req, me, p, q) {
+  if (p === "/api/swap/item") {
+    const code = String(q.get("code") || "").replace(/\D/g, "").slice(0, 20), cat = await posCat(env), w = cat.by.get(code) || cat.by.get(code.replace(/^0+/, ""));
+    if (!w) return json({ ok: false, err: "nocode" });
+    return json({ ok: true, code: String(w[0]), name: String(w[1] || ""), c: +w[3] > 0 ? posR2(+w[3]) : 0, p: +w[2] > 0 ? posR2(+w[2]) : 0 });
+  }
+  if (req.method !== "POST") return json(Object.assign({ ok: true }, await swapList(env, me)));
+  if (me.viewAs) return json({ ok: false, err: "view" }, 403);
+  const o = await req.json().catch(() => ({})), now = Date.now();
+  if (o.act === "settle") {
+    if (!me.owner) return json({ ok: false, err: "auth" }, 403);
+    const id = String(o.id || "").slice(0, 60), r = await env.DB.prepare("SELECT data FROM docs WHERE col='swap' AND id=?").bind(id).first(); if (!r) return json({ ok: false, err: "none" }, 404);
+    const d = JSON.parse(r.data); d.st = o.undo ? 0 : 1; d.stAt = now; await writeDoc(env, "swap", id, d);
+    return json(Object.assign({ ok: true }, await swapList(env, me)));
+  }
+  let who = "المالك"; if (!me.owner) { const x = await expWho(env, o); if (!x.ok) return json({ ok: false, err: x.err }, 403); who = x.emp; }
+  const cid = String(o.cid || ""); if (!/^[A-Za-z0-9]{8,30}$/.test(cid)) return json({ ok: false, err: "cid" }, 400);
+  const id = "sw" + cid, was = await env.DB.prepare("SELECT data FROM docs WHERE col='swap' AND id=?").bind(id).first();
+  if (was) return json(Object.assign({ ok: true, doc: Object.assign(JSON.parse(was.data), { id }), news: [] }, await swapList(env, me)));
+  const sid = String(o.sid || "").slice(0, 60); if (!sid) return json({ ok: false, err: "sup" }, 400);
+  let sup = ""; try { const sr = await env.DB.prepare("SELECT json_extract(data,'$.name') n FROM docs WHERE col='suppliers' AND id=?").bind(sid).first(); sup = String((sr && sr.n) || ""); } catch (e) { } if (!sup) return json({ ok: false, err: "sup" }, 400);
+  const cat = await posCat(env), cw = c => cat.by.get(String(c || "")) || cat.by.get(String(c || "").replace(/^0+/, "")), cost = w => w && +w[3] > 0 ? +w[3] : 0, price = w => w && +w[2] > 0 ? +w[2] : 0, q3 = v => Math.round((+v) * 1000) / 1000;
+  const take = [], give = [], docs = [];
+  for (const tid of (Array.isArray(o.take) ? o.take : []).slice(0, 60)) {
+    const xid = String(tid).slice(0, 90), row = await env.DB.prepare("SELECT data FROM docs WHERE col='expiry' AND id=?").bind(xid).first(); if (!row) return json({ ok: false, err: "none" }, 404);
+    const d = JSON.parse(row.data); if (!d.removed || d.taken || d.deleted || d.jardOut === undefined) return json({ ok: false, err: "state", name: d.name || "" }, 409);
+    const w = cw(d.code), qty = q3(+d.outQty || +d.qty || 0); if (!(qty > 0)) continue;
+    take.push({ x: xid, code: String(d.code || ""), name: String(d.name || (w && w[1]) || "").slice(0, 90), qty, c: posR2(cost(w)), p: posR2(price(w)) }); docs.push([xid, d]);
+  }
+  for (const l of (Array.isArray(o.tx) ? o.tx : []).slice(0, 40)) {
+    const w = cw(l && l.code), qty = q3(l && l.qty); if (!w) return json({ ok: false, err: "nocode", code: String(l && l.code || "") }, 404); if (!(qty > 0) || qty > 100000) return json({ ok: false, err: "line" }, 400);
+    take.push({ sh: 1, code: String(w[0]), name: String(w[1] || "").slice(0, 90), qty, c: posR2(cost(w)), p: posR2(price(w)) });
+  }
+  for (const l of (Array.isArray(o.give) ? o.give : []).slice(0, 40)) {
+    const w = cw(l && l.code), qty = q3(l && l.qty), fresh = !!(l && l.fresh), exp = String(l && l.exp || ""); if (!w) return json({ ok: false, err: "nocode", code: String(l && l.code || "") }, 404); if (!(qty > 0) || qty > 100000) return json({ ok: false, err: "line" }, 400);
+    if (!fresh && !(/^\d{4}-\d{2}-\d{2}$/.test(exp) && +exp.slice(0, 4) >= 2020 && +exp.slice(0, 4) <= 2045)) return json({ ok: false, err: "date", name: String(w[1] || "") }, 400);
+    give.push({ code: String(w[0]), name: String(w[1] || "").slice(0, 90), qty, c: posR2(cost(w)), p: posR2(price(w)), fresh: fresh ? 1 : 0, exp: fresh ? "" : exp });
+  }
+  if (!take.length) return json({ ok: false, err: "empty" }, 400);
+  const sum = L => posR2(L.reduce((a, l) => a + l.c * l.qty, 0)), tv = sum(take), gv = sum(give);
+  const nr = await env.DB.prepare("INSERT INTO meta (k,v) VALUES ('swap_no','1') ON CONFLICT(k) DO UPDATE SET v=CAST(v AS INTEGER)+1 RETURNING v").first(), no = +nr.v;
+  const doc = { no, sid, sup, who, by: me.email || "", at: now, day: posDay(now), t: posTime(now), take, give, tv, gv, diff: posR2(tv - gv), st: 0, nc: take.concat(give).filter(l => !(l.c > 0)).length };
+  await writeDoc(env, "swap", id, doc);
+  const news = [], miss = [];
+  for (const [xid, d] of docs) { const b = Object.assign({}, d, { taken: true, takenAt: now, takenBy: who, takenMode: "goods", swapNo: no, swapId: id }); await writeDoc(env, "expiry", xid, b); news.push({ id: xid, doc: b }); }
+  for (const l of take) if (l.sh) { let a = { ok: false }; try { a = await xpAdj(env, l.code, -l.qty, who, "swap:" + id); } catch (e) { } if (!a.ok) miss.push(l.code); }
+  for (let i = 0; i < give.length; i++) {
+    const l = give[i]; let a = { ok: false }; try { a = await xpAdj(env, l.code, l.qty, who, "swap:" + id); } catch (e) { } if (!a.ok) miss.push(l.code);
+    if (!l.fresh) { const nid = id + "-" + i, nd = { name: l.name, exp: l.exp, qty: l.qty, place: "", warn: 7, photo: null, cashier: who, code: l.code, src: "swap", swapOf: id, by: me.uid || null, at: now }; await writeDoc(env, "expiry", nid, nd); news.push({ id: nid, doc: nd }); }
+  }
+  if (miss.length) { doc.miss = miss; await writeDoc(env, "swap", id, doc); }
+  return json(Object.assign({ ok: true, doc: Object.assign({ id }, doc), news }, await swapList(env, me)));
+}
 async function prApi(env, req, me) {
   const now = Date.now(), o = await prRead(env);
   if (req.method === "POST") {
@@ -3900,6 +3960,7 @@ export default {
       if (p === "/api/cat") { if (!me) return json({ ok: false, err: "auth" }, 401); const c = await posCat(env), rows = [], nn = v => (v == null || v === "") ? null : +v; for (const w of c.by.values()) rows.push([String(w[0]), String(w[1] || ""), nn(w[2]), nn(w[3]), +w[4] || 0, +w[5] || 0, nn(w[6]), nn(w[7])]); let at = 0, act = {}; try { const m = await env.DB.prepare("SELECT id,data FROM docs WHERE col='slcat' AND id IN ('meta','act')").all(); for (const x of (m.results || [])) { const d = JSON.parse(x.data); if (x.id === "meta") at = +d.at || 0; else act = d.codes || {}; } } catch (e) { } return json({ ok: true, at, v: c.at, rows, act }); }
       if (p === "/api/cmp") { if (!me || !me.owner) return json({ ok: false, err: "auth" }, 403); const r = await env.DB.prepare("SELECT data FROM docs WHERE col='cmp' AND id='main'").first(); let d = null; try { d = r ? JSON.parse(r.data) : null; } catch (e) { } if (!d || !Array.isArray(d.I)) d = await cmpBuild(env); return json({ ok: true, at: d.at, I: d.I }); }
       if (p === "/api/prchg") { if (!me) return json({ ok: false, err: "auth" }, 401); return await prApi(env, req, me); }
+      if (p === "/api/swap" || p === "/api/swap/item") { if (!me) return json({ ok: false, err: "auth" }, 401); return await swapApi(env, req, me, p, q); }
       if (p === "/api/itemprice" && req.method === "POST") {
         if (!me || me.viewAs || !me.owner) return json({ ok: false, err: "auth" }, 403);
         const o = await req.json().catch(() => ({})), code = String(o.code || "").trim(), pr = posR2(+o.price);
